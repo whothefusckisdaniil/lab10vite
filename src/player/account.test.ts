@@ -75,6 +75,25 @@ describe('Steam sync of favourites and roles', () => {
     expect(calls.map((c) => c.path)).toEqual(['/api/me']);
   });
 
+  it('switching to another profile while signed in through Steam: sign out first, the new one survives a reload', async () => {
+    const server = { me: { available: true, signedIn: true, accountId: 1001 } as unknown, settings: null };
+    const { calls, store } = setup(server);
+    const m = await import('./usePlayer');
+    await m.startAccount(); await flush();
+    expect(store.get('lp.playerId')).toBe('1001');
+    // what the profile page does on "Sign out and use …"
+    await m.signOut();
+    m.setMe(null);
+    m.setMe(2002);
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/auth/logout')).toBe(true);
+    // the reload: the server no longer has a session
+    server.me = { available: true, signedIn: false, accountId: null };
+    vi.resetModules();
+    const again = await import('./usePlayer');
+    await again.startAccount(); await flush();
+    expect(store.get('lp.playerId')).toBe('2002');
+  });
+
   it('"Forget me" also signs out', async () => {
     const { calls } = setup({ me: { available: true, signedIn: true, accountId: 1001 }, settings: null });
     const m = await import('./usePlayer');

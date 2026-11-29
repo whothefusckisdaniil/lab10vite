@@ -7,7 +7,7 @@ import { parsePlayerInput } from '../../player/parseId';
 import { loadHeroGames, loadHistory, fetchProfile, fetchRecent, TURBO_GAME_MODE, type PlayMode, PlayerError, searchPlayers, type PlayerErrorKind, type PlayerProfile, type SearchHit } from '../../player/api';
 import { rankInfo } from '../../player/rankBracket';
 import { daysSince, form, heroLabels, heroStats, overallWinrate, poolOf, poolWidth, sortHeroes, type HeroLabel, type HeroSort, type HeroStat, type RecentGame } from '../../player/poolStats';
-import { setMe, setPoolOn, setRoles, useMe, type Role } from '../../player/usePlayer';
+import { setMe, setPoolOn, setRoles, signOut, useMe, type Role } from '../../player/usePlayer';
 import { deliverImages, renderRecapCard, type RecapCard } from '../../share/matchCards';
 import type { CardFormat } from '../../share/shareCard';
 import { APP_CONFIG } from '../../config';
@@ -308,7 +308,25 @@ export default function ProfilePage({ onRank, rankOptions, onUsePool }: { onRank
     setSearchOpen(false);
   }
 
+  /** "This is me" on someone else while a profile of your own is set: ask first. */
+  const [switchAsk, setSwitchAsk] = useState(false);
+  useEffect(() => setSwitchAsk(false), [viewId]);
+
   function makeMe() {
+    if (!profile) return;
+    if (me.id != null && me.id !== profile.id) { setSwitchAsk(true); return; }
+    commitMe();
+  }
+
+  /** Leave the current profile (and its Steam sign-in, or it would come back on reload), then take this one. */
+  async function switchToThis() {
+    if (me.account.kind === 'signedIn') await signOut();
+    setMe(null);
+    setSwitchAsk(false);
+    commitMe();
+  }
+
+  function commitMe() {
     if (!profile) return;
     // the draft's "My pool" is built from normal games: a Turbo profile is not stored as "me"
     setMe(profile.id, turbo ? undefined : profile);
@@ -386,7 +404,7 @@ export default function ProfilePage({ onRank, rankOptions, onUsePool }: { onRank
           <span className="ml-auto flex flex-wrap items-center gap-2">
             <SteamBadge />
             {me.account.kind === 'signedIn'
-              ? <button type="button" onClick={() => { setMe(null); setViewId(null); }} className="btn btn-ghost btn-sm">{t('profile.signOut')}</button>
+              ? viewId !== me.id && <button type="button" onClick={() => { setMe(null); setViewId(null); }} className="btn btn-ghost btn-sm">{t('profile.signOut')}</button>
               : <SteamAccount compact />}
           </span>
         </section>
@@ -487,6 +505,16 @@ export default function ProfilePage({ onRank, rankOptions, onUsePool }: { onRank
               </div>
             </div>
             {!rank && <p className="relative mt-3 text-[12px] text-muted">{t('profile.noRank')}</p>}
+            {switchAsk && !isMe && (
+              <div className="notice relative mt-3 flex-col !items-start gap-2" role="alertdialog" aria-label={t('profile.switchTitle')}>
+                <span className="text-ink">{t('profile.switchAsk', { old: me.profile?.name ?? `ID ${me.id}`, name: profile.name })}</span>
+                {me.account.kind === 'signedIn' && <span className="text-[12px] text-muted">{t('profile.switchSteam')}</span>}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => void switchToThis()} className="btn btn-accent btn-sm">{t('profile.switchYes', { name: profile.name })}</button>
+                  <button type="button" onClick={() => setSwitchAsk(false)} className="btn btn-ghost btn-sm">{t('goal.cancel')}</button>
+                </div>
+              </div>
+            )}
           </section>
 
           {profile.hidden ? (
