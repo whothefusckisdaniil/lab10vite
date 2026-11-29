@@ -230,20 +230,20 @@ function DraftBody({ c }: { c: RecapCtx }) {
         <i className="block h-full bg-pos" style={{ width: `${r}%` }} />
         <i className="block h-full flex-1 bg-neg" />
       </div>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
         {[true, false].map((radiant) => {
           const rows = edgeRows(c, d.win, radiant);
           if (!rows.length) return null;
           return (
             <div key={String(radiant)}>
               <h4 className="label mb-2">{t('draft.edges', { team: teamName(c, radiant) })}</h4>
-              <ul className="grid gap-1.5">
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                 {rows.map((x) => (
                   <li key={`${x.a.slot}-${x.b.slot}`} className="panel-2 flex items-center gap-2 px-2 py-1.5">
                     <Portrait c={c} p={x.a} size={28} />
                     <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{heroName(c, x.a)} <span className="text-muted">vs</span> {heroName(c, x.b)}</span>
                     <Portrait c={c} p={x.b} size={28} />
-                    <span className={`tnum w-12 text-right text-[13px] font-semibold ${radiant ? 'text-pos' : 'text-neg'}`}>+{x.pts.toFixed(1)}%</span>
+                    <span className={`tnum w-12 flex-none text-right text-[13px] font-semibold ${radiant ? 'text-pos' : 'text-neg'}`}>+{x.pts.toFixed(1)}%</span>
                   </li>
                 ))}
               </ul>
@@ -413,7 +413,7 @@ function FlowBody({ c }: { c: RecapCtx }) {
       {values && <GoldChart c={c} values={values} />}
       <h4 className="label mb-2 mt-4">{t('flow.swings')}</h4>
       {c.swings.length ? (
-        <ul className="grid gap-1.5">
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
           {c.swings.map((s) => (
             <li key={s.from} className="panel-2 flex items-start gap-2 px-3 py-2 text-[13px] leading-[18px] text-ink">
               <span className={`mt-1 h-2 w-2 flex-none rounded-full ${s.delta > 0 ? 'bg-pos' : 'bg-neg'}`} aria-hidden="true" />
@@ -505,7 +505,7 @@ function EconomyBody({ c }: { c: RecapCtx }) {
         {[true, false].map((radiant) => (
           <div key={String(radiant)}>
             <h4 className={`label mb-2 ${radiant ? 'text-pos' : 'text-neg'}`}>{teamName(c, radiant)}</h4>
-            <ul className="grid gap-1.5">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
               {c.m.players.filter((p) => p.radiant === radiant).sort((a, b) => b.netWorth - a.netWorth).map((p) => (
                 <li key={p.slot} className={`panel-2 flex items-center gap-2 px-2 py-1.5 ${c.me === p.slot ? '!border-accent' : ''}`}>
                   <Portrait c={c} p={p} size={32} />
@@ -599,7 +599,7 @@ function BuildBody({ c }: { c: RecapCtx }) {
               {review.mistakes ? t('bs.mistakes', { n: review.mistakes }) : t('bs.clean')}
             </p>
             {review.rows.length === 0 && <p className="mt-2 text-[13px] text-muted">{t('bs.empty')}</p>}
-            <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
+            <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5 sm:grid-cols-2">
               {review.rows.map((r) => {
                 const f = flagText(c, r, heroName(c, p));
                 return (
@@ -673,7 +673,7 @@ export function awardsSlide(c: RecapCtx): Slide {
       <div>
         <Kicker>{t('slide.awards')}</Kicker>
         <Headline>{title}</Headline>
-        <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+        <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
           {c.awards.map((a) => {
             const p = c.m.players[a.slot];
             return (
@@ -682,7 +682,7 @@ export function awardsSlide(c: RecapCtx): Slide {
                 <div className="min-w-0">
                   <div className={`text-[12px] font-semibold uppercase tracking-[0.06em] ${a.id === 'mvp' ? 'text-accent' : 'text-muted'}`}>{t(`award.${a.id}` as StringKey)}</div>
                   <div className="truncate text-[14px] font-semibold text-ink">{playerName(c, p)}{c.me === a.slot ? ` · ${t('match.you')}` : ''}</div>
-                  <div className="truncate text-[12px] text-muted">{awardSub(c, a, p)}</div>
+                  <div className="line-clamp-2 text-[12px] leading-4 text-muted">{awardSub(c, a, p)}</div>
                 </div>
               </li>
             );
@@ -981,7 +981,7 @@ export function deathsSlide(c: RecapCtx, d: DeathsSummary): Slide {
         </div>
         <h4 className="label mb-2 mt-4">{t('deaths.costly')}</h4>
         {d.costly.length ? (
-          <ul className="grid gap-1.5">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
             {d.costly.map((x) => (
               <li key={`${x.slot}-${x.time}`} className="panel-2 flex items-center gap-2.5 px-2.5 py-2">
                 <Faces c={c} slots={x.group} size={30} />
@@ -993,7 +993,7 @@ export function deathsSlide(c: RecapCtx, d: DeathsSummary): Slide {
         ) : <p className="text-[13px] text-muted">{t('deaths.noneCostly')}</p>}
         <h4 className="label mb-2 mt-4">{t('deaths.buybacks')}</h4>
         {d.buybacks.length ? (
-          <ul className="grid gap-1.5">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
             {d.buybacks.map((b) => (
               <li key={`${b.slot}-${b.time}`} className="panel-2 flex items-center gap-2.5 px-2.5 py-2 text-[13px] text-ink">
                 <Portrait c={c} p={c.m.players[b.slot]} size={30} ring={c.me === b.slot} />
@@ -1083,12 +1083,12 @@ function WardsBody({ c, w }: { c: RecapCtx; w: WardSummary }) {
     <>
       <Headline>{t('wards.head', { a: w.radiant.obs, b: w.dire.obs, c: w.radiant.dewards, d: w.dire.dewards })}</Headline>
       <div className="mt-3 flex flex-wrap gap-2">
-        <div className="seg seg-sm" role="tablist">
+        <div className="seg seg-sm max-w-full [&_.seg-btn]:px-2 sm:[&_.seg-btn]:px-2.5" role="tablist">
           {WARD_PHASES.map((x) => (
             <button key={x.id} type="button" role="tab" aria-selected={phase === x.id} onClick={() => setPhase(x.id)} className={`seg-btn ${phase === x.id ? 'is-active' : ''}`}>{phaseLabel(c, x.id)}</button>
           ))}
         </div>
-        <div className="seg seg-sm" role="tablist">
+        <div className="seg seg-sm max-w-full" role="tablist">
           {(['both', 'radiant', 'dire'] as const).map((x) => (
             <button key={x} type="button" role="tab" aria-selected={side === x} onClick={() => setSide(x)} className={`seg-btn ${side === x ? 'is-active' : ''}`}>
               {x === 'both' ? t('wards.both') : teamName(c, x === 'radiant')}
