@@ -12,6 +12,15 @@ import { HeroPortrait } from '../HeroPortrait';
 import { MatchBar, ResultRow, scoreText, scoreTone } from '../CandidateCard';
 import { medalSrc } from '../Selectors';
 
+/** How "Best from your pool" is ordered: the total (default), the counter part, or your comfort. */
+export type PoolSort = 'total' | 'counter' | 'comfort';
+const POOL_SORTS: PoolSort[] = ['total', 'counter', 'comfort'];
+const SORT_KEY = 'lp.poolSort';
+const sortValue = (x: PoolCandidate, by: PoolSort) => (by === 'counter' ? x.c.finalScore : by === 'comfort' ? x.comfortPoints : x.score);
+/** The pool list in the chosen order (ties: the total, then the name). */
+export const sortPool = (list: PoolCandidate[], by: PoolSort) =>
+  [...list].sort((a, b) => sortValue(b, by) - sortValue(a, by) || b.score - a.score || a.c.hero.name.localeCompare(b.c.hero.name));
+
 type Lane = Exclude<PositionFilter, 'all'>;
 
 /** Round avatar from Steam, a letter when it fails to load. */
@@ -106,6 +115,21 @@ export function PoolResults({ results, overall, profile, lowData, summary, roles
   const r = rankInfo(profile.rankTier);
   const days = daysSince(profile.lastPlayed);
   const title = (lane: Lane) => t(`lane.${lane}` as StringKey);
+  const [sortBy, setSortByState] = useState<PoolSort>(() => {
+    try { const v = localStorage.getItem(SORT_KEY) as PoolSort; return POOL_SORTS.includes(v) ? v : 'total'; } catch { return 'total'; }
+  });
+  const setSortBy = (v: PoolSort) => { setSortByState(v); try { localStorage.setItem(SORT_KEY, v); } catch { /* not remembered */ } };
+  const sorted = (res: PoolResult) => sortPool(res.list, sortBy);
+  const sortSwitch = (
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <h3 className="label">{t('pool.title')}</h3>
+      <div className="seg seg-sm" role="radiogroup" aria-label={t('pool.sortLabel')}>
+        {POOL_SORTS.map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={sortBy === k} onClick={() => setSortBy(k)} className={`seg-btn ${sortBy === k ? 'is-active' : ''}`} title={t(`pool.sortHint.${k}` as StringKey)}>{t(`pool.sort.${k}` as StringKey)}</button>
+        ))}
+      </div>
+    </div>
+  );
   const entries = [...results.entries()];
   const shown = summary && roles.length ? entries.filter(([lane]) => roles.includes(lane)) : entries;
   return (
@@ -122,10 +146,11 @@ export function PoolResults({ results, overall, profile, lowData, summary, roles
       {summary && roles.length > 0 && shown.length < entries.length && (
         <p className="mb-2 text-[12px] text-muted">{t('pool.rolesOnly', { roles: roles.map((r) => title(r as Lane)).join(', ') })}</p>
       )}
+      {summary && sortSwitch}
       {summary ? (
         <div className="stagger grid gap-2">
           {shown.map(([lane, res], i) => {
-            const top = res.list[0];
+            const top = sorted(res)[0];
             if (top) return <div key={lane} style={{ '--i': i } as React.CSSProperties}><PoolRow x={top} tag={title(lane)} lowData={lowData} favorite={favorites.has(top.c.hero.id)} onOpen={() => onViewDetails(top.c, lane)} /></div>;
             const best = overall?.get(lane)?.[0];
             return best ? (
@@ -138,15 +163,15 @@ export function PoolResults({ results, overall, profile, lowData, summary, roles
           })}
           {(() => {
             // favourites that are not already a lane's top pick, each on its best lane
-            const tops = new Set(shown.map(([, res]) => res.list[0]?.c.hero.id));
+            const tops = new Set(shown.map(([, res]) => sorted(res)[0]?.c.hero.id));
             const best = new Map<number, { x: PoolCandidate; lane: Lane }>();
             for (const [lane, res] of shown) for (const x of res.list) {
               const id = x.c.hero.id;
               if (!favorites.has(id) || tops.has(id)) continue;
               const cur = best.get(id);
-              if (!cur || x.score > cur.x.score) best.set(id, { x, lane });
+              if (!cur || sortValue(x, sortBy) > sortValue(cur.x, sortBy)) best.set(id, { x, lane });
             }
-            const list = [...best.values()].sort((a, b) => b.x.score - a.x.score);
+            const list = [...best.values()].sort((a, b) => sortValue(b.x, sortBy) - sortValue(a.x, sortBy));
             // right in the list, on their best lane — not a block one has to scroll to
             return list.map(({ x, lane }, k) => (
               <div key={`fav-${x.c.hero.id}`} style={{ '--i': shown.length + k } as React.CSSProperties}>
@@ -158,7 +183,7 @@ export function PoolResults({ results, overall, profile, lowData, summary, roles
       ) : (
         [...results.entries()].map(([lane, res]) => (
           <section key={lane} aria-label={title(lane)}>
-            <h3 className="label mb-2">{t('pool.title')}</h3>
+            {res.list.length > 0 ? sortSwitch : <h3 className="label mb-2">{t('pool.title')}</h3>}
             {res.list.length === 0 ? (
               <>
                 <div className="notice">{t('pool.noneLane')}</div>
@@ -172,7 +197,7 @@ export function PoolResults({ results, overall, profile, lowData, summary, roles
               <>
                 <div className="stagger grid gap-2">
                   {/* the top 5, and the favourites wherever they rank: one list, each with its place */}
-                  {res.list.map((x, i) => ({ x, place: i + 1 })).filter(({ x, place }) => place <= 5 || favorites.has(x.c.hero.id)).map(({ x, place }, i) => (
+                  {sorted(res).map((x, i) => ({ x, place: i + 1 })).filter(({ x, place }) => place <= 5 || favorites.has(x.c.hero.id)).map(({ x, place }, i) => (
                     <div key={x.c.hero.id} style={{ '--i': i } as React.CSSProperties}>
                       <PoolRow x={x} rank={place} lowData={lowData} favorite={favorites.has(x.c.hero.id)} onOpen={() => onViewDetails(x.c, lane)} />
                     </div>
