@@ -29,7 +29,18 @@
   "rewrites": [
     {
       "source": "/((?!api/).*)",
-      "destination": "/index.html"
+      "has": [
+        {
+          "type": "query",
+          "key": "lang",
+          "value": "ru"
+        }
+      ],
+      "destination": "/ru.html"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/en.html"
     }
   ],
   "headers": [

@@ -189,7 +189,7 @@ export default function App() {
           <button type="button" onClick={() => go('main')} className="flex min-h-[44px] items-center" aria-label="LASTPICK">
             <Logo markOnlyNarrow />
           </button>
-          <h1 className="sr-only">LASTPICK — {t('app.tagline')}</h1>
+          {page !== 'main' && <h1 className="sr-only">LASTPICK — {t('app.tagline')}</h1>}
           <div className="flex items-center gap-2">
             {SHOW_PLAYGROUND && (
               <select
@@ -293,6 +293,12 @@ export default function App() {
           </div>
         )}
 
+        {showMain && (
+          <header className="mb-3 md:mb-4">
+            <h1 className="font-display text-[18px] font-bold leading-6 text-ink sm:text-[22px] sm:leading-7">{t('seo.h1')}</h1>
+            <p className="mt-0.5 max-w-3xl text-[13px] leading-[18px] text-muted sm:text-[14px] sm:leading-5">{t('seo.lead')}</p>
+          </header>
+        )}
         {showMain && ready && (
           <div className="layout">
             {/* Desktop: the hero grid is always visible — a tap picks, no modal. */}

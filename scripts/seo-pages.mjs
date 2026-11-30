@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+/**
+ * Two static entry pages after `vite build`: dist/en.html and dist/ru.html.
+ *
+ * The site is one app, but search engines (Yandex especially) read the HTML
+ * before any JavaScript: the Russian version needs its own <head> — title,
+ * description, canonical, hreflang, Open Graph locale, JSON-LD — and its own
+ * crawlable text (H1, a paragraph, links) inside #root, which React replaces
+ * when it starts. The Russian page is `/?lang=ru` (the app's own language
+ * switch); vercel.json serves ru.html for it and en.html for everything else.
+ * dist/index.html is removed so the rewrite is never bypassed by the file.
+ */
+import { readFile, unlink, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+export const SITE = 'https://lastpick.pro';
+export const URLS = { en: `${SITE}/`, ru: `${SITE}/?lang=ru` };
+
+export const SEO = {
+  en: {
+    locale: 'en_US',
+    title: 'LastPick — Dota 2 Stats, Match Analysis & Draft Assistant',
+    description: 'Analyze your Dota 2 matches, discover hero counters, compare players and improve your gameplay with LastPick.',
+    h1: 'Your Personal Dota 2 Analytics Platform',
+    lead: 'Counterpicks for every role and rank, match analysis with key moments, player comparison and profiles — from fresh public matches.',
+    links: [['Counterpicks', '/'], ['Match analysis', '/?match'], ['Player profile', '/?profile'], ['Русская версия', '/?lang=ru']],
+  },
+  ru: {
+    locale: 'ru_RU',
+    title: 'LastPick — Статистика Dota 2, анализ матчей и контрпики',
+    description: 'Анализируй матчи Dota 2, изучай статистику игроков, находи контрпики и улучшай свою игру с LastPick.',
+    h1: 'Твой персональный помощник в Dota 2',
+    lead: 'Контрпики под каждую роль и ранг, разбор матчей с ключевыми моментами, сравнение игроков и профили — по свежим публичным матчам.',
+    links: [['Контрпики', '/?lang=ru'], ['Анализ матча', '/?match&lang=ru'], ['Профиль игрока', '/?profile&lang=ru'], ['English version', '/']],
+  },
+};
+
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** The SEO part of <head> for one language. */
+export function headFor(lang) {
+  const s = SEO[lang];
+  const other = lang === 'en' ? 'ru' : 'en';
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'LastPick',
+    url: URLS[lang],
+    description: s.description,
+    inLanguage: lang,
+    applicationCategory: 'GameApplication',
+    operatingSystem: 'Any',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  };
+  return [
+    `<title>${esc(s.title)}</title>`,
+    `<meta name="description" content="${esc(s.description)}" />`,
+    `<link rel="canonical" href="${URLS[lang]}" />`,
+    `<link rel="alternate" hreflang="en" href="${URLS.en}" />`,
+    `<link rel="alternate" hreflang="ru" href="${URLS.ru}" />`,
+    `<link rel="alternate" hreflang="x-default" href="${URLS.en}" />`,
+    `<meta property="og:site_name" content="LastPick" />`,
+    `<meta property="og:title" content="${esc(s.title)}" />`,
+    `<meta property="og:description" content="${esc(s.description)}" />`,
+    `<meta property="og:type" content="website" />`,
+    `<meta property="og:url" content="${URLS[lang]}" />`,
+    `<meta property="og:locale" content="${s.locale}" />`,
+    `<meta property="og:locale:alternate" content="${SEO[other].locale}" />`,
+    `<meta property="og:image" content="${SITE}/og-image.png?v=3" />`,
+    `<meta property="og:image:width" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
+    `<meta property="og:image:alt" content="${esc(s.title)}" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${esc(s.title)}" />`,
+    `<meta name="twitter:description" content="${esc(s.description)}" />`,
+    `<meta name="twitter:image" content="${SITE}/og-image.png?v=3" />`,
+    `<script type="application/ld+json">${JSON.stringify(ld)}</script>`,
+  ].map((l) => `    ${l}`).join('\n');
+}
+
+/** What a crawler without JavaScript reads inside #root (the app replaces it). */
+export function bodyFor(lang) {
+  const s = SEO[lang];
+  const links = s.links.map(([label, href]) => `<a href="${href}" style="color:#ffb43a">${esc(label)}</a>`).join(' · ');
+  return `<main style="max-width:640px;margin:48px auto;padding:0 16px;font-family:Inter,system-ui,sans-serif;color:#e8eaed">
+        <h1 style="font-size:24px;line-height:30px;margin:0">${esc(s.h1)}</h1>
+        <p style="color:#9aa3ad;line-height:22px">${esc(s.lead)}</p>
+        <nav style="font-size:14px">${links}</nav>
+      </main>`;
+}
+
+const between = (html, tag, value) => {
+  const re = new RegExp(`(<!-- seo:${tag} -->)[\\s\\S]*?(<!-- /seo:${tag} -->)`);
+  if (!re.test(html)) throw new Error(`seo:${tag} markers missing in index.html`);
+  return html.replace(re, `$1\n${value}\n    $2`);
+};
+
+export function pageFor(html, lang) {
+  let out = html.replace(/<html lang="[^"]*">/, `<html lang="${lang}">`);
+  out = between(out, 'head', headFor(lang));
+  out = between(out, 'body', `      ${bodyFor(lang)}`);
+  return out;
+}
+
+async function main() {
+  const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+  const html = await readFile(path.join(dist, 'index.html'), 'utf8');
+  for (const lang of ['en', 'ru']) await writeFile(path.join(dist, `${lang}.html`), pageFor(html, lang));
+  await unlink(path.join(dist, 'index.html'));
+  console.log('seo pages: dist/en.html, dist/ru.html');
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main().catch((e) => { console.error(e.message); process.exit(1); });
