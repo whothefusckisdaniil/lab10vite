@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
+import type { StringKey } from '../../i18n/strings';
 import type { Hero, MatchupRow } from '../../types';
 import {
   loadBracketTables, loadBuildIndex, loadDataset, loadHeroBuild, loadSynergy, loadSynergyByBracket,
@@ -21,33 +22,51 @@ import { loadNorms, normGames, type NormFile } from '../../match/norms';
 import type { MatchPlayer } from '../../match/model';
 import { HeroPortrait } from '../HeroPortrait';
 import { DiamondLoader } from '../Brand';
-import { RecapPlayer } from './RecapPlayer';
 import { MyMatches } from './MyMatches';
 import { MatchReviewCard, type ReviewState } from './MatchReviewCard';
-import { MatchSummary } from './MatchSummary';
+import { MatchResult, SummaryBlock, TopMoments } from './MatchSummary';
+import { isSectionId, MatchAnalysis, SectionChips, sectionsOf, ShareMenu, type SectionId } from './MatchAnalysis';
 import { evidenceFor, feedOf, getMatchEvents, matchOverview, mineOf, performanceVerdict, topMoments, type KeyMoment } from '../../match/summary';
-import { KeyMomentsFeed, type MomentFilter } from './KeyMomentsFeed';
+import { FEED_UI, KeyMomentsFeed, type FeedUi, type MomentFilter } from './KeyMomentsFeed';
 import { reviewMatch } from '../../match/review';
 import { TrackFocusButton } from '../goals/TrackFocusButton';
 import { loadHeroGames, type HeroGame } from '../../player/api';
 import { trackEvent, trackOnce } from '../../analytics';
-import { useSlides, type BuildInfo, type DraftInfo, type Loadable, type RecapCtx } from './slides';
+import { metaLine, useSlides, type BuildInfo, type DraftInfo, type Loadable, type RecapCtx } from './slides';
 
 const ME_KEY = 'lp.dotaId';
 
 type LoadStatus = { kind: 'idle' } | { kind: 'loading' } | { kind: 'error'; error: MatchErrorKind } | { kind: 'ready'; model: MatchModel };
 type ParseStatus = { kind: 'idle' } | { kind: 'polling'; attempt: number; since: number } | { kind: 'timeout' } | { kind: 'failed' };
 
+/** The three views of a match: what happened, the moments in order, the details by topic. */
+export type Tab = 'overview' | 'moments' | 'analysis';
+const TABS: Tab[] = ['overview', 'moments', 'analysis'];
+
+/** Where the page is: tab, Analysis section, the opened moment — kept in the link. */
+interface Nav { tab: Tab; section: SectionId; event: string | null }
+const NAV0: Nav = { tab: 'overview', section: 'players', event: null };
+
 function readParams() {
   const p = new URLSearchParams(window.location.search);
-  return { id: parseMatchInput(p.get('match') ?? ''), me: p.get('me') };
+  const view = p.get('view');
+  const section = p.get('section');
+  const nav: Nav = {
+    tab: view === 'moments' || view === 'analysis' ? view : 'overview',
+    section: isSectionId(section) ? section : 'players',
+    event: view === 'analysis' ? p.get('event') : null,
+  };
+  return { id: parseMatchInput(p.get('match') ?? ''), me: p.get('me'), nav };
 }
 
-function writeParams(id: number | null, me: string | null) {
+function writeParams(id: number | null, me: string | null, nav: Nav) {
   try {
     const p = new URLSearchParams(window.location.search);
     if (id) p.set('match', String(id)); else p.set('match', '');
     if (me) p.set('me', me); else p.delete('me');
+    if (nav.tab === 'overview') p.delete('view'); else p.set('view', nav.tab);
+    if (nav.tab === 'analysis') p.set('section', nav.section); else p.delete('section');
+    if (nav.tab === 'analysis' && nav.event) p.set('event', nav.event); else p.delete('event');
     const qs = p.toString().replace(/match=(&|$)/, 'match$1');
     window.history.replaceState(window.history.state, '', `${window.location.pathname}?${qs}${window.location.hash}`);
   } catch { /* sandboxed */ }
@@ -116,6 +135,9 @@ export default function MatchPage() {
   const [build, setBuild] = useState<Loadable<BuildInfo>>({ status: 'loading' });
   const [pickedSlot, setPickedSlot] = useState<number | null>(null);
   const [nonce, setNonce] = useState(0);
+  const [nav, setNav] = useState<Nav>(initial.nav);
+  /** The Moments feed's filter and order: kept while switching tabs. */
+  const [feedUi, setFeedUi] = useState<FeedUi>(FEED_UI);
   /** How the current match was opened (analytics only). */
   const openedVia = useRef<'link' | 'input' | 'recent'>('link');
   const abortRef = useRef<AbortController | null>(null);
@@ -155,9 +177,9 @@ export default function MatchPage() {
   const me = model ? resolveMe(model, meParam) : null;
 
   useEffect(() => {
-    writeParams(id, model && me != null ? meParam : initial.me);
+    writeParams(id, model && me != null ? meParam : initial.me, nav);
     document.title = id ? `${t('match.title')} ${id} — LASTPICK` : `${t('match.title')} — LASTPICK`;
-  }, [id, model, me, meParam, initial.me, t]);
+  }, [id, model, me, meParam, initial.me, t, nav]);
 
   const analysis = useMemo(() => {
     if (!model) return null;
@@ -176,13 +198,54 @@ export default function MatchPage() {
     const events = getMatchEvents(input);
     return { overview: matchOverview(input), events, moments: topMoments(events), feed: feedOf(events, model.duration / 60) };
   }, [model, analysis]);
-  /** A key moment opened: its slide in the player below, its fight marked (n re-triggers the same one). */
-  const [focus, setFocus] = useState<{ slideId: string; time: number; n: number } | null>(null);
-  useEffect(() => setFocus(null), [model]);
+  /** A key moment opened: its Analysis section, the event marked there (n: one scroll per click). */
+  const [focus, setFocus] = useState<{ time: number; until: number; kind: KeyMoment['kind']; n: number } | null>(null);
+  useEffect(() => setFocus(null), [model?.id]);
+
+  // --- navigation: one scroll position per tab / section, restored on return
+  const scrollMem = useRef(new Map<string, number>());
+  const pendingScroll = useRef<'restore' | 'top' | null>(null);
+  const barAnchor = useRef<HTMLDivElement>(null);
+  const navKey = (n: Nav) => (n.tab === 'analysis' ? `analysis:${n.section}` : n.tab);
+  const navigate = (next: Partial<Nav>, scroll: 'restore' | 'top' = 'restore', keepFocus = false) => {
+    // moving on by hand: the opened moment is no longer marked
+    if (!keepFocus) setFocus(null);
+    scrollMem.current.set(navKey(nav), window.scrollY);
+    pendingScroll.current = scroll;
+    setNav((cur) => ({ ...cur, event: null, ...next }));
+  };
+  useLayoutEffect(() => {
+    const mode = pendingScroll.current;
+    pendingScroll.current = null;
+    const el = barAnchor.current;
+    if (!mode || !el) return;
+    // the tab bar's place on the page, under the site header (sticky from 768 px)
+    const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - (window.matchMedia('(min-width: 768px)').matches ? 64 : 0));
+    const saved = mode === 'restore' ? scrollMem.current.get(navKey(nav)) : undefined;
+    if (saved != null) window.scrollTo({ top: saved });
+    else if (window.scrollY > top || mode === 'top') window.scrollTo({ top });
+  }, [nav.tab, nav.section]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Clicks on moments so far: each one scrolls to its event once, even after the mark was cleared. */
+  const clicks = useRef(0);
   const openMoment = (k: KeyMoment, from?: { surface: 'summary' | 'feed' | 'review'; rank: number; filter?: MomentFilter }) => {
-    setFocus((f) => ({ slideId: k.target.slide, time: k.target.time, n: (f?.n ?? 0) + 1 }));
+    clicks.current += 1;
+    setFocus({ time: k.target.time, until: k.followUntil, kind: k.kind, n: clicks.current });
+    navigate({ tab: 'analysis', section: k.target.slide }, 'top', true);
+    setNav((cur) => ({ ...cur, event: k.id }));
     if (from) trackEvent('key_moment_opened', { kind: k.kind, surface: from.surface, rank: from.rank, ...(from.filter ? { filter: from.filter } : {}) });
   };
+  // a link to a moment (?view=analysis&event=…): open it once its events are known
+  const pendingEvent = useRef(initial.nav.event);
+  useEffect(() => {
+    const id = pendingEvent.current;
+    const k = id && summary?.events.find((e) => e.id === id);
+    if (!k) return;
+    pendingEvent.current = null;
+    openMoment(k);
+  }, [summary]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Another match: back to its Overview, nothing remembered from the last one. */
+  const resetNav = () => { scrollMem.current.clear(); pendingEvent.current = null; setNav(NAV0); setFeedUi(FEED_UI); };
 
   // personal match review: the chosen player's own previous games on this hero
   // (one request per player + hero, cached; none for a private profile)
@@ -299,6 +362,7 @@ export default function MatchPage() {
     setInputError(!next);
     if (!next) return;
     setPickedSlot(null);
+    if (next !== id) resetNav();
     openedVia.current = 'input';
     if (next === id) setNonce((n) => n + 1); else setId(next);
   }
@@ -308,6 +372,7 @@ export default function MatchPage() {
     setText(String(matchId));
     setInputError(false);
     setPickedSlot(null);
+    if (matchId !== id) resetNav();
     openedVia.current = 'recent';
     setMeParam(String(accountId));
     try { localStorage.setItem(ME_KEY, String(accountId)); } catch { /* ignore */ }
@@ -362,7 +427,7 @@ export default function MatchPage() {
   const ctx = useMemo<RecapCtx | null>(() => {
     if (!model || !analysis || !heroById) return null;
     return {
-      m: model, turbo: isTurbo(model), focusTime: focus?.time ?? null, focusN: focus?.n ?? null, i18n, heroOf, heroById, me, pos: analysis.pos.bySlot, posGuessed: analysis.pos.guessed,
+      m: model, turbo: isTurbo(model), focusTime: focus?.time ?? null, focusN: focus?.n ?? null, focusKind: focus?.kind ?? null, focusUntil: focus?.until ?? null, i18n, heroOf, heroById, me, pos: analysis.pos.bySlot, posGuessed: analysis.pos.guessed,
       verdict: analysis.verdict, swings: analysis.swings, economy: analysis.economy, awards: analysis.awards,
       fights: analysis.fights, laning: analysis.laning, deaths: analysis.deaths, wards: analysis.wards, norms,
       draft, build, buildSlot, setBuildSlot: setPickedSlot, onOpenDraft: openDraft,
@@ -371,6 +436,8 @@ export default function MatchPage() {
     };
   }, [model, analysis, heroById, i18n, heroOf, me, draft, build, buildSlot, openDraft, patches, site, t, norms, focus]);
   const slides = useSlides(ctx);
+  const sections = useMemo(() => sectionsOf(slides), [slides]);
+  const section = sections.some((s) => s.id === nav.section) ? nav.section : sections[0]?.id ?? 'players';
   // an unparsed match: wait for the parse instead of showing the short version
   const waiting = !!model && !model.parsed && !skipParse && parse.kind !== 'timeout' && parse.kind !== 'failed';
 
@@ -387,7 +454,7 @@ export default function MatchPage() {
   }, [shownMatch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto w-full min-w-0 max-w-4xl">
       <section className="panel p-4 sm:p-6">
         <h2 className="font-display text-[20px] font-bold leading-6 text-ink">{t('match.title')}</h2>
         <p className="mt-1 text-[14px] leading-5 text-muted">{t('match.lead')}</p>
@@ -422,81 +489,130 @@ export default function MatchPage() {
         <ParseWait since={parse.kind === 'polling' ? parse.since : null} onSkip={() => setSkipParse(true)} />
       )}
 
-      {model && ctx && !waiting && (
-        <div className="mt-4">
-          {!model.parsed && (
-            <div className="notice mb-4 flex-col !items-start gap-2">
-              <span className="text-ink">{t('match.unparsed')}</span>
-              {parse.kind === 'polling' ? (
-                <span className="flex items-center gap-2 text-[13px] text-muted" aria-live="polite">
-                  <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-accent" aria-hidden="true" />
-                  {t('match.parsing', { n: parse.attempt })}
-                </span>
-              ) : (
-                <button type="button" onClick={() => id && startParse(id)} className="btn btn-accent btn-sm">{t('match.requestParse')}</button>
-              )}
-              {parse.kind === 'timeout' && <span className="text-[13px] text-muted">{t('match.parseTimeout')}</span>}
-              {parse.kind === 'failed' && <span className="text-[13px] text-neg">{t('match.parseFailed')}</span>}
-            </div>
-          )}
+      {model && ctx && !waiting && (() => {
+        const heroOfSlot = (slot: number) => heroById?.get(model.players[slot]?.heroId);
+        const mySide = mePlayer ? (mePlayer.radiant ? 'radiant' as const : 'dire' as const) : null;
+        const personal = reviewState?.kind === 'ready' && reviewState.review.kind === 'personal' ? reviewState.review : null;
+        const toWho = () => document.getElementById('match-who')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const current = sections.find((s) => s.id === section) ?? null;
+        const tabCount: Record<Tab, number | null> = { overview: null, moments: summary?.feed.length || null, analysis: sections.length || null };
+        return (
+          <div className="mt-4">
+            {/* the match: score line, share, whose eyes */}
+            <section className="panel p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="label">{t('match.title')} · #{model.id}</div>
+                  <div className="tnum mt-1 flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold text-ink sm:text-[16px]">
+                    <span className={model.radiantWin ? 'text-pos' : 'text-muted'}>{t('match.radiant')}</span>
+                    <span className="font-display text-[18px] font-bold">{model.radiantScore} : {model.direScore}</span>
+                    <span className={!model.radiantWin ? 'text-neg' : 'text-muted'}>{t('match.dire')}</span>
+                    <span className="text-[13px] font-medium text-muted">· {clock(model.duration)}</span>
+                  </div>
+                </div>
+                <ShareMenu compact all={slides} section={nav.tab === 'analysis' ? current?.blocks ?? null : null} matchId={model.id} shareUrl={shareUrl} />
+              </div>
 
-          <div id="match-who" className="mb-4 scroll-mt-24">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="label">{t('match.who')} <span className="hidden normal-case tracking-normal text-muted sm:inline">· {t('match.whoHint')}</span></h3>
-              <button type="button" role="radio" aria-checked={me == null} onClick={() => chooseMe(null)}
-                className={`btn btn-sm !min-h-[32px] ${me == null ? 'btn-accent' : 'btn-ghost'}`}>{t('match.everyone')}</button>
-            </div>
-            <div className="mt-1.5 flex items-center gap-[3px] sm:gap-1" role="radiogroup" aria-label={t('match.who')}>
-              {model.players.map((p) => {
-                const h: Hero | undefined = heroById?.get(p.heroId);
-                const name = h ? i18n.heroName(h) : `#${p.heroId}`;
-                return (
-                  <button key={p.slot} type="button" role="radio" aria-checked={me === p.slot} onClick={() => chooseMe(p.slot)}
-                    title={p.name ? `${name} · ${p.name}` : name} aria-label={name}
-                    className={`h-8 w-8 flex-none overflow-hidden rounded-md border-b-2 sm:h-10 sm:w-10 ${p.radiant ? 'border-pos' : 'border-neg'} ${me === p.slot ? 'ring-2 ring-accent' : me == null ? '' : 'opacity-50 hover:opacity-100'} ${p.slot === 5 ? 'ml-2 sm:ml-3' : ''}`}>
-                    {h && <HeroPortrait hero={h} fill />}
+              <div id="match-who" className="mt-3 scroll-mt-28">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="label">{t('match.who')} <span className="hidden normal-case tracking-normal text-muted sm:inline">· {t('match.whoHint')}</span></h3>
+                  <button type="button" role="radio" aria-checked={me == null} onClick={() => chooseMe(null)}
+                    className={`btn btn-sm !min-h-[32px] ${me == null ? 'btn-accent' : 'btn-ghost'}`}>{t('match.everyone')}</button>
+                </div>
+                <div className="mt-1.5 flex items-center gap-[3px] sm:gap-1" role="radiogroup" aria-label={t('match.who')}>
+                  {model.players.map((p) => {
+                    const h: Hero | undefined = heroById?.get(p.heroId);
+                    const name = h ? i18n.heroName(h) : `#${p.heroId}`;
+                    return (
+                      <button key={p.slot} type="button" role="radio" aria-checked={me === p.slot} onClick={() => chooseMe(p.slot)}
+                        title={p.name ? `${name} · ${p.name}` : name} aria-label={name}
+                        className={`h-8 w-8 flex-none overflow-hidden rounded-md border-b-2 sm:h-10 sm:w-10 ${p.radiant ? 'border-pos' : 'border-neg'} ${me === p.slot ? 'ring-2 ring-accent' : me == null ? '' : 'opacity-50 hover:opacity-100'} ${p.slot === 5 ? 'ml-2 sm:ml-3' : ''}`}>
+                        {h && <HeroPortrait hero={h} fill />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+
+            {!model.parsed && (
+              <div className="notice mt-4 flex-col !items-start gap-2">
+                <span className="text-ink">{t('match.unparsed')}</span>
+                {parse.kind === 'polling' ? (
+                  <span className="flex items-center gap-2 text-[13px] text-muted" aria-live="polite">
+                    <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-accent" aria-hidden="true" />
+                    {t('match.parsing', { n: parse.attempt })}
+                  </span>
+                ) : (
+                  <button type="button" onClick={() => id && startParse(id)} className="btn btn-accent btn-sm">{t('match.requestParse')}</button>
+                )}
+                {parse.kind === 'timeout' && <span className="text-[13px] text-muted">{t('match.parseTimeout')}</span>}
+                {parse.kind === 'failed' && <span className="text-[13px] text-neg">{t('match.parseFailed')}</span>}
+              </div>
+            )}
+
+            {/* the three views; on phones the Analysis categories ride along */}
+            <div ref={barAnchor} />
+            <div className="match-nav mt-3">
+              <div className="seg w-full" role="tablist" aria-label={t('match.title')}>
+                {TABS.map((tb) => (
+                  <button key={tb} type="button" role="tab" aria-selected={nav.tab === tb} onClick={() => nav.tab !== tb && navigate({ tab: tb })}
+                    className={`seg-btn ${nav.tab === tb ? 'is-active' : ''}`}>
+                    {t(`tabs.${tb}` as StringKey)}{tabCount[tb] ? <span className="tnum ml-1 opacity-70">{tabCount[tb]}</span> : null}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+              {nav.tab === 'analysis' && sections.length > 0 && (
+                <div className="mt-2 md:hidden"><SectionChips sections={sections} current={section} onPick={(sc) => sc !== section && navigate({ section: sc })} /></div>
+              )}
+            </div>
+
+            <div key={nav.tab} className="tab-in mt-4 grid grid-cols-[minmax(0,1fr)] gap-4">
+              {nav.tab === 'overview' && summary && (
+                <>
+                  <MatchResult m={model} me={me} heroOf={heroOfSlot} meta={metaLine(ctx)} turbo={ctx.turbo} />
+                  <SummaryBlock overview={summary.overview} />
+                  <section className="panel p-4 sm:p-6" aria-labelledby="yours-title">
+                    <h2 id="yours-title" className="label mb-2">{t('summary.yours')}</h2>
+                    {reviewState && mePlayer ? (
+                      <MatchReviewCard embedded state={reviewState} hero={heroById?.get(mePlayer.heroId)} playerName={mePlayer.name}
+                        verdict={personal ? performanceVerdict(personal) : undefined}
+                        evidence={personal ? evidenceFor(personal, mePlayer.slot, summary.events) : undefined}
+                        moments={summary.events} onOpenMoment={(k, rank) => openMoment(k, { surface: 'review', rank })}
+                        action={personal?.improve && mePlayer.accountId != null
+                          ? <TrackFocusButton review={personal} accountId={mePlayer.accountId} gameMode={model.gameMode} matchId={model.id} heroById={heroById} />
+                          : undefined} />
+                    ) : (
+                      <div className="rounded-[14px] border border-dashed border-line-2 p-4">
+                        <div className="text-[14px] font-semibold text-ink">{t('summary.whoTitle')}</div>
+                        <p className="mt-1 text-[13px] leading-[18px] text-muted">{t('summary.whoText')}</p>
+                        <button type="button" onClick={toWho} className="btn btn-accent btn-sm mt-3">{t('summary.whoButton')}</button>
+                      </div>
+                    )}
+                  </section>
+                  <TopMoments m={model} moments={summary.moments} heroOf={heroOfSlot} mySide={mySide} me={mePlayer?.slot ?? null}
+                    feedCount={summary.feed.length} onOpenMoment={(k, rank) => openMoment(k, { surface: 'summary', rank })}
+                    onAll={() => navigate({ tab: 'moments' })} />
+                </>
+              )}
+
+              {nav.tab === 'moments' && summary && (
+                // unparsed: no events — said so instead of an empty feed
+                model.parsed || summary.events.length > 0 ? (
+                  <KeyMomentsFeed feed={summary.feed} events={summary.events} mine={mePlayer ? mineOf(summary.events, mePlayer.slot) : null} parsed={model.parsed}
+                    heroOf={heroOfSlot} mySide={mySide} me={mePlayer?.slot ?? null} ui={feedUi} onUi={setFeedUi}
+                    onOpen={(k, rank, filter) => openMoment(k, { surface: 'feed', rank, filter })} onPickMe={toWho} />
+                ) : <p className="notice">{t('summary.noMomentsData')}</p>
+              )}
+
+              {nav.tab === 'analysis' && (
+                <MatchAnalysis sections={sections} current={section} onPick={(sc) => sc !== section && navigate({ section: sc })}
+                />
+              )}
             </div>
           </div>
-
-          {summary && (() => {
-            const heroOfSlot = (slot: number) => heroById?.get(model.players[slot]?.heroId);
-            const mySide = mePlayer ? (mePlayer.radiant ? 'radiant' as const : 'dire' as const) : null;
-            const personal = reviewState?.kind === 'ready' && reviewState.review.kind === 'personal' ? reviewState.review : null;
-            return (
-              <>
-              <MatchSummary m={model} overview={summary.overview} moments={summary.moments} heroOf={heroOfSlot}
-                mySide={mySide} me={mePlayer?.slot ?? null} feedCount={summary.feed.length}
-                onOpenMoment={(k, rank) => openMoment(k, { surface: 'summary', rank })}
-                personal={reviewState && mePlayer ? (
-                  <MatchReviewCard embedded state={reviewState} hero={heroById?.get(mePlayer.heroId)} playerName={mePlayer.name}
-                    verdict={personal ? performanceVerdict(personal) : undefined}
-                    evidence={personal ? evidenceFor(personal, mePlayer.slot, summary.events) : undefined}
-                    moments={summary.events} onOpenMoment={(k, rank) => openMoment(k, { surface: 'review', rank })}
-                    action={personal?.improve && mePlayer.accountId != null
-                      ? <TrackFocusButton review={personal} accountId={mePlayer.accountId} gameMode={model.gameMode} matchId={model.id} heroById={heroById} />
-                      : undefined} />
-                ) : (
-                  <div className="rounded-[14px] border border-dashed border-line-2 p-4">
-                    <div className="text-[14px] font-semibold text-ink">{t('summary.whoTitle')}</div>
-                    <p className="mt-1 text-[13px] leading-[18px] text-muted">{t('summary.whoText')}</p>
-                    <button type="button" onClick={() => document.getElementById('match-who')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="btn btn-accent btn-sm mt-3">{t('summary.whoButton')}</button>
-                  </div>
-                )} />
-                {/* unparsed: no events to show — the summary already says why */}
-                {(model.parsed || summary.events.length > 0) && <KeyMomentsFeed feed={summary.feed} events={summary.events} mine={mePlayer ? mineOf(summary.events, mePlayer.slot) : null} parsed={model.parsed}
-                  heroOf={heroOfSlot} mySide={mySide} me={mePlayer?.slot ?? null}
-                  onOpen={(k, rank, filter) => openMoment(k, { surface: 'feed', rank, filter })}
-                  onPickMe={() => document.getElementById('match-who')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} />}
-              </>
-            );
-          })()}
-
-          <RecapPlayer slides={slides} matchId={model.id} shareUrl={shareUrl} focus={focus ? { slideId: focus.slideId, n: focus.n } : null} />
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

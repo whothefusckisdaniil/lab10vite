@@ -84,7 +84,7 @@ export function getMatchEvents(x: SummaryInput): KeyMoment[] {
     out.push({
       id: `roshan-${o.time}`, time: o.time, kind: 'roshan', side: sideOf(o.radiant), ...blank, coreDeaths: [], buybacks: [], dead: [], killers: [], dealt: [],
       lastHit: by, involved: by, followUntil: o.time + EVENTS.aegis,
-      followUp: { ...fu, roshan: 1 }, impact: W.roshan + followValue(fu), confidence: CONF.roshan, target: { slide: 'flow', time: o.time },
+      followUp: { ...fu, roshan: 1 }, impact: W.roshan + followValue(fu), confidence: CONF.roshan, target: { slide: 'objectives', time: o.time },
     });
   }
 
@@ -98,7 +98,7 @@ export function getMatchEvents(x: SummaryInput): KeyMoment[] {
     out.push({
       id: `push-${rax[i].time}`, time: rax[i].time, kind: 'push', side: sideOf(rax[i].radiant), ...blank, coreDeaths: [], buybacks: [], dead: [], killers: [], dealt: [],
       lastHit: by, involved: by, followUntil: rax[j].time,
-      followUp: fu, impact: followValue(fu), confidence: CONF.push, target: { slide: 'flow', time: rax[i].time },
+      followUp: fu, impact: followValue(fu), confidence: CONF.push, target: { slide: 'objectives', time: rax[i].time },
     });
     i = j + 1;
   }
@@ -131,7 +131,7 @@ export function getMatchEvents(x: SummaryInput): KeyMoment[] {
       followUntil: s.to * 60,
       radiantDeaths: s.fight?.radiantDeaths ?? 0, direDeaths: s.fight?.direDeaths ?? 0, gold: Math.abs(s.delta),
       followUp: { roshan: s.roshan ? 1 : 0, towers: s.towers, barracks: s.barracks, ancient: false },
-      impact: (Math.abs(s.delta) / 1000) * scale, confidence: CONF.swing, target: { slide: 'flow', time },
+      impact: (Math.abs(s.delta) / 1000) * scale, confidence: CONF.swing, target: { slide: 'economy', time },
     });
   }
 

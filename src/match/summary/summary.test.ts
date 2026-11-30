@@ -89,7 +89,7 @@ describe('key moments', () => {
     for (const k of ms) {
       expect(k.impact).toBeGreaterThanOrEqual(MOMENTS.minImpact);
       if (k.kind === 'fight') expect(x.fights.some((f) => f.start === k.time)).toBe(true);
-      expect(['fights', 'flow', 'deaths']).toContain(k.target.slide);
+      expect(['fights', 'deaths', 'objectives', 'economy']).toContain(k.target.slide);
     }
     expect(getMatchKeyMoments(inputOf(parsed))).toEqual(ms);
   });
@@ -123,7 +123,7 @@ describe('key moments', () => {
     const obj = [{ time: 2000, kind: 'barracks', radiant: false }, { time: 2030, kind: 'barracks', radiant: false }, { time: 2080, kind: 'barracks', radiant: false }] as MatchModel['objectives'];
     const ms = getMatchKeyMoments(base([], obj));
     expect(ms).toHaveLength(1);
-    expect(ms[0]).toMatchObject({ kind: 'push', side: 'dire', followUp: { barracks: 3 }, target: { slide: 'flow' } });
+    expect(ms[0]).toMatchObject({ kind: 'push', side: 'dire', followUp: { barracks: 3 }, target: { slide: 'objectives' } });
   });
 
   it('Turbo and unparsed matches do not break it', () => {

@@ -91,21 +91,7 @@ body {
   20%, 40% { background: var(--color-accent); box-shadow: 0 0 12px rgba(255, 180, 58, 0.45); }
 }
 @keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
-@keyframes recapFill { from { width: 0; } to { width: 100%; } }
-.recap-fill { width: 0; animation: recapFill linear forwards; }
 .parse-bar { transition: width 1s linear; }
-
-/* Recap slides: the new slide comes in from the side it is on (next: right,
-   previous: left); its blocks follow one by one. */
-@keyframes recapInNext { from { opacity: 0; transform: translateX(48px) scale(0.985); } to { opacity: 1; transform: none; } }
-@keyframes recapInPrev { from { opacity: 0; transform: translateX(-48px) scale(0.985); } to { opacity: 1; transform: none; } }
-.recap-in-next { animation: recapInNext 460ms var(--ease-out) both; }
-.recap-in-prev { animation: recapInPrev 460ms var(--ease-out) both; }
-.recap-in-next > * > *, .recap-in-prev > * > * { animation: fadeUp 420ms var(--ease-out) both; animation-delay: 120ms; }
-.recap-in-next > * > :nth-child(2), .recap-in-prev > * > :nth-child(2) { animation-delay: 180ms; }
-.recap-in-next > * > :nth-child(3), .recap-in-prev > * > :nth-child(3) { animation-delay: 240ms; }
-.recap-in-next > * > :nth-child(4), .recap-in-prev > * > :nth-child(4) { animation-delay: 300ms; }
-.recap-in-next > * > :nth-child(n + 5), .recap-in-prev > * > :nth-child(n + 5) { animation-delay: 360ms; }
 
 .fade-up { animation: fadeUp 200ms var(--ease-out) both; }
 /* a tab's content: rises in, its blocks one after another */
@@ -124,9 +110,6 @@ body {
   .fade-up, .pop-in, .stagger > * { animation: fadeIn 180ms ease-out both; }
   .sheet, .side-panel { animation: fadeIn 180ms ease-out both !important; }
   .diamond-loader i { animation-duration: 2.4s !important; }
-  .recap-fill { animation: none; width: 100%; opacity: 0.6; }
-  .recap-in-next, .recap-in-prev { animation: fadeIn 200ms ease-out both; }
-  .recap-in-next > * > *, .recap-in-prev > * > * { animation: none; }
   .tab-in > * { animation: fadeIn 180ms ease-out both; }
   .profile-glow { animation: none; }
   *, *::before, *::after { transition-property: opacity, background-color, border-color, color !important; }
@@ -837,6 +820,17 @@ body {
   background: rgba(9, 11, 15, 0.97);
 }
 .pool-col { display: none; }
+/* match analysis: the Overview / Moments / Analysis bar (+ categories on phones), always at hand */
+.match-nav {
+  position: sticky;
+  top: var(--safe-top);
+  z-index: 30;
+  margin-left: -16px;
+  margin-right: -16px;
+  padding: 8px 16px;
+  background: rgba(9, 11, 15, 0.96);
+}
+.analysis-nav { position: sticky; top: calc(var(--safe-top) + 136px); }
 .results-col { min-width: 0; padding-bottom: calc(96px + var(--safe-bottom)); }
 
 @media (min-width: 768px) {
@@ -851,6 +845,7 @@ body {
   }
   .draft-col::-webkit-scrollbar { display: none; }
   .draft-strip { position: static; margin: 0; padding: 0; background: none; }
+  .match-nav { top: calc(var(--safe-top) + 64px); margin-left: 0; margin-right: 0; padding: 8px 0; background: linear-gradient(to bottom, rgba(9, 11, 15, 0.96) 70%, rgba(9, 11, 15, 0)); }
   .results-col { padding-bottom: 48px; }
   /* tablet: enemy slots stacked in a column, with names */
   .enemy-slots { flex-direction: column; }

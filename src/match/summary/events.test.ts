@@ -39,7 +39,7 @@ describe('match events engine', () => {
     for (const e of ev) {
       expect(e.impact).toBeGreaterThanOrEqual(2);
       expect(e.confidence).toBeGreaterThanOrEqual(0.5);
-      expect(['fights', 'flow', 'deaths']).toContain(e.target.slide);
+      expect(['fights', 'deaths', 'objectives', 'economy']).toContain(e.target.slide);
     }
     expect(getMatchEvents(inputOf(parsed))).toEqual(ev);
   });

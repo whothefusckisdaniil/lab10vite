@@ -88,5 +88,6 @@ export interface KeyMoment {
   /** A costly death (kind 'death'): who died, and whether there was no buyback in time. */
   death?: { slot: number; noBuyback: boolean };
   /** Where the existing analysis shows it. */
-  target: { slide: 'fights' | 'flow' | 'deaths'; time: number };
+  /** The Analysis section that shows it in detail (fights, deaths, objectives: Roshan and pushes, economy: swings). */
+  target: { slide: 'fights' | 'deaths' | 'objectives' | 'economy'; time: number };
 }

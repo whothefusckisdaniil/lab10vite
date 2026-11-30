@@ -54,6 +54,9 @@ export interface RecapCtx {
   focusTime?: number | null;
   /** Which click opened it (scroll to it once per click). */
   focusN?: number | null;
+  /** The opened moment's kind and the end of its window (a push: its last building). */
+  focusKind?: 'fight' | 'roshan' | 'push' | 'swing' | 'death' | null;
+  focusUntil?: number | null;
   /** STRATZ norm file for a player's hero / position (lobby rank, else all ranks). */
   norms: Loadable<(p: MatchPlayer) => { file: NormFile; rank: string } | null>;
   draft: Loadable<DraftInfo>;
@@ -1336,6 +1339,193 @@ export function normSlide(c: RecapCtx): Slide {
   };
 }
 
+/* ---------- players: the ten of them in one table ---------- */
+
+const big = (v: number, lang: string) => (Math.abs(v) >= 1000 ? kGold(v, lang) : String(Math.round(v)));
+
+function PlayersBody({ c }: { c: RecapCtx }) {
+  const { t, lang } = c.i18n;
+  const cols: { key: StringKey; get: (p: MatchPlayer) => string; title?: StringKey }[] = [
+    { key: 'pl.kda', get: (p) => `${p.kills}/${p.deaths}/${p.assists}` },
+    { key: 'pl.lh', get: (p) => `${p.lastHits}/${p.denies}`, title: 'pl.lhTitle' },
+    { key: 'pl.gpm', get: (p) => String(p.gpm) },
+    { key: 'pl.xpm', get: (p) => String(p.xpm) },
+    { key: 'pl.nw', get: (p) => kGold(p.netWorth, lang) },
+    { key: 'pl.dmg', get: (p) => big(p.heroDamage, lang) },
+    { key: 'pl.heal', get: (p) => big(p.heroHealing, lang) },
+  ];
+  return (
+    <div className="mt-3 grid gap-4">
+      {[true, false].map((radiant) => {
+        const ps = c.m.players.filter((p) => p.radiant === radiant).sort((a, b) => b.netWorth - a.netWorth);
+        const win = radiant === c.m.radiantWin;
+        return (
+          <div key={String(radiant)}>
+            <h4 className={`label mb-1.5 ${radiant ? 'text-pos' : 'text-neg'}`}>{teamName(c, radiant)}{win ? ` · ${t('match.win')}` : ''}</h4>
+            {/* wide screens: a table */}
+            <table className="tnum hidden w-full text-[13px] sm:table">
+              <thead>
+                <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+                  <th className="pb-1 font-semibold">{t('pl.hero')}</th>
+                  {cols.map((col) => <th key={col.key} className="pb-1 pl-2 text-right font-semibold" title={col.title ? t(col.title) : undefined}>{t(col.key)}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {ps.map((p) => (
+                  <tr key={p.slot} className={`border-t border-line ${c.me === p.slot ? 'bg-accent/10' : ''}`}>
+                    <td className="max-w-0 py-1.5 pr-2">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Portrait c={c} p={p} size={28} ring={c.me === p.slot} />
+                        <span className="min-w-0 truncate"><b className="font-semibold text-ink">{heroName(c, p)}</b>{p.name ? <span className="text-muted"> · {p.name}</span> : null}</span>
+                      </span>
+                    </td>
+                    {cols.map((col) => <td key={col.key} className="whitespace-nowrap py-1.5 pl-2 text-right text-ink">{col.get(p)}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {/* phones: one card per player, no sideways scrolling */}
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5 sm:hidden">
+              {ps.map((p) => (
+                <li key={p.slot} className={`panel-2 px-2.5 py-2 ${c.me === p.slot ? '!border-accent' : ''}`}>
+                  <div className="flex items-center gap-2">
+                    <Portrait c={c} p={p} size={30} ring={c.me === p.slot} />
+                    <span className="min-w-0 flex-1 truncate text-[13px]"><b className="font-semibold text-ink">{heroName(c, p)}</b>{p.name ? <span className="text-muted"> · {p.name}</span> : null}</span>
+                    <span className="tnum text-[13px] font-semibold text-ink">{cols[0].get(p)}</span>
+                  </div>
+                  <dl className="tnum mt-1.5 grid grid-cols-3 gap-x-2 gap-y-1 text-[11px] leading-[14px]">
+                    {cols.slice(1).map((col) => (
+                      <div key={col.key} className="flex justify-between gap-1"><dt className="text-muted">{t(col.key)}</dt><dd className="font-semibold text-ink">{col.get(p)}</dd></div>
+                    ))}
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function playersSlide(c: RecapCtx): Slide {
+  const { t, lang } = c.i18n;
+  return {
+    id: 'players',
+    title: t('section.players'),
+    node: (
+      <div>
+        <Kicker>{metaLine(c)}</Kicker>
+        <Headline>{coverHeadline(c)}</Headline>
+        {c.turbo && <p className="notice mt-3 !text-[12px] !leading-4">{t('turbo.matchNote')}</p>}
+        <PlayersBody c={c} />
+      </div>
+    ),
+    card: () => ({
+      kicker: t('section.players'),
+      title: coverHeadline(c),
+      rows: [...c.m.players].sort((a, b) => b.netWorth - a.netWorth).slice(0, 7).map((p) => ({
+        hero: c.heroOf(p), title: heroName(c, p), sub: `${p.kills}/${p.deaths}/${p.assists} · ${t('pl.gpm')} ${p.gpm}`, value: kGold(p.netWorth, lang), tone: (p.radiant ? 'pos' : 'neg') as 'pos' | 'neg',
+      })),
+      ...c.card,
+    }),
+  };
+}
+
+/* ---------- objectives: Roshan, towers, barracks ---------- */
+
+const OBJ_KEY: Record<Exclude<MatchObjective['kind'], 'firstblood'>, StringKey> = { roshan: 'obj.roshan', tower: 'obj.tower', barracks: 'obj.barracks', ancient: 'obj.ancient' };
+
+/** Is this objective the one a key moment points at: that Roshan, or the buildings of that push. */
+function objFocused(c: RecapCtx, o: MatchObjective): boolean {
+  if (c.focusTime == null) return false;
+  if (c.focusKind === 'roshan') return o.kind === 'roshan' && Math.abs(o.time - c.focusTime) <= 1;
+  if (c.focusKind === 'push') return (o.kind === 'barracks' || o.kind === 'ancient') && o.time >= c.focusTime && o.time <= (c.focusUntil ?? c.focusTime);
+  return false;
+}
+
+function ObjectiveRow({ c, o, scrollTo }: { c: RecapCtx; o: MatchObjective; scrollTo: boolean }) {
+  const { t } = c.i18n;
+  const focused = objFocused(c, o);
+  const ref = useFocusScroll<HTMLLIElement>(scrollTo, c.focusN);
+  const by = o.by != null ? c.m.players[o.by] : null;
+  const major = o.kind !== 'tower';
+  return (
+    <li ref={ref} className={`flex items-center gap-2.5 rounded-xl border px-2.5 py-1.5 ${focused ? 'moment-focus border-transparent' : 'border-line'} ${major ? 'bg-surface-2/60' : ''}`}>
+      <span className="tnum w-11 flex-none text-right text-[12px] font-semibold text-muted">{clock(o.time)}</span>
+      <span className={`h-2 w-2 flex-none rounded-full ${o.kind === 'roshan' ? 'bg-accent' : o.radiant ? 'bg-pos' : 'bg-neg'}`} aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate text-[13px] text-ink">
+        <b className={`font-semibold ${major ? '' : 'font-medium'}`}>{t(OBJ_KEY[o.kind as keyof typeof OBJ_KEY])}</b>
+        <span className="text-muted"> · {teamName(c, o.radiant)}</span>
+      </span>
+      {by && (
+        <span className="flex flex-none items-center gap-1.5 text-[12px] text-muted" title={t(o.kind === 'roshan' ? 'obj.aegis' : 'obj.lastHit', { hero: heroName(c, by) })}>
+          <span className="hidden sm:inline">{t(o.kind === 'roshan' ? 'obj.aegisShort' : 'obj.lastHitShort')}</span>
+          <Portrait c={c} p={by} size={22} ring={c.me === by.slot} />
+        </span>
+      )}
+    </li>
+  );
+}
+
+function ObjectivesBody({ c }: { c: RecapCtx }) {
+  const { t } = c.i18n;
+  const list = c.m.objectives.filter((o) => o.kind !== 'firstblood');
+  const [towers, setTowers] = useState(true);
+  const count = (radiant: boolean, kind: MatchObjective['kind']) => list.filter((o) => o.radiant === radiant && o.kind === kind).length;
+  // the opened moment's building is shown even with towers hidden
+  const shown = list.filter((o) => towers || o.kind !== 'tower' || objFocused(c, o));
+  const firstFocused = shown.find((o) => objFocused(c, o));
+  return (
+    <>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {[true, false].map((radiant) => (
+          <div key={String(radiant)} className="panel-2 px-3 py-2">
+            <div className={`label ${radiant ? '!text-pos' : '!text-neg'}`}>{teamName(c, radiant)}</div>
+            <dl className="tnum mt-1 grid grid-cols-3 gap-1 text-center">
+              {(['roshan', 'tower', 'barracks'] as const).map((k) => (
+                <div key={k}><dd className="text-[18px] font-bold leading-6 text-ink">{count(radiant, k)}</dd><dt className="text-[11px] text-muted">{t(`obj.count.${k}` as StringKey)}</dt></div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex items-center justify-between gap-2">
+        <h4 className="label">{t('obj.timeline')}</h4>
+        <button type="button" onClick={() => setTowers((v) => !v)} aria-pressed={!towers} className="btn btn-ghost btn-sm !min-h-[30px]">{t(towers ? 'obj.hideTowers' : 'obj.showTowers')}</button>
+      </div>
+      {shown.length ? (
+        <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1">
+          {shown.map((o, k) => <ObjectiveRow key={`${o.time}-${o.kind}-${k}`} c={c} o={o} scrollTo={o === firstFocused} />)}
+        </ul>
+      ) : <p className="mt-2 text-[13px] text-muted">{t('obj.none')}</p>}
+      <Note>{t('obj.note')}</Note>
+    </>
+  );
+}
+
+export function objectivesSlide(c: RecapCtx): Slide {
+  const { t } = c.i18n;
+  const list = c.m.objectives.filter((o) => o.kind !== 'firstblood');
+  const n = (radiant: boolean, kind: MatchObjective['kind']) => list.filter((o) => o.radiant === radiant && o.kind === kind).length;
+  return {
+    id: 'objectives',
+    title: t('section.objectives'),
+    node: <div><Kicker>{t('section.objectives')}</Kicker><Headline>{t('obj.head', { a: n(true, 'roshan'), b: n(false, 'roshan') })}</Headline><ObjectivesBody c={c} /></div>,
+    card: () => ({
+      kicker: t('section.objectives'),
+      title: t('obj.head', { a: n(true, 'roshan'), b: n(false, 'roshan') }),
+      rows: list.filter((o) => o.kind !== 'tower').slice(0, 7).map((o) => ({
+        title: `${clock(o.time)} · ${t(OBJ_KEY[o.kind as keyof typeof OBJ_KEY])}`,
+        sub: teamName(c, o.radiant),
+        hero: o.by != null ? c.heroOf(c.m.players[o.by]) : undefined,
+        tone: (o.kind === 'roshan' ? 'accent' : o.radiant ? 'pos' : 'neg') as 'accent' | 'pos' | 'neg',
+      })),
+      ...c.card,
+    }),
+  };
+}
+
 export function useSlides(c: RecapCtx | null): Slide[] {
   return useMemo(() => {
     if (!c) return [];
@@ -1349,7 +1539,8 @@ export function useSlides(c: RecapCtx | null): Slide[] {
     list.push(economySlide(c));
     if (!c.turbo) list.push(normSlide(c)); // norms are of normal games
     if (c.deaths) list.push(deathsSlide(c, c.deaths));
-    list.push(buildSlide(c), awardsSlide(c));
+    list.push(buildSlide(c), awardsSlide(c), playersSlide(c));
+    if (c.m.objectives.some((o) => o.kind !== 'firstblood')) list.push(objectivesSlide(c));
     return list;
   }, [c]);
 }

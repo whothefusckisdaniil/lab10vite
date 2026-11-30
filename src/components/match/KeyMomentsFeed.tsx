@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useI18n } from '../../i18n';
 import type { StringKey } from '../../i18n/strings';
 import { CATEGORY_OF, FEED, sentimentFor, type KeyMoment, type MomentCategory, type Side } from '../../match/summary';
@@ -8,6 +8,9 @@ import { clock, momentText, momentTitle, myPart, type MomentView } from './momen
 
 export type MomentFilter = 'all' | 'mine' | MomentCategory;
 type Filter = MomentFilter;
+/** The feed's view state — kept by MatchPage, so it survives switching tabs. */
+export interface FeedUi { filter: MomentFilter; newestFirst: boolean; all: boolean }
+export const FEED_UI: FeedUi = { filter: 'all', newestFirst: false, all: false };
 const FILTERS: Filter[] = ['all', 'mine', 'teamfight', 'objective', 'death', 'economy'];
 const SHOWN = 6;
 
@@ -17,7 +20,7 @@ const SHOWN = 6;
  * Events Engine (src/match/summary/events.ts), the same objects as the
  * summary's top three. Each card opens the slide that shows it.
  */
-export function KeyMomentsFeed({ feed, events, mine, parsed, heroOf, mySide, me, onOpen, onPickMe }: {
+export function KeyMomentsFeed({ feed, events, mine, parsed, heroOf, mySide, me, onOpen, onPickMe, ui, onUi }: {
   /** The match's moments (feedOf). */
   feed: KeyMoment[];
   /** Every event of the match (getMatchEvents): a type filter shows all strong ones of that type, not only the feed's. */
@@ -31,12 +34,12 @@ export function KeyMomentsFeed({ feed, events, mine, parsed, heroOf, mySide, me,
   /** rank: its place in the list as shown (filter and order applied), 1-based. */
   onOpen: (k: KeyMoment, rank: number, filter: MomentFilter) => void;
   onPickMe: () => void;
+  ui: FeedUi;
+  onUi: (next: FeedUi) => void;
 }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const [filter, setFilter] = useState<Filter>('all');
-  const [newestFirst, setNewestFirst] = useState(false);
-  const [all, setAll] = useState(false);
+  const { filter, newestFirst, all } = ui;
 
   const list = useMemo(() => {
     const mineIds = new Set((mine ?? []).map((k) => k.id));
@@ -55,7 +58,7 @@ export function KeyMomentsFeed({ feed, events, mine, parsed, heroOf, mySide, me,
   };
 
   return (
-    <section id="key-moments" className="panel mb-4 scroll-mt-20 p-4 sm:p-6" aria-labelledby="km-title">
+    <section id="key-moments" className="panel p-4 sm:p-6" aria-labelledby="km-title">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 id="km-title" className="font-display text-[18px] font-bold leading-6 text-ink">{t('km.title')}</h2>
@@ -76,11 +79,11 @@ export function KeyMomentsFeed({ feed, events, mine, parsed, heroOf, mySide, me,
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <div className="seg seg-sm km-filters no-scrollbar max-w-full overflow-x-auto" role="radiogroup" aria-label={t('km.filter')}>
           {FILTERS.map((f) => (
-            <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => { setFilter(f); setAll(false); }}
+            <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => onUi({ ...ui, filter: f, all: false })}
               className={`seg-btn flex-none ${filter === f ? 'is-active' : ''}`}>{t(`km.f.${f}` as StringKey)}</button>
           ))}
         </div>
-        <button type="button" onClick={() => setNewestFirst((v) => !v)} className="btn btn-ghost btn-sm !min-h-[32px]">{t(newestFirst ? 'km.newest' : 'km.oldest')} {newestFirst ? '↑' : '↓'}</button>
+        <button type="button" onClick={() => onUi({ ...ui, newestFirst: !newestFirst })} className="btn btn-ghost btn-sm !min-h-[32px]">{t(newestFirst ? 'km.newest' : 'km.oldest')} {newestFirst ? '↑' : '↓'}</button>
       </div>
 
       {filter === 'mine' && mine == null ? (
@@ -116,7 +119,7 @@ export function KeyMomentsFeed({ feed, events, mine, parsed, heroOf, mySide, me,
                       {faces.map((s) => { const h = heroOf(s); return <span key={s} className={`h-6 w-6 overflow-hidden rounded ${k.dead.includes(s) ? 'opacity-50 grayscale' : ''} ${s === me ? 'ring-2 ring-accent' : ''}`}>{h && <HeroPortrait hero={h} fill />}</span>; })}
                     </span>
                   )}
-                  <span className="mt-2 block text-[12px] font-semibold text-accent">{t(`km.open.${k.target.slide}` as StringKey)} →</span>
+                  <span className="mt-2 block text-[12px] font-semibold text-accent">{t('km.view', { section: t(`section.${k.target.slide}` as StringKey) })} →</span>
                 </button>
               </li>
             );
@@ -124,7 +127,7 @@ export function KeyMomentsFeed({ feed, events, mine, parsed, heroOf, mySide, me,
         </ol>
       )}
       {list.length > SHOWN && (
-        <button type="button" onClick={() => setAll((v) => !v)} className="btn btn-ghost btn-sm mt-3 w-full">
+        <button type="button" onClick={() => onUi({ ...ui, all: !all })} className="btn btn-ghost btn-sm mt-3 w-full">
           {all ? t('km.less') : t('km.more', { n: list.length - SHOWN })}
         </button>
       )}
