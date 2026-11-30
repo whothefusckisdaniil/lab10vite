@@ -30,7 +30,7 @@ import { evidenceFor, feedOf, getMatchEvents, matchOverview, mineOf, performance
 import { FEED_UI, KeyMomentsFeed, type FeedUi, type MomentFilter } from './KeyMomentsFeed';
 import { reviewMatch } from '../../match/review';
 import { meForUrl, meOnPop } from './urlState';
-import { defaultPair, opponentOf, type Checkpoint } from '../../match/analyze/compare';
+import { defaultPair, opponentOf, shownCheckpoint, type Checkpoint } from '../../match/analyze/compare';
 import { PlayerCompare, type CompareState } from './PlayerCompare';
 import { TrackFocusButton } from '../goals/TrackFocusButton';
 import { loadHeroGames, type HeroGame } from '../../player/api';
@@ -523,15 +523,23 @@ export default function MatchPage() {
     return { a: slot(x), b: slot(y), at: nav.at };
   }, [model, nav.cmp, nav.at]);
   const cmpOf = (a: number | null, b: number | null) => `${a ?? ''},${b ?? ''}`;
+  /** The moment this pair can be shown at: the asked one, else the end — what the screen shows is what the address says. */
+  const atFor = (a: number | null, b: number | null, at: Checkpoint) => (model ? shownCheckpoint(model, a != null ? model.players[a] : null, b != null ? model.players[b] : null, at) : at);
   /** Changing the pair or the moment: the same view, the address follows (no history entry each time). */
-  const setCompare = (next: CompareState) => setNav((cur) => ({ ...cur, cmp: cmpOf(next.a, next.b), at: next.at }));
+  const setCompare = (next: CompareState) => setNav((cur) => ({ ...cur, cmp: cmpOf(next.a, next.b), at: atFor(next.a, next.b, next.at) }));
+  // a link (or Back) asking for a moment this pair does not have: show the end, and say so in the address too
+  useEffect(() => {
+    if (!cmpState) return;
+    const at = atFor(cmpState.a, cmpState.b, cmpState.at);
+    if (at !== cmpState.at) setNav((cur) => ({ ...cur, at }));
+  }, [cmpState]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Into the comparison: you vs your lane opponent when known; from a scoreboard row, that player first. */
   const openCompare = (slot?: number) => {
     if (!model || !analysis) return;
     const [a, b] = slot != null
       ? [slot, analysis.pos.guessed ? null : opponentOf(model, slot, analysis.pos.bySlot)]
       : defaultPair(model, me, analysis.pos.bySlot, analysis.pos.guessed);
-    navigate({ tab: 'analysis', section: 'players', cmp: cmpOf(a, b) }, slot != null ? 'top' : 'restore');
+    navigate({ tab: 'analysis', section: 'players', cmp: cmpOf(a, b), at: atFor(a, b, nav.at) }, slot != null ? 'top' : 'restore');
   };
 
   // the scoreboard's "Compare" sees the current state without remaking the slides on every change

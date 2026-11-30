@@ -57,7 +57,8 @@ export interface MatchPlayer {
   deathTimes: number[] | null;
   /** Parsed only: when the player killed an enemy hero (seconds, from their kills log). */
   killTimes: number[] | null;
-  buybackTimes: number[];
+  /** When the player bought back (seconds); null = no buyback log (not "no buybacks"). */
+  buybackTimes: number[] | null;
   obsPlaced: number | null;
   campsStacked: number | null;
   stuns: number | null;

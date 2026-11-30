@@ -470,3 +470,21 @@ describe('OpenDota outage', () => {
     expect((err as MatchError).kind).toBe('network');
   });
 });
+
+describe('buyback log', () => {
+  const keyOfHero = (id: number) => (heroesRaw as { id: number; key: string }[]).find((h) => h.id === id)?.key;
+  const withLog = (log: unknown) => normalizeMatch({
+    ...(parsedRaw as unknown as RawMatch),
+    players: (parsedRaw as unknown as RawMatch).players!.map((p, i) => (i === 0 ? { ...p, buyback_log: log } : p)),
+  } as RawMatch, keyOfHero).players[0].buybackTimes;
+  it('no log is unknown (null); an empty log is none ([]); times are kept', () => {
+    expect(withLog(undefined)).toBeNull();
+    expect(withLog(null)).toBeNull();
+    expect(withLog([])).toEqual([]);
+    expect(withLog([{ time: 1800 }, { time: 2400 }])).toEqual([1800, 2400]);
+  });
+  it('without the replay an empty log proves nothing (OpenDota sends [] there too): unknown', () => {
+    const m = normalizeMatch(unparsedRaw as unknown as RawMatch, keyOfHero);
+    expect(m.players.every((p) => p.buybackTimes === null)).toBe(true);
+  });
+});

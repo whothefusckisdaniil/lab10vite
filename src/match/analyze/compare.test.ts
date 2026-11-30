@@ -5,7 +5,7 @@ import heroesRaw from '../../../public/data/heroes.json';
 import { normalizeMatch, type RawMatch } from '../normalize';
 import type { MatchModel, MatchPlayer } from '../model';
 import { positions } from './players';
-import { advantage, atPosition, checkpointsFor, defaultPair, insights, itemTimings, LEAD_MARGIN, METRICS, momentsNear, opponentOf, readMetric } from './compare';
+import { advantage, atPosition, checkpointsFor, shownCheckpoint, defaultPair, insights, itemTimings, LEAD_MARGIN, METRICS, momentsNear, opponentOf, readMetric } from './compare';
 import type { KeyMoment } from '../summary/types';
 
 const keyOf = (id: number) => (heroesRaw as { id: number; key: string }[]).find((h) => h.id === id)?.key;
@@ -62,12 +62,50 @@ describe('readings', () => {
     expect(readMetric(m, a, 'deaths', 30).value).toBe(2);
     expect(readMetric(m, a, 'buybacks', 20).value).toBe(0);
     expect(readMetric(m, a, 'buybacks', 30).value).toBe(1);
-    expect(readMetric(m, a, 'lifeTime', 30).value).toBe(1800 / 3);
+  });
+
+  it('buybacks: an empty log is a confirmed 0, a missing log is unknown — never 0', () => {
+    const none = player(0, { buybackTimes: [] });
+    const unknown = player(1, { buybackTimes: null });
+    const m = match(40, [none, unknown, ...parsed.players.slice(2)]);
+    for (const cp of [10, 30, 'end'] as const) {
+      expect(readMetric(m, none, 'buybacks', cp).value, String(cp)).toBe(0);
+      expect(readMetric(m, unknown, 'buybacks', cp).value, String(cp)).toBeNull();
+    }
+  });
+
+  it('average time alive: game time minus time dead, per life — at the end only, and only with time dead known', () => {
+    const a = player(0, { deaths: 3, deadSeconds: 200 });
+    const m = match(40, [a, ...parsed.players.slice(1)]);
+    expect(readMetric(m, a, 'lifeTime', 'end').value).toBe((2400 - 200) / 4);
+    // elapsed time per life is not time alive: no value at a minute
+    expect(readMetric(m, a, 'lifeTime', 30).value).toBeNull();
+    expect(readMetric(m, player(0, { deadSeconds: null }), 'lifeTime', 'end').value).toBeNull();
   });
 
   it('the end of a series says when it was taken', () => {
     const r = readMetric(parsed, A, 'gold', 'end');
     expect(r.at).toBe((A.goldT!.length - 1) * 60);
+  });
+});
+
+describe('the moment shown for a pair', () => {
+  it('a new pair keeps the moment when both have it, falls back to the end when one does not', () => {
+    const withTimeline = [A, B];
+    expect(shownCheckpoint(parsed, withTimeline[0], withTimeline[1], 30)).toBe(30);
+    // the second player of the new pair has no per-minute records
+    const noTimeline = player(5, { goldT: null, xpT: null, lhT: null });
+    expect(shownCheckpoint(parsed, A, noTimeline, 30)).toBe('end');
+    expect(shownCheckpoint(parsed, A, noTimeline, 10)).toBe('end');
+    // a record that stops before the minute (the player left) counts as missing there
+    const short = player(5, { goldT: B.goldT!.slice(0, 15) });
+    expect(shownCheckpoint(parsed, A, short, 10)).toBe(10);
+    expect(shownCheckpoint(parsed, A, short, 20)).toBe('end');
+  });
+  it('a game shorter than the moment: the end; no pair yet: the moment stays as asked', () => {
+    expect(shownCheckpoint({ ...parsed, duration: 25 * 60 }, A, B, 30)).toBe('end');
+    expect(shownCheckpoint(parsed, A, null, 30)).toBe(30);
+    expect(shownCheckpoint(parsed, A, B, 'end')).toBe('end');
   });
 });
 

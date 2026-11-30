@@ -167,7 +167,8 @@ export function normalizeMatch(raw: RawMatch, heroKeyOf: (heroId: number) => str
       deadSeconds: parsed ? opt(p.life_state_dead) : null,
       deathTimes: parsed && key ? (deathsByKey.get(key) ?? []).sort((x, y) => x - y) : null,
       killTimes: parsed ? (p.kills_log ?? []).filter((k) => k.key?.startsWith('npc_dota_hero_') && typeof k.time === 'number').map((k) => k.time).sort((x, y) => x - y) : null,
-      buybackTimes: (p.buyback_log ?? []).map((x) => x.time).filter((t) => typeof t === 'number'),
+      // an empty log means "none" only in a parsed replay: OpenDota sends [] for unparsed matches too
+      buybackTimes: parsed && Array.isArray(p.buyback_log) ? p.buyback_log.map((x) => x.time).filter((t) => typeof t === 'number') : null,
       obsPlaced: parsed ? opt(p.obs_placed) : null,
       campsStacked: parsed ? opt(p.camps_stacked) : null,
       stuns: parsed ? opt(p.stuns) : null,

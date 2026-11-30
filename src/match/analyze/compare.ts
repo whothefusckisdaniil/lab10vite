@@ -53,7 +53,7 @@ export const METRICS: MetricDef[] = [
   { id: 'denies', group: 'farming', unit: 'n' },
   { id: 'lhpm', group: 'farming', unit: 'rate' },
   { id: 'buybacks', group: 'survival', unit: 'n' },
-  { id: 'lifeTime', group: 'survival', unit: 'sec' },
+  { id: 'lifeTime', group: 'survival', unit: 'sec', endOnly: true },
   { id: 'deadTime', group: 'survival', unit: 'sec', endOnly: true },
 ];
 export const GROUPS: MetricGroup[] = ['economy', 'combat', 'farming', 'survival'];
@@ -79,6 +79,12 @@ export function checkpointsFor(m: MatchModel, a: MatchPlayer, b: MatchPlayer): {
     if (!(hasTimeline(a) && hasTimeline(b) && minuteIn(a.goldT) && minuteIn(b.goldT))) return { cp, available: false, reason: 'noTimeline' };
     return { cp, available: true, reason: null };
   });
+}
+
+/** The checkpoint to show for this pair: the asked one when available, else the end. */
+export function shownCheckpoint(m: MatchModel, a: MatchPlayer | null, b: MatchPlayer | null, at: Checkpoint): Checkpoint {
+  if (!a || !b || at === 'end') return at;
+  return checkpointsFor(m, a, b).find((c) => c.cp === at)?.available ? at : 'end';
 }
 
 const upTo = (times: number[] | null | undefined, t: number) => (times ? times.filter((x) => x <= t).length : null);
@@ -120,11 +126,13 @@ export function readMetric(m: MatchModel, p: MatchPlayer, id: MetricId, cp: Chec
     case 'denies': return { value: end ? p.denies : at(p.dnT), at: t };
     case 'lhpm': return { value: end ? p.lastHits / min : at(p.lhT) != null ? at(p.lhT)! / min : null, at: t };
     // survival
-    case 'buybacks': return { value: end ? p.buybackTimes.length : upTo(p.buybackTimes, t), at: t };
+    // no buyback log = unknown (null), an empty one = none (0)
+    case 'buybacks': return { value: p.buybackTimes == null ? null : end ? p.buybackTimes.length : upTo(p.buybackTimes, t), at: t };
     case 'lifeTime': {
-      // the average stretch alive up to then: time / (deaths + 1)
-      const d = end ? p.deaths : upTo(p.deathTimes, t);
-      return { value: d == null ? null : t / (d + 1), at: t };
+      // time actually alive per life: (game time - time dead) / (deaths + 1). Time dead is a match
+      // total only, so this exists at the end only: elapsed time per life is not "time alive".
+      if (p.deadSeconds == null) return { value: null, at: t };
+      return { value: Math.max(0, m.duration - p.deadSeconds) / (p.deaths + 1), at: t };
     }
     case 'deadTime': return { value: p.deadSeconds, at: t };
   }

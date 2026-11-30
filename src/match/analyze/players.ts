@@ -97,7 +97,7 @@ const AWARDS: { id: AwardId; value: (m: MatchModel, p: MatchPlayer) => number | 
   { id: 'stacker', value: (_, p) => p.campsStacked, min: 4 },
   { id: 'control', value: (_, p) => p.stuns, min: 40 },
   { id: 'tavern', value: (_, p) => p.deaths, min: 9 },
-  { id: 'buyback', value: (_, p) => p.buybackTimes.length, min: 2 },
+  { id: 'buyback', value: (_, p) => p.buybackTimes?.length ?? 0, min: 2 },
 ];
 
 /** Fun but computed awards; one player gets at most two. */

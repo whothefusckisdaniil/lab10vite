@@ -43,7 +43,7 @@ export function deaths(m: MatchModel): DeathsSummary | null {
     const took = { roshan: 0, tower: 0, barracks: 0, ancient: 0 };
     for (const o of after) took[o.kind as keyof typeof took]++;
     const score = took.tower * WEIGHT.tower + took.roshan * WEIGHT.roshan + took.barracks * WEIGHT.barracks + took.ancient * WEIGHT.ancient;
-    const bought = m.players[slot].buybackTimes.some((b) => b >= time && b <= time + DEATHS.window);
+    const bought = (m.players[slot].buybackTimes ?? []).some((b) => b >= time && b <= time + DEATHS.window);
     const noBuyback = time >= DEATHS.lateMinute * 60 && (took.barracks > 0 || took.ancient > 0) && !bought;
     const group = [slot, ...new Set(all.filter((x) => x.slot !== slot && m.players[x.slot].radiant === radiant && Math.abs(x.time - time) <= DEATHS.skirmish).map((x) => x.slot))];
     return { slot, time, took, noBuyback, score, group };
@@ -58,7 +58,7 @@ export function deaths(m: MatchModel): DeathsSummary | null {
     picked.push(d);
   }
 
-  const buybacks: BuybackUse[] = m.players.flatMap((p) => p.buybackTimes.map((time) => ({
+  const buybacks: BuybackUse[] = m.players.flatMap((p) => (p.buybackTimes ?? []).map((time) => ({
     slot: p.slot,
     time,
     paidOff: m.objectives.some((o) => o.radiant === p.radiant && o.time > time && o.time <= time + DEATHS.window && o.kind !== 'firstblood'),
