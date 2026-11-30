@@ -83,6 +83,7 @@ export function renderPage(slug, lang, shotsDir) {
 <link rel="icon" href="/favicon.ico" sizes="48x48" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+${['inter-latin', 'unbounded-latin', ...(lang === 'ru' ? ['inter-cyrillic', 'unbounded-cyrillic'] : [])].map((f) => `<link rel="preload" href="/fonts/${f}.woff2" as="font" type="font/woff2" crossorigin />`).join('\n')}
 <link rel="stylesheet" href="/fonts/fonts.css" />
 <link rel="stylesheet" href="/pages/pages.css" />
 <meta property="og:site_name" content="LastPick" />

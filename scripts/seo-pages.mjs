@@ -62,7 +62,10 @@ export function headFor(lang) {
       image: `${SITE}/og-image.png?v=3`,
     },
   ];
+  // the fonts of the first screen, fetched with the CSS: the text is painted in them at once, no reflow when they arrive
+  const fonts = ['inter-latin', 'unbounded-latin', ...(lang === 'ru' ? ['inter-cyrillic', 'unbounded-cyrillic'] : [])];
   return [
+    ...fonts.map((f) => `<link rel="preload" href="/fonts/${f}.woff2" as="font" type="font/woff2" crossorigin />`),
     `<title>${esc(s.title)}</title>`,
     `<meta name="description" content="${esc(s.description)}" />`,
     `<link rel="canonical" href="${URLS[lang]}" />`,
