@@ -53,6 +53,12 @@ export interface EventProps {
     position: PositionProp;
     rank: RankProp;
   };
+  /** A key moment of the match summary opened (its slide shown). */
+  key_moment_opened: {
+    kind: 'fight' | 'roshan' | 'push' | 'swing';
+    /** Its place among the moments, 1–3. */
+    rank: number;
+  };
   /** A link copied or a card image saved / shared — only when it succeeded. */
   share_created: {
     surface: ShareSurface;

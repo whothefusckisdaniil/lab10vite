@@ -10,9 +10,9 @@ function recorder() {
 }
 
 describe('event catalogue', () => {
-  it('has exactly the six product events', () => {
+  it('has exactly the product events', () => {
     expect([...EVENT_NAMES].sort()).toEqual([
-      'draft_results_viewed', 'hero_build_viewed', 'match_analysis_loaded',
+      'draft_results_viewed', 'hero_build_viewed', 'key_moment_opened', 'match_analysis_loaded',
       'my_pool_applied', 'player_profile_loaded', 'share_created',
     ]);
   });

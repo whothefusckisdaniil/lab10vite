@@ -19,7 +19,7 @@ async function copyText(text: string): Promise<boolean> {
  * bar on top, optional autoplay (for screen recordings), or everything on one
  * page. Every slide can be exported as an image.
  */
-export function RecapPlayer({ slides, matchId, shareUrl }: { slides: Slide[]; matchId: number; shareUrl: string }) {
+export function RecapPlayer({ slides, matchId, shareUrl, focus = null }: { slides: Slide[]; matchId: number; shareUrl: string; /** Open this slide (a key moment was chosen); n re-triggers the same one. */ focus?: { slideId: string; n: number } | null }) {
   const { t } = useI18n();
   const [mode, setMode] = useState<'slides' | 'page'>(() => {
     try { return localStorage.getItem(MODE_KEY) === 'page' ? 'page' : 'slides'; } catch { return 'slides'; }
@@ -41,6 +41,19 @@ export function RecapPlayer({ slides, matchId, shareUrl }: { slides: Slide[]; ma
 
   useEffect(() => { try { localStorage.setItem(MODE_KEY, mode); } catch { /* ignore */ } }, [mode]);
   useEffect(() => setIndex(0), [matchId]);
+  // a key moment from the summary: its slide, and the player brought into view
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focus) return;
+    const k = slides.findIndex((s) => s.id === focus.slideId);
+    if (k < 0) return;
+    setPlaying(false);
+    setIndex(k);
+    window.setTimeout(() => {
+      const target = mode === 'page' ? document.getElementById(`slide-${focus.slideId}`) : root.current;
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
   // keyboard: arrows (not while typing), space toggles autoplay
@@ -137,10 +150,10 @@ export function RecapPlayer({ slides, matchId, shareUrl }: { slides: Slide[]; ma
 
   if (mode === 'page') {
     return (
-      <div>
+      <div ref={root} className="scroll-mt-20">
         {toolbar}
         <div className="mt-4 grid gap-4">
-          {slides.map((s) => <section key={s.id} className="panel p-4 sm:p-6" aria-label={s.title}>{s.node}</section>)}
+          {slides.map((s) => <section key={s.id} id={`slide-${s.id}`} className="panel scroll-mt-20 p-4 sm:p-6" aria-label={s.title}>{s.node}</section>)}
         </div>
       </div>
     );
@@ -148,7 +161,7 @@ export function RecapPlayer({ slides, matchId, shareUrl }: { slides: Slide[]; ma
 
   const slide = slides[i];
   return (
-    <div>
+    <div ref={root} className="scroll-mt-20">
       {toolbar}
       {/* progress: one segment per slide, the current one fills during autoplay */}
       <div className="mt-3 flex gap-1" role="tablist" aria-label={t('recap.slides')}>

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Hero } from '../../types';
 import type { I18n } from '../../i18n';
 import type { StringKey } from '../../i18n/strings';
@@ -49,6 +49,8 @@ export interface RecapCtx {
   wards: WardSummary | null;
   /** A Turbo match: no comparisons with normal-game norms or benchmarks. */
   turbo: boolean;
+  /** A key moment opened from the summary: the fight starting then is opened and marked. */
+  focusTime?: number | null;
   /** STRATZ norm file for a player's hero / position (lobby rank, else all ranks). */
   norms: Loadable<(p: MatchPlayer) => { file: NormFile; rank: string } | null>;
   draft: Loadable<DraftInfo>;
@@ -833,10 +835,18 @@ function fightScoreText(f: FightSummary): string {
 
 function FightRow({ c, f }: { c: RecapCtx; f: FightSummary }) {
   const { t, lang } = c.i18n;
-  const [open, setOpen] = useState(false);
+  const focused = c.focusTime != null && c.focusTime === f.start;
+  const [open, setOpen] = useState(focused);
+  const row = useRef<HTMLLIElement>(null);
+  // opened from a key moment: unfold it and bring it into view
+  useEffect(() => {
+    if (!focused) return;
+    setOpen(true);
+    window.setTimeout(() => row.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 500);
+  }, [focused, c.focusTime]);
   const tone = f.radiantWon === true ? 'bg-pos' : f.radiantWon === false ? 'bg-neg' : 'bg-line-2';
   return (
-    <li className={`panel-2 overflow-hidden ${f.decisive ? '!border-accent' : ''}`}>
+    <li ref={row} className={`panel-2 overflow-hidden ${f.decisive ? '!border-accent' : ''} ${focused ? 'moment-focus' : ''}`}>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-2.5 px-3 py-2 text-left">
         <span className={`h-2.5 w-2.5 flex-none rounded-full ${tone}`} aria-hidden="true" />
         <span className="tnum w-11 flex-none text-[13px] text-muted">{clock(f.start)}</span>

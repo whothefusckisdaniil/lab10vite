@@ -24,10 +24,12 @@ import { DiamondLoader } from '../Brand';
 import { RecapPlayer } from './RecapPlayer';
 import { MyMatches } from './MyMatches';
 import { MatchReviewCard, type ReviewState } from './MatchReviewCard';
+import { MatchSummary } from './MatchSummary';
+import { evidenceFor, getMatchKeyMoments, matchOverview, performanceVerdict, type KeyMoment } from '../../match/summary';
 import { reviewMatch } from '../../match/review';
 import { TrackFocusButton } from '../goals/TrackFocusButton';
 import { loadHeroGames, type HeroGame } from '../../player/api';
-import { trackOnce } from '../../analytics';
+import { trackEvent, trackOnce } from '../../analytics';
 import { useSlides, type BuildInfo, type DraftInfo, type Loadable, type RecapCtx } from './slides';
 
 const ME_KEY = 'lp.dotaId';
@@ -164,6 +166,20 @@ export default function MatchPage() {
       fights: findFights(model), laning: findLaning(model), deaths: findDeaths(model), wards: wardSummary(model),
     };
   }, [model]);
+
+  // Match Summary 2.0: from the analyzers above only — it does not depend on who is "me"
+  const summary = useMemo(() => {
+    if (!model || !analysis) return null;
+    const input = { m: model, verdict: analysis.verdict, swings: analysis.swings, fights: analysis.fights, laning: analysis.laning, deaths: analysis.deaths, pos: analysis.pos.bySlot };
+    return { overview: matchOverview(input), moments: getMatchKeyMoments(input) };
+  }, [model, analysis]);
+  /** A key moment opened: its slide in the player below, its fight marked (n re-triggers the same one). */
+  const [focus, setFocus] = useState<{ slideId: string; time: number; n: number } | null>(null);
+  useEffect(() => setFocus(null), [model]);
+  const openMoment = (k: KeyMoment, rank?: number) => {
+    setFocus((f) => ({ slideId: k.target.slide, time: k.target.time, n: (f?.n ?? 0) + 1 }));
+    if (rank != null) trackEvent('key_moment_opened', { kind: k.kind, rank });
+  };
 
   // personal match review: the chosen player's own previous games on this hero
   // (one request per player + hero, cached; none for a private profile)
@@ -343,14 +359,14 @@ export default function MatchPage() {
   const ctx = useMemo<RecapCtx | null>(() => {
     if (!model || !analysis || !heroById) return null;
     return {
-      m: model, turbo: isTurbo(model), i18n, heroOf, heroById, me, pos: analysis.pos.bySlot, posGuessed: analysis.pos.guessed,
+      m: model, turbo: isTurbo(model), focusTime: focus?.time ?? null, i18n, heroOf, heroById, me, pos: analysis.pos.bySlot, posGuessed: analysis.pos.guessed,
       verdict: analysis.verdict, swings: analysis.swings, economy: analysis.economy, awards: analysis.awards,
       fights: analysis.fights, laning: analysis.laning, deaths: analysis.deaths, wards: analysis.wards, norms,
       draft, build, buildSlot, setBuildSlot: setPickedSlot, onOpenDraft: openDraft,
       patchName: patches?.find((p) => p.id === model.patchId)?.name ?? null,
       card: { site, notAffiliated: t('app.notAffiliated'), footer: t('match.meta', { id: model.id, mode: '', date: '' }).split(' · ')[0] },
     };
-  }, [model, analysis, heroById, i18n, heroOf, me, draft, build, buildSlot, openDraft, patches, site, t, norms]);
+  }, [model, analysis, heroById, i18n, heroOf, me, draft, build, buildSlot, openDraft, patches, site, t, norms, focus]);
   const slides = useSlides(ctx);
   // an unparsed match: wait for the parse instead of showing the short version
   const waiting = !!model && !model.parsed && !skipParse && parse.kind !== 'timeout' && parse.kind !== 'failed';
@@ -421,7 +437,7 @@ export default function MatchPage() {
             </div>
           )}
 
-          <div className="mb-4">
+          <div id="match-who" className="mb-4 scroll-mt-24">
             <div className="flex items-center justify-between gap-2">
               <h3 className="label">{t('match.who')} <span className="hidden normal-case tracking-normal text-muted sm:inline">· {t('match.whoHint')}</span></h3>
               <button type="button" role="radio" aria-checked={me == null} onClick={() => chooseMe(null)}
@@ -442,14 +458,30 @@ export default function MatchPage() {
             </div>
           </div>
 
-          {reviewState && mePlayer && (
-            <MatchReviewCard state={reviewState} hero={heroById?.get(mePlayer.heroId)} playerName={mePlayer.name}
-              action={reviewState.kind === 'ready' && reviewState.review.kind === 'personal' && reviewState.review.improve && mePlayer.accountId != null
-                ? <TrackFocusButton review={reviewState.review} accountId={mePlayer.accountId} gameMode={model.gameMode} matchId={model.id} heroById={heroById} />
-                : undefined} />
-          )}
+          {summary && (() => {
+            const personal = reviewState?.kind === 'ready' && reviewState.review.kind === 'personal' ? reviewState.review : null;
+            return (
+              <MatchSummary m={model} overview={summary.overview} moments={summary.moments} heroOf={(slot) => heroById?.get(model.players[slot]?.heroId)}
+                onOpenMoment={openMoment}
+                personal={reviewState && mePlayer ? (
+                  <MatchReviewCard embedded state={reviewState} hero={heroById?.get(mePlayer.heroId)} playerName={mePlayer.name}
+                    verdict={personal ? performanceVerdict(personal) : undefined}
+                    evidence={personal ? evidenceFor(personal, mePlayer.slot, summary.moments) : undefined}
+                    moments={summary.moments} onOpenMoment={(k) => openMoment(k)}
+                    action={personal?.improve && mePlayer.accountId != null
+                      ? <TrackFocusButton review={personal} accountId={mePlayer.accountId} gameMode={model.gameMode} matchId={model.id} heroById={heroById} />
+                      : undefined} />
+                ) : (
+                  <div className="rounded-[14px] border border-dashed border-line-2 p-4">
+                    <div className="text-[14px] font-semibold text-ink">{t('summary.whoTitle')}</div>
+                    <p className="mt-1 text-[13px] leading-[18px] text-muted">{t('summary.whoText')}</p>
+                    <button type="button" onClick={() => document.getElementById('match-who')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="btn btn-accent btn-sm mt-3">{t('summary.whoButton')}</button>
+                  </div>
+                )} />
+            );
+          })()}
 
-          <RecapPlayer slides={slides} matchId={model.id} shareUrl={shareUrl} />
+          <RecapPlayer slides={slides} matchId={model.id} shareUrl={shareUrl} focus={focus ? { slideId: focus.slideId, n: focus.n } : null} />
         </div>
       )}
     </div>
