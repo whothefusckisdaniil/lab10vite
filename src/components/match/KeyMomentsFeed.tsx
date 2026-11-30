@@ -6,7 +6,8 @@ import type { Hero } from '../../types';
 import { HeroPortrait } from '../HeroPortrait';
 import { clock, momentText, momentTitle, myPart, type MomentView } from './momentText';
 
-type Filter = 'all' | 'mine' | MomentCategory;
+export type MomentFilter = 'all' | 'mine' | MomentCategory;
+type Filter = MomentFilter;
 const FILTERS: Filter[] = ['all', 'mine', 'teamfight', 'objective', 'death', 'economy'];
 const SHOWN = 6;
 
@@ -27,7 +28,8 @@ export function KeyMomentsFeed({ feed, events, mine, parsed, heroOf, mySide, me,
   heroOf: (slot: number) => Hero | undefined;
   mySide: Side | null;
   me: number | null;
-  onOpen: (k: KeyMoment) => void;
+  /** rank: its place in the list as shown (filter and order applied), 1-based. */
+  onOpen: (k: KeyMoment, rank: number, filter: MomentFilter) => void;
   onPickMe: () => void;
 }) {
   const i18n = useI18n();
@@ -90,7 +92,7 @@ export function KeyMomentsFeed({ feed, events, mine, parsed, heroOf, mySide, me,
         <p className="mt-3 text-[13px] text-muted">{t(!parsed ? 'km.noData' : filter === 'mine' ? 'km.noneMine' : 'km.none')}</p>
       ) : (
         <ol className="km-list mt-4" aria-label={t('km.title')}>
-          {shown.map((k) => {
+          {shown.map((k, i) => {
             const tn = tone(k);
             const tag = mySide
               ? t(`km.s.${sentimentFor(k, mySide)}` as StringKey)
@@ -101,7 +103,7 @@ export function KeyMomentsFeed({ feed, events, mine, parsed, heroOf, mySide, me,
               <li key={k.id} className="km-item">
                 <span className="tnum km-time">{clock(k.time)}</span>
                 <span className={`km-dot km-${tn}`} aria-hidden="true" />
-                <button type="button" onClick={() => onOpen(k)} className="moment-card km-card">
+                <button type="button" onClick={() => onOpen(k, i + 1, filter)} className="moment-card km-card">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="label !text-[10px]">{t(`summary.kind.${k.kind}` as StringKey)}</span>
                     <span className={`text-[11px] font-semibold ${tn === 'pos' ? 'text-pos' : tn === 'neg' ? 'text-neg' : 'text-muted'}`}>{tag}</span>

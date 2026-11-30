@@ -56,10 +56,12 @@ export interface EventProps {
   /** A key moment of the match summary opened (its slide shown). */
   key_moment_opened: {
     kind: 'fight' | 'roshan' | 'push' | 'swing' | 'death';
-    /** Where it was opened: the summary's top three or the Key Moments feed. */
-    surface: 'summary' | 'feed';
-    /** Its place in that list (1-based). */
+    /** Where it was opened: the summary's top three, the Key Moments feed, or a review note's timecode. */
+    surface: 'summary' | 'feed' | 'review';
+    /** Its place in the list as shown when clicked (1-based): with the feed's filter and order applied. */
     rank: number;
+    /** The feed's filter at the click (surface 'feed' only). */
+    filter?: 'all' | 'mine' | 'teamfight' | 'objective' | 'death' | 'economy';
   };
   /** A link copied or a card image saved / shared — only when it succeeded. */
   share_created: {

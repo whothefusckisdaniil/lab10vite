@@ -26,7 +26,7 @@ import { MyMatches } from './MyMatches';
 import { MatchReviewCard, type ReviewState } from './MatchReviewCard';
 import { MatchSummary } from './MatchSummary';
 import { evidenceFor, feedOf, getMatchEvents, matchOverview, mineOf, performanceVerdict, topMoments, type KeyMoment } from '../../match/summary';
-import { KeyMomentsFeed } from './KeyMomentsFeed';
+import { KeyMomentsFeed, type MomentFilter } from './KeyMomentsFeed';
 import { reviewMatch } from '../../match/review';
 import { TrackFocusButton } from '../goals/TrackFocusButton';
 import { loadHeroGames, type HeroGame } from '../../player/api';
@@ -179,9 +179,9 @@ export default function MatchPage() {
   /** A key moment opened: its slide in the player below, its fight marked (n re-triggers the same one). */
   const [focus, setFocus] = useState<{ slideId: string; time: number; n: number } | null>(null);
   useEffect(() => setFocus(null), [model]);
-  const openMoment = (k: KeyMoment, from?: { surface: 'summary' | 'feed'; rank: number }) => {
+  const openMoment = (k: KeyMoment, from?: { surface: 'summary' | 'feed' | 'review'; rank: number; filter?: MomentFilter }) => {
     setFocus((f) => ({ slideId: k.target.slide, time: k.target.time, n: (f?.n ?? 0) + 1 }));
-    if (from) trackEvent('key_moment_opened', { kind: k.kind, surface: from.surface, rank: from.rank });
+    if (from) trackEvent('key_moment_opened', { kind: k.kind, surface: from.surface, rank: from.rank, ...(from.filter ? { filter: from.filter } : {}) });
   };
 
   // personal match review: the chosen player's own previous games on this hero
@@ -474,7 +474,7 @@ export default function MatchPage() {
                   <MatchReviewCard embedded state={reviewState} hero={heroById?.get(mePlayer.heroId)} playerName={mePlayer.name}
                     verdict={personal ? performanceVerdict(personal) : undefined}
                     evidence={personal ? evidenceFor(personal, mePlayer.slot, summary.events) : undefined}
-                    moments={summary.events} onOpenMoment={(k) => openMoment(k)}
+                    moments={summary.events} onOpenMoment={(k, rank) => openMoment(k, { surface: 'review', rank })}
                     action={personal?.improve && mePlayer.accountId != null
                       ? <TrackFocusButton review={personal} accountId={mePlayer.accountId} gameMode={model.gameMode} matchId={model.id} heroById={heroById} />
                       : undefined} />
@@ -488,7 +488,7 @@ export default function MatchPage() {
                 {/* unparsed: no events to show — the summary already says why */}
                 {(model.parsed || summary.events.length > 0) && <KeyMomentsFeed feed={summary.feed} events={summary.events} mine={mePlayer ? mineOf(summary.events, mePlayer.slot) : null} parsed={model.parsed}
                   heroOf={heroOfSlot} mySide={mySide} me={mePlayer?.slot ?? null}
-                  onOpen={(k) => openMoment(k, { surface: 'feed', rank: summary.feed.findIndex((f) => f.id === k.id) + 1 })}
+                  onOpen={(k, rank, filter) => openMoment(k, { surface: 'feed', rank, filter })}
                   onPickMe={() => document.getElementById('match-who')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} />}
               </>
             );

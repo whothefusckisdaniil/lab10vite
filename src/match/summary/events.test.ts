@@ -185,3 +185,39 @@ it('the review evidence can point at any event of the match, not only the top th
   expect(ids.some((id) => !top.has(id))).toBe(true);
   expect(ids.length).toBeLessThanOrEqual(4);
 });
+
+describe('who did it: only a hero of the side that gained it', () => {
+  const raw = parsedRaw as unknown as RawMatch;
+  const withObjectives = (objectives: NonNullable<RawMatch['objectives']>) => normalizeRaw({ ...raw, objectives } as RawMatch, keyOf);
+
+  it('a deny of your own building is not your last hit on it', () => {
+    const m = withObjectives([
+      // a Radiant hero (player_slot 2) last-hits a Radiant barracks: a deny — Dire gained it
+      { time: 2000, type: 'building_kill', key: 'npc_dota_goodguys_melee_rax_mid', unit: 'npc_dota_hero_x', slot: 2, player_slot: 2 },
+      // a Dire hero (player_slot 130 → slot 7) takes it: theirs
+      { time: 2010, type: 'building_kill', key: 'npc_dota_goodguys_range_rax_mid', unit: 'npc_dota_hero_y', slot: 7, player_slot: 130 },
+    ]);
+    const [deny, take] = m.objectives;
+    expect(deny).toMatchObject({ kind: 'barracks', radiant: false });
+    expect(deny.by).toBeUndefined();
+    expect(take).toMatchObject({ kind: 'barracks', radiant: false, by: 7 });
+  });
+
+  it('the Aegis goes to the Roshan of its own side only; a stolen Aegis is not taking Roshan', () => {
+    const m = withObjectives([
+      { time: 1500, type: 'CHAT_MESSAGE_ROSHAN_KILL', team: 2 },
+      { time: 1502, type: 'CHAT_MESSAGE_AEGIS', slot: 6, player_slot: 129 }, // a Dire hero: not this Radiant Roshan's
+      { time: 2500, type: 'CHAT_MESSAGE_ROSHAN_KILL', team: 3 },
+      { time: 2503, type: 'CHAT_MESSAGE_AEGIS_STOLEN', slot: 1, player_slot: 1 },
+      { time: 3000, type: 'CHAT_MESSAGE_ROSHAN_KILL', team: 3 },
+      { time: 3002, type: 'CHAT_MESSAGE_AEGIS', slot: 8, player_slot: 131 },
+    ]);
+    const rosh = m.objectives.filter((o) => o.kind === 'roshan');
+    expect(rosh.map((o) => [o.radiant, o.by])).toEqual([[true, undefined], [false, undefined], [false, 8]]);
+    // so nobody on the wrong side has these Roshans in "my moments"
+    const ev = getMatchEvents(inputOf(m, { fights: [], swings: [], deaths: null }));
+    expect(mineOf(ev, 6)).toEqual([]);
+    expect(mineOf(ev, 1)).toEqual([]);
+    expect(mineOf(ev, 8).map((e) => e.id)).toEqual(['roshan-3000']);
+  });
+});

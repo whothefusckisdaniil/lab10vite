@@ -64,13 +64,19 @@ function slotOf(o: NonNullable<RawMatch['objectives']>[number]): number | null {
   return typeof o.slot === 'number' && o.slot >= 0 && o.slot <= 9 ? o.slot : null;
 }
 
-/** Who picked up the Aegis after each Roshan kill (within 30 s), as the kill's `by`. */
+const radiantSlot = (slot: number) => slot < 5;
+
+/**
+ * Who picked up the Aegis after each Roshan kill (within 30 s), as the kill's
+ * `by` — only a hero of the side that killed Roshan. A stolen Aegis is its own
+ * log entry (CHAT_MESSAGE_AEGIS_STOLEN) and is not read as taking Roshan.
+ */
 function withAegis(list: MatchObjective[], raw: NonNullable<RawMatch['objectives']>): MatchObjective[] {
   for (const a of raw) {
     if (a.type !== 'CHAT_MESSAGE_AEGIS') continue;
     const by = slotOf(a);
     const rosh = list.filter((o) => o.kind === 'roshan' && o.time <= a.time && a.time - o.time <= 30).pop();
-    if (by != null && rosh && rosh.by == null) rosh.by = by;
+    if (by != null && rosh && rosh.by == null && radiantSlot(by) === rosh.radiant) rosh.by = by;
   }
   return list;
 }
@@ -88,8 +94,9 @@ function objective(o: NonNullable<RawMatch['objectives']>[number]): MatchObjecti
     const radiant = o.key.includes('badguys');
     const kind = o.key.includes('tower') ? 'tower' : o.key.includes('rax') ? 'barracks' : o.key.includes('fort') ? 'ancient' : null;
     if (!kind) return null;
+    // the last hit is that hero's only when they are on the side that gained it (a deny of their own building is not)
     const by = slotOf(o);
-    return by != null && o.unit?.startsWith('npc_dota_hero_') ? { time: o.time, kind, radiant, by } : { time: o.time, kind, radiant };
+    return by != null && o.unit?.startsWith('npc_dota_hero_') && radiantSlot(by) === radiant ? { time: o.time, kind, radiant, by } : { time: o.time, kind, radiant };
   }
   return null;
 }

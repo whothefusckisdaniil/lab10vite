@@ -9,15 +9,15 @@ import { clock } from './momentText';
 
 
 /** "Seen in: 23:39 · 30:54" — the key moments behind a note, each opening its slide. */
-function EvidenceLine({ ev, moments, onOpen }: { ev: Evidence; moments: KeyMoment[]; onOpen?: (k: KeyMoment) => void }) {
+function EvidenceLine({ ev, moments, onOpen }: { ev: Evidence; moments: KeyMoment[]; onOpen?: (k: KeyMoment, rank: number) => void }) {
   const { t } = useI18n();
   const list = ev.momentIds.map((id) => moments.find((m) => m.id === id)).filter((m): m is KeyMoment => !!m);
   if (!list.length) return null;
   return (
     <p className="mt-1 flex flex-wrap items-center gap-1 text-[12px] leading-4 text-muted">
       <span>{t(`perf.ev.${ev.kind}` as StringKey)}</span>
-      {list.map((m) => (
-        <button key={m.id} type="button" onClick={() => onOpen?.(m)} className="tnum rounded-md border border-line-2 px-1.5 py-0.5 text-[11px] font-semibold text-accent hover:border-accent">{clock(m.time)}</button>
+      {list.map((m, i) => (
+        <button key={m.id} type="button" onClick={() => onOpen?.(m, i + 1)} className="tnum rounded-md border border-line-2 px-1.5 py-0.5 text-[11px] font-semibold text-accent hover:border-accent">{clock(m.time)}</button>
       ))}
     </p>
   );
@@ -35,7 +35,8 @@ export interface ReviewExtras {
   /** Key moments that show the strength / the problem in this match. */
   evidence?: { good: Evidence | null; improve: Evidence | null };
   moments?: KeyMoment[];
-  onOpenMoment?: (k: KeyMoment) => void;
+  /** rank: the timecode's place in its note (1-based). */
+  onOpenMoment?: (k: KeyMoment, rank: number) => void;
   /** Inside the match summary: no outer panel. */
   embedded?: boolean;
 }
