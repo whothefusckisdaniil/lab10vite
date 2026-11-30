@@ -33,6 +33,27 @@ describe('winChance', () => {
     expect(b.heroes).toBeCloseTo(-3);
   });
 
+  it('the breakdown adds up to each part exactly', () => {
+    const strong = new Map(base); strong.set(1, 53); strong.set(7, 51.5);
+    const mu = even(all);
+    mu.set(6, mu.get(6)!.map((r) => (r.hero_id === 2 ? { ...r, wins: 4400 } : r)));
+    const sy = even(all);
+    sy.set(1, sy.get(1)!.map((r) => (r.hero_id === 3 ? { ...r, wins: 5600 } : r)));
+    sy.set(8, sy.get(8)!.map((r) => (r.hero_id === 9 ? { ...r, wins: 5300 } : r)));
+    const r = winChance({ team, enemies, matchupByEnemy: mu, synergyByHero: sy, baseWinrates: strong });
+    expect(r.heroEdges).toHaveLength(10);
+    expect(r.heroEdges.reduce((s, h) => s + h.edge, 0)).toBeCloseTo(r.heroes, 9);
+    expect(r.heroEdges.find((h) => h.id === 7)).toMatchObject({ ours: false, winrate: 51.5, edge: -1.5 });
+    expect(r.pairs.reduce((s, p) => s + p.delta, 0)).toBeCloseTo(r.counters, 9);
+    expect(r.pairs).toHaveLength(25);
+    expect(r.pairs[0].games).toBe(10000);
+    const s = (l: { delta: number }[]) => l.reduce((x, p) => x + p.delta, 0);
+    expect(s(r.synergyPairs.ours) - s(r.synergyPairs.theirs)).toBeCloseTo(r.synergy, 9);
+    expect(r.synergyPairs.ours).toHaveLength(10);
+    expect(r.synergyPairs.ours[0]).toMatchObject({ a: 1, b: 3 });
+    expect(r.synergyPairs.theirs[0]).toMatchObject({ a: 8, b: 9 });
+  });
+
   it('works without a synergy layer', () => {
     const r = winChance({ team, enemies, matchupByEnemy: even(all), synergyByHero: null, baseWinrates: base });
     expect(r.synergy).toBe(0);

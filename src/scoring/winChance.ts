@@ -19,7 +19,16 @@ import { expectedSynergyWinrate, expectedWinrate, NEUTRAL_WINRATE } from './base
  */
 export const WIN_SLOPE = 0.0345;
 
-export interface PairEdge { a: number; b: number; delta: number }
+export interface PairEdge {
+  a: number; b: number;
+  /** Win-rate points, shrunk by sample size (positive = your favour for a matchup / the pair's team for synergy). */
+  delta: number;
+  /** Matches behind it. */
+  games: number;
+}
+
+/** One hero's part of the "heroes" edge: its base win rate − 50 (an enemy's counts against you). */
+export interface HeroEdge { id: number; ours: boolean; winrate: number; edge: number }
 
 export interface WinChance {
   /** Your team's chance, 0..1. */
@@ -33,6 +42,10 @@ export interface WinChance {
   worstCounter: PairEdge | null;
   /** Every matchup with data, best for your team first. */
   pairs: PairEdge[];
+  /** The parts, one by one — they add up to heroes / synergy exactly. */
+  heroEdges: HeroEdge[];
+  /** Teammate pairs with data: delta for that pair's own team (an enemy pair's counts against you). */
+  synergyPairs: { ours: PairEdge[]; theirs: PairEdge[] };
 }
 
 const shrink = (raw: number, games: number) => (raw * games) / (games + APP_CONFIG.scoring.shrinkageK);
@@ -58,7 +71,11 @@ export function winChance(args: {
   const sy = index(args.synergyByHero);
   const base = (id: number) => (baseWinrates?.get(id) ?? NEUTRAL_WINRATE) - NEUTRAL_WINRATE;
 
-  const heroes = team.reduce((s, id) => s + base(id), 0) - enemies.reduce((s, id) => s + base(id), 0);
+  const heroEdges: HeroEdge[] = [
+    ...team.map((id) => ({ id, ours: true, winrate: base(id) + NEUTRAL_WINRATE, edge: base(id) })),
+    ...enemies.map((id) => ({ id, ours: false, winrate: base(id) + NEUTRAL_WINRATE, edge: -base(id) })),
+  ];
+  const heroes = heroEdges.reduce((s, h) => s + h.edge, 0);
 
   let counters = 0;
   const pairs: PairEdge[] = [];
@@ -69,22 +86,24 @@ export function winChance(args: {
       const wr = (100 * (r.games_played - r.wins)) / r.games_played;
       const delta = shrink(wr - expectedWinrate(baseWinrates, a, e), r.games_played);
       counters += delta;
-      pairs.push({ a, b: e, delta });
+      pairs.push({ a, b: e, delta, games: r.games_played });
     }
   }
 
-  const teamSynergy = (ids: number[]) => {
-    let s = 0;
+  const teamPairs = (ids: number[]) => {
+    const out: PairEdge[] = [];
     for (let i = 0; i < ids.length; i++) {
       for (let j = i + 1; j < ids.length; j++) {
         const r = sy.get(ids[i])?.get(ids[j]);
         if (!r || r.games_played <= 0) continue;
-        s += shrink((100 * r.wins) / r.games_played - expectedSynergyWinrate(baseWinrates, ids[i], ids[j]), r.games_played);
+        out.push({ a: ids[i], b: ids[j], games: r.games_played, delta: shrink((100 * r.wins) / r.games_played - expectedSynergyWinrate(baseWinrates, ids[i], ids[j]), r.games_played) });
       }
     }
-    return s;
+    return out.sort((x, y) => y.delta - x.delta);
   };
-  const synergy = teamSynergy(team) - teamSynergy(enemies);
+  const synergyPairs = { ours: teamPairs(team), theirs: teamPairs(enemies) };
+  const sum = (l: PairEdge[]) => l.reduce((s, p) => s + p.delta, 0);
+  const synergy = sum(synergyPairs.ours) - sum(synergyPairs.theirs);
 
   const edge = heroes + counters + synergy;
   pairs.sort((x, y) => y.delta - x.delta);
@@ -96,5 +115,7 @@ export function winChance(args: {
     bestCounter: pairs[0] && pairs[0].delta > 0.5 ? pairs[0] : null,
     worstCounter: pairs.length && pairs[pairs.length - 1].delta < -0.5 ? pairs[pairs.length - 1] : null,
     pairs,
+    heroEdges,
+    synergyPairs,
   };
 }
