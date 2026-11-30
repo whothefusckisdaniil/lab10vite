@@ -29,6 +29,7 @@ import { isSectionId, MatchAnalysis, SectionChips, sectionsOf, ShareMenu, type S
 import { evidenceFor, feedOf, getMatchEvents, matchOverview, mineOf, performanceVerdict, topMoments, type KeyMoment } from '../../match/summary';
 import { FEED_UI, KeyMomentsFeed, type FeedUi, type MomentFilter } from './KeyMomentsFeed';
 import { reviewMatch } from '../../match/review';
+import { meForUrl, meOnPop } from './urlState';
 import { TrackFocusButton } from '../goals/TrackFocusButton';
 import { loadHeroGames, type HeroGame } from '../../player/api';
 import { trackEvent, trackOnce } from '../../analytics';
@@ -169,7 +170,9 @@ export default function MatchPage() {
 
   // load the match
   useEffect(() => {
-    if (!id || !heroById) return;
+    // no match in the address (Back to the empty page): nothing on screen
+    if (!id) { abortRef.current?.abort(); setParse({ kind: 'idle' }); setLoad({ kind: 'idle' }); return; }
+    if (!heroById) return;
     abortRef.current?.abort();
     setParse({ kind: 'idle' });
     setSkipParse(false);
@@ -195,10 +198,12 @@ export default function MatchPage() {
   const model = load.kind === 'ready' ? load.model : null;
   const me = model ? resolveMe(model, meParam) : null;
 
+  /** The `me` for the address: the chosen player, none for "Everyone", the address's own while the match loads. */
+  const urlMe = () => meForUrl({ loaded: !!model, resolved: me != null, meParam, inUrl: new URLSearchParams(window.location.search).get('me') });
   useEffect(() => {
-    writeParams(id, model && me != null ? meParam : initial.me, nav);
+    writeParams(id, urlMe(), nav);
     document.title = id ? `${t('match.title')} ${id} — LASTPICK` : `${t('match.title')} — LASTPICK`;
-  }, [id, model, me, meParam, initial.me, t, nav]);
+  }, [id, model, me, meParam, t, nav]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const analysis = useMemo(() => {
     if (!model) return null;
@@ -233,7 +238,7 @@ export default function MatchPage() {
     scrollMem.current.set(navKey(nav), window.scrollY);
     pendingScroll.current = scroll;
     const merged: Nav = { ...nav, event: null, ...next };
-    if (push) { try { window.history.pushState(null, '', pageUrl(id, model && me != null ? meParam : initial.me, merged)); } catch { /* sandboxed */ } }
+    if (push) { try { window.history.pushState(null, '', pageUrl(id, urlMe(), merged)); } catch { /* sandboxed */ } }
     setNav(merged);
   };
   useLayoutEffect(() => {
@@ -275,7 +280,22 @@ export default function MatchPage() {
   useEffect(() => {
     const onPop = () => {
       const r = readParams();
-      if (r.id && r.id !== live.current.id) { setText(String(r.id)); setId(r.id); }
+      // the player the restored address names (or the stored one)
+      setMeParam(meOnPop(r.me, storedMe()));
+      if (r.id !== live.current.id) {
+        // another match — or none (Back to the empty page): start from its top, nothing carried over
+        setText(r.id ? String(r.id) : '');
+        setId(r.id);
+        setPickedSlot(null);
+        setFeedUi(FEED_UI);
+        setSearchOpen(false);
+        scrollMem.current.clear();
+        setFocus(null);
+        pendingScroll.current = null;
+        setNav(r.nav);
+        window.scrollTo({ top: 0 });
+        return;
+      }
       scrollMem.current.set(navKey(live.current.nav), window.scrollY);
       const k = r.nav.event ? live.current.summary?.events.find((e) => e.id === r.nav.event) : null;
       if (k) markMoment(k); else setFocus(null);
@@ -287,7 +307,10 @@ export default function MatchPage() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /** Another match: back to its Overview, nothing remembered from the last one. */
   const resetNav = (next: number) => {
-    scrollMem.current.clear(); pendingEvent.current = null; setNav(NAV0); setFeedUi(FEED_UI); setSearchOpen(false);
+    scrollMem.current.clear(); pendingEvent.current = null; setNav(NAV0); setFeedUi(FEED_UI); setSearchOpen(false); setFocus(null);
+    // a new match starts at the top, wherever the last one was scrolled
+    pendingScroll.current = null;
+    window.scrollTo({ top: 0 });
     // another match is another page: Back returns to the previous one
     try { window.history.pushState(null, '', pageUrl(next, null, NAV0)); } catch { /* sandboxed */ }
   };
