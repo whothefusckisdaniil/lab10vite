@@ -19,10 +19,12 @@ const SHOWN_PAIRS = 4;
  * the three parts opens its breakdown — the heroes, the 25 matchups, the
  * teammate pairs — and the breakdown adds up to the number on the tile.
  */
-export function WinChance({ data, heroById }: { data: WinChanceData; heroById: Map<number, Hero> }) {
+export function WinChance({ data, heroById }: { data: WinChanceData | null; heroById: Map<number, Hero> }) {
   const i18n = useI18n();
   const { t } = i18n;
   const [open, setOpen] = useState<Part | null>(null);
+  // the tables are still loading: the same card with placeholders, so nothing below moves when the numbers come
+  if (!data) return <WinChanceLoading />;
   const you = Math.round(data.chance * 100);
   const name = (id: number) => { const h = heroById.get(id); return h ? i18n.heroName(h) : `#${id}`; };
   const parts: [Part, string, number][] = [
@@ -227,5 +229,41 @@ function SynergyDetail({ data, heroById, name }: DetailProps) {
       {more && <button type="button" onClick={() => setAll((v) => !v)} className="btn btn-ghost btn-sm mt-2 w-full">{all ? t('win.d.less') : t('win.d.all', { n: data.synergyPairs.ours.length + data.synergyPairs.theirs.length })}</button>}
       <Total label={t('win.d.total')} v={toChance(data.synergy)} />
     </>
+  );
+}
+
+/** The card's exact shape while the rank and synergy tables load (no layout shift when it fills in). */
+function WinChanceLoading() {
+  const { t } = useI18n();
+  const dash = <span className="inline-block h-[30px] w-16 rounded-md bg-surface-2 align-middle" />;
+  return (
+    <section className="panel mb-5 p-4" aria-labelledby="win-title" aria-busy="true">
+      <h2 id="win-title" className="label">{t('win.title')}</h2>
+      <div className="mt-2 flex items-end justify-between gap-3">
+        <div>
+          <div className="text-[11px] leading-[14px] text-ally">{t('win.you')}</div>
+          <div className="font-display text-[32px] font-bold leading-[38px]">{dash}</div>
+        </div>
+        <div className="text-right">
+          <div className="text-[11px] leading-[14px] text-neg">{t('win.enemy')}</div>
+          <div className="font-display text-[32px] font-bold leading-[38px]">{dash}</div>
+        </div>
+      </div>
+      <div className="skeleton mt-2 h-2 rounded-full" />
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {(['win.heroes', 'win.counters', 'win.synergy'] as const).map((k) => (
+          <div key={k} className="panel-2 px-2 py-2 text-center">
+            <span className="block text-[11px] leading-[14px] text-muted">{t(k)}</span>
+            <span className="mt-0.5 block text-[15px] font-semibold leading-[22px] text-muted">…</span>
+            <span className="mt-0.5 block text-[10px] leading-3 text-muted">&nbsp;</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 space-y-0.5 text-[13px] leading-[18px] text-muted">
+        <p>{t('win.best', { a: '…', b: '…' })}</p>
+        <p>{t('win.worst', { a: '…', b: '…' })}</p>
+      </div>
+      <p className="mt-3 text-[11px] leading-[14px] text-muted">{t('win.note')}</p>
+    </section>
   );
 }

@@ -115,7 +115,8 @@ export function BuildPanel({ hero, preferLane, onLane, onClose, enemies = [], al
         </button>
       </div>
 
-      {state.status === 'loading' && <div className="mt-5"><DiamondLoader label={t('build.loading')} /></div>}
+      {/* the build is long: while it loads the panel already takes the screen, so what follows starts below it and nothing on screen jumps */}
+      {state.status === 'loading' && <div className="mt-5 flex min-h-[70vh] justify-center"><DiamondLoader label={t('build.loading')} /></div>}
       {state.status === 'error' && <p className="notice mt-4">{t('build.unavailable')}</p>}
       {state.status === 'none' && <p className="notice mt-4">{t('build.none')}</p>}
 

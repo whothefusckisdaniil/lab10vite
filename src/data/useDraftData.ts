@@ -352,6 +352,8 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
     if (team.length !== 5 || enemies.length !== 5 || rankLoading || synergyLoading || missingTables.length > 0) return null;
     return winChance({ team, enemies, matchupByEnemy: matchups, synergyByHero: synergy, baseWinrates });
   }, [team, enemies, rankLoading, synergyLoading, missingTables.length, matchups, synergy, baseWinrates]);
+  /** Both teams are complete and the rank / synergy tables are still loading: the card holds its place. */
+  const draftWinPending = !draftWin && team.length === 5 && enemies.length === 5 && missingTables.length === 0 && (rankLoading || synergyLoading);
   /** Everything is picked except your own hero. */
   const draftWinNeedsMe = !me && allies.length === 4 && enemies.length === 5;
 
@@ -429,6 +431,7 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
     poolResults,
     banSuggestions,
     draftWin,
+    draftWinPending,
     draftWinNeedsMe,
     /** Enemies without a matchup table — strict coverage blocks ranking (§21). */
     missingTables,

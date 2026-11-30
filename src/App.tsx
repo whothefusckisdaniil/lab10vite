@@ -381,6 +381,7 @@ export default function App() {
               {d.synergyUnavailable && <div className="notice mb-4">{t('synergy.unavailable')}</div>}
 
               {d.draftWin && <WinChance data={d.draftWin} heroById={d.heroById} />}
+              {!d.draftWin && d.draftWinPending && <WinChance data={null} heroById={d.heroById} />}
               {d.draftWinNeedsMe && <div className="notice mb-4">{t('win.needMe')}</div>}
               {d.me && d.heroById.get(d.me) && (
                 <BuildPanel
