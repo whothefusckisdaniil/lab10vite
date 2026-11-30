@@ -199,7 +199,7 @@ export default function MatchPage() {
   const me = model ? resolveMe(model, meParam) : null;
 
   /** The `me` for the address: the chosen player, none for "Everyone", the address's own while the match loads. */
-  const urlMe = () => meForUrl({ loaded: !!model, resolved: me != null, meParam, inUrl: new URLSearchParams(window.location.search).get('me') });
+  const urlMe = () => meForUrl({ hasMatch: !!id, loaded: !!model, resolved: me != null, meParam, inUrl: new URLSearchParams(window.location.search).get('me') });
   useEffect(() => {
     writeParams(id, urlMe(), nav);
     document.title = id ? `${t('match.title')} ${id} — LASTPICK` : `${t('match.title')} — LASTPICK`;
