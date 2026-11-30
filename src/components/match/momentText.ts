@@ -1,5 +1,5 @@
 import type { I18n } from '../../i18n';
-import type { KeyMoment, Side } from '../../match/summary';
+import { shownElsewhere, type KeyMoment, type Side } from '../../match/summary';
 import type { Hero } from '../../types';
 
 /**
@@ -8,7 +8,11 @@ import type { Hero } from '../../types';
  * player (`mySide`) it is told from their team's side ("Your team won a
  * fight"); without one, by team names.
  */
-export interface MomentView { mySide: Side | null; me: number | null; heroOf: (slot: number) => Hero | undefined }
+export interface MomentView {
+  mySide: Side | null; me: number | null; heroOf: (slot: number) => Hero | undefined;
+  /** The cards on screen: a Roshan / barracks push shown as its own card is not repeated in another's text. */
+  shown?: readonly KeyMoment[];
+}
 
 /** Game time; before the horn it reads "-0:45". */
 export const clock = (s: number) => { const a = Math.abs(Math.round(s)); return `${s < 0 ? '-' : ''}${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}`; };
@@ -43,11 +47,12 @@ export function momentText(k: KeyMoment, i18n: I18n, v: MomentView): string {
   const heroName = (slot: number) => (slot === v.me ? t('moment.you') : (() => { const h = v.heroOf(slot); return h ? i18n.heroName(h) : `#${slot}`; })());
   const parts: string[] = [];
   const fu = k.followUp;
+  const dup = shownElsewhere(k, v.shown ?? []);
   const took = [
-    k.kind !== 'roshan' && fu.roshan ? t('summary.took.roshan') : null,
+    k.kind !== 'roshan' && fu.roshan && !dup.roshan ? t('summary.took.roshan') : null,
     k.kind !== 'push' && fu.towers ? t('summary.took.towers', { n: fu.towers }) : null,
-    k.kind !== 'push' && fu.barracks ? t('summary.took.barracks', { n: fu.barracks }) : null,
-    k.kind !== 'push' && fu.ancient ? t('summary.took.ancient') : null,
+    k.kind !== 'push' && fu.barracks && !dup.barracks ? t('summary.took.barracks', { n: fu.barracks }) : null,
+    k.kind !== 'push' && fu.ancient && !dup.barracks ? t('summary.took.ancient') : null,
   ].filter(Boolean);
   if (k.kind === 'death' && k.death) {
     if (took.length) parts.push(t('moment.death.took', { what: took.join(', ') }));
@@ -71,6 +76,9 @@ export function myPart(k: KeyMoment, i18n: I18n, me: number | null): string | nu
     k.killers.includes(me) ? t('moment.my.killed') : null,
     k.dead.includes(me) ? t('moment.my.died') : null,
     k.buybacks.includes(me) ? t('moment.my.buyback') : null,
+    // damage only when there is nothing stronger to say
+    k.dealt.includes(me) && !k.killers.includes(me) && !k.dead.includes(me) ? t('moment.my.damage') : null,
+    k.lastHit.includes(me) ? t(k.kind === 'roshan' ? 'moment.my.aegis' : 'moment.my.building') : null,
   ].filter(Boolean);
   return bits.length ? t('moment.my.line', { what: bits.join(', ') }) : null;
 }

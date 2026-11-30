@@ -379,18 +379,26 @@ function GoldChart({ c, values }: { c: RecapCtx; values: number[] }) {
         <path d={area} fill="var(--color-pos)" fillOpacity="0.22" clipPath="url(#gc-top)" />
         <path d={area} fill="var(--color-neg)" fillOpacity="0.22" clipPath="url(#gc-bot)" />
         <path d={line} fill="none" stroke="var(--color-ink)" strokeWidth="2" strokeLinejoin="round" />
+        {objs.map((o, k) => c.focusTime != null && Math.abs(o.time - c.focusTime) <= 1 && (
+          <circle key={`f${k}`} cx={x(o.time / 60)} cy={o.radiant ? 14 : H - PADB - 6} r={10} fill="none" stroke="var(--color-accent)" strokeWidth="2" className="chart-pulse" />
+        ))}
         {objs.map((o, k) => (
           <circle key={k} cx={x(o.time / 60)} cy={o.radiant ? 14 : H - PADB - 6} r={o.kind === 'roshan' ? 5 : o.kind === 'tower' ? 3 : 4}
             fill={o.kind === 'roshan' ? 'var(--color-accent)' : o.radiant ? 'var(--color-pos)' : 'var(--color-neg)'} stroke="var(--color-surface)" strokeWidth="2">
             <title>{`${Math.floor(o.time / 60)}:${String(o.time % 60).padStart(2, '0')} ${teamName(c, o.radiant)} · ${OBJ_LABEL[o.kind] ? t(OBJ_LABEL[o.kind]!) : o.kind}`}</title>
           </circle>
         ))}
-        {c.focusTime != null && c.focusTime / 60 <= values.length - 1 && (
-          <g pointerEvents="none">
-            <line x1={x(c.focusTime / 60)} x2={x(c.focusTime / 60)} y1={8} y2={H - PADB} stroke="var(--color-accent)" strokeWidth="2" strokeDasharray="4 3" />
-            <text x={x(c.focusTime / 60)} y={H - PADB - 4} dx={c.focusTime / 60 > values.length / 2 ? -4 : 4} textAnchor={c.focusTime / 60 > values.length / 2 ? 'end' : 'start'} fontSize="11" fontWeight="600" fill="var(--color-accent)">{clock(c.focusTime)}</text>
-          </g>
-        )}
+        {c.focusTime != null && c.focusTime >= 0 && (() => {
+          // the end of the game can fall after the last whole minute: keep the marker on the chart
+          const fm = Math.min(c.focusTime / 60, values.length - 1);
+          const right = fm > values.length / 2;
+          return (
+            <g pointerEvents="none">
+              <line x1={x(fm)} x2={x(fm)} y1={8} y2={H - PADB} stroke="var(--color-accent)" strokeWidth="2" strokeDasharray="4 3" />
+              <text x={x(fm)} y={H - PADB - 4} dx={right ? -4 : 4} textAnchor={right ? 'end' : 'start'} fontSize="11" fontWeight="600" fill="var(--color-accent)">{clock(c.focusTime)}</text>
+            </g>
+          );
+        })()}
         {hover != null && hv != null && (
           <g pointerEvents="none">
             <line x1={x(hover)} x2={x(hover)} y1={8} y2={H - PADB} stroke="var(--color-muted)" strokeWidth="1" />
@@ -731,7 +739,8 @@ export function awardsSlide(c: RecapCtx): Slide {
 
 /* ---------- shared bits for v2 ---------- */
 
-const clock = (sec: number) => `${Math.floor(Math.max(0, sec) / 60)}:${String(Math.max(0, Math.round(sec)) % 60).padStart(2, '0')}`;
+/** Game time; before the horn "-0:13" (a fight at the runes is not at 0:00). */
+const clock = (sec: number) => { const a = Math.abs(Math.round(sec)); return `${sec < 0 ? '-' : ''}${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}`; };
 const names = (c: RecapCtx, slots: number[]) => slots.map((s) => heroName(c, c.m.players[s])).join(', ');
 
 function Faces({ c, slots, size = 28, dim }: { c: RecapCtx; slots: number[]; size?: number; dim?: boolean }) {

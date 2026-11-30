@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import parsedRaw from '../fixtures/parsed-ranked.json';
+import unparsedRaw from '../fixtures/unparsed-ranked.json';
+import turboRaw from '../fixtures/turbo.json';
 import heroesRaw from '../../../public/data/heroes.json';
 import { normalizeMatch as normalizeRaw, type RawMatch } from '../normalize';
 import type { MatchModel } from '../model';
@@ -8,7 +10,7 @@ import { fights, type FightSummary } from '../analyze/fights';
 import { laning } from '../analyze/lanes';
 import { deaths, type DeathCost, type DeathsSummary } from '../analyze/deaths';
 import { positions } from '../analyze/players';
-import { feedLimit, feedOf, getMatchEvents, mineOf, sentimentFor, topMoments, type KeyMoment, type SummaryInput } from './index';
+import { evidenceFor, feedLimit, feedOf, getMatchEvents, mineOf, sentimentFor, shownElsewhere, topMoments, type KeyMoment, type SummaryInput } from './index';
 
 const keyOf = (id: number) => (heroesRaw as { id: number; key: string }[]).find((h) => h.id === id)?.key;
 const parsed = normalizeRaw(parsedRaw as unknown as RawMatch, keyOf);
@@ -21,7 +23,7 @@ const empty = (over: Partial<SummaryInput> = {}): SummaryInput => inputOf({ ...p
   fights: [], swings: [], laning: null, deaths: null, ...over,
 });
 const fight = (start: number, o: Partial<FightSummary> = {}): FightSummary => ({
-  start, end: start + 20, radiantDeaths: 0, direDeaths: 3, goldSwing: 2500, radiantWon: true, decisive: false, dead: [5, 6, 7], killers: [{ slot: 0, kills: 2 }, { slot: 1, kills: 1 }], topDamage: 0, buybacks: [], pairs: [], unattributed: [], ...o,
+  start, end: start + 20, radiantDeaths: 0, direDeaths: 3, goldSwing: 2500, radiantWon: true, decisive: false, dead: [5, 6, 7], killers: [{ slot: 0, kills: 2 }, { slot: 1, kills: 1 }], topDamage: 0, damage: [], buybacks: [], pairs: [], unattributed: [], ...o,
 });
 const costly = (time: number, o: Partial<DeathCost> = {}): DeathCost =>
   ({ slot: 0, time, took: { roshan: 1, tower: 1, barracks: 0, ancient: 0 }, noBuyback: false, score: 4, group: [0], ...o } as DeathCost);
@@ -97,4 +99,89 @@ describe('key moments feed', () => {
     expect(sentimentFor(b, 'dire')).toBe('positive');
     expect(sentimentFor(c, 'radiant')).toBe('neutral');
   });
+});
+
+describe('my moments: a confirmed action, not a team objective', () => {
+  it('damage dealt in a fight counts; a stray hit does not', () => {
+    const damage = [0, 0, 150, 900, 0, 3000, 0, 0, 0, 0];
+    const [e] = getMatchEvents(empty({ fights: [fight(600, { damage })] }));
+    expect(e.dealt).toEqual([3, 5]);
+    expect(mineOf([e], 3)).toEqual([e]);
+    expect(mineOf([e], 2)).toEqual([]);
+  });
+
+  it('Roshan and pushes are the team\'s: only the Aegis holder or the hero who last-hit the building is in them', () => {
+    const objectives = [
+      { time: 1500, kind: 'roshan', radiant: true, by: 2 },
+      { time: 2000, kind: 'barracks', radiant: true, by: 1 },
+      { time: 2030, kind: 'barracks', radiant: true },
+      { time: 2500, kind: 'roshan', radiant: true },
+    ] as MatchModel['objectives'];
+    const ev = getMatchEvents(empty({ m: { ...parsed, duration: 2600, objectives, teamfights: [] } as MatchModel }));
+    const byId = Object.fromEntries(ev.map((e) => [e.id, e]));
+    expect(byId['roshan-1500'].involved).toEqual([2]);
+    expect(byId['push-2000'].involved).toEqual([1]);
+    expect(byId['roshan-2500'].involved).toEqual([]);
+    for (const slot of [0, 3, 4]) expect(mineOf(ev, slot)).toEqual([]);
+  });
+
+  it('the real replay: Aegis pickups and building last hits are read from the log', () => {
+    const rosh = parsed.objectives.filter((o) => o.kind === 'roshan');
+    expect(rosh.length).toBeGreaterThan(0);
+    expect(rosh.every((o) => o.by == null || (o.by >= 0 && o.by <= 9 && parsed.players[o.by].radiant === o.radiant))).toBe(true);
+    expect(rosh.some((o) => o.by != null)).toBe(true);
+    const rax = parsed.objectives.filter((o) => o.kind === 'barracks' && o.by != null);
+    expect(rax.every((o) => parsed.players[o.by!].radiant === o.radiant)).toBe(true);
+  });
+});
+
+describe('a follow-up already shown as its own card is not repeated', () => {
+  it('the fight before a Roshan / barracks push does not mention them when their cards are on screen', () => {
+    const objectives = [{ time: 640, kind: 'roshan', radiant: true }, { time: 660, kind: 'barracks', radiant: true }, { time: 670, kind: 'tower', radiant: true }] as MatchModel['objectives'];
+    const ev = getMatchEvents(empty({ m: { ...parsed, objectives, teamfights: [] } as MatchModel, fights: [fight(600)] }));
+    const f = ev.find((e) => e.kind === 'fight')!;
+    expect(f.followUp).toMatchObject({ roshan: 1, barracks: 1, towers: 1 });
+    expect(shownElsewhere(f, ev)).toEqual({ roshan: true, barracks: true });
+    expect(shownElsewhere(f, [f])).toEqual({ roshan: false, barracks: false });
+    // the enemy's Roshan is not this fight's follow-up
+    expect(shownElsewhere(f, ev.map((e) => (e.kind === 'roshan' ? { ...e, side: 'dire' as const } : e)))).toMatchObject({ roshan: false });
+  });
+});
+
+describe('unparsed and Turbo matches', () => {
+  const unparsed = normalizeRaw(unparsedRaw as unknown as RawMatch, keyOf);
+  it('unparsed: no events at all — no feed, no top three, no evidence — rather than made-up ones', () => {
+    expect(unparsed.parsed).toBe(false);
+    for (const m of [unparsed, { ...unparsed, duration: 2700 } as MatchModel]) {
+      const ev = getMatchEvents(inputOf(m));
+      expect(ev).toEqual([]);
+      expect(feedOf(ev, m.duration / 60)).toEqual([]);
+      expect(topMoments(ev)).toEqual([]);
+      expect(mineOf(ev, 0)).toEqual([]);
+    }
+  });
+
+  it('only logged objectives, no replay data: Roshan and pushes, never fights, deaths or swings', () => {
+    const objectives = [{ time: 1200, kind: 'roshan', radiant: false }, { time: 1900, kind: 'barracks', radiant: false }] as MatchModel['objectives'];
+    const ev = getMatchEvents(inputOf({ ...unparsed, duration: 2400, objectives } as MatchModel));
+    expect(ev.map((e) => e.kind)).toEqual(['roshan', 'push']);
+    expect(ev.every((e) => e.confidence === 1 && e.involved.length === 0)).toBe(true);
+  });
+
+  it('Turbo: events within the short game, the shorter feed', () => {
+    const turbo = normalizeRaw(turboRaw as unknown as RawMatch, keyOf);
+    const ev = getMatchEvents(inputOf(turbo));
+    expect(ev.every((e) => e.time <= turbo.duration)).toBe(true);
+    expect(feedOf(ev, turbo.duration / 60).length).toBeLessThanOrEqual(feedLimit(turbo.duration / 60) + ev.filter((e) => e.kind === 'roshan' || e.kind === 'push').length);
+  });
+});
+
+it('the review evidence can point at any event of the match, not only the top three', () => {
+  const ev = getMatchEvents(inputOf(parsed));
+  const top = new Set(topMoments(ev).map((e) => e.id));
+  const slot = [...Array(10).keys()].find((s) => ev.some((e) => e.dead.includes(s) && !top.has(e.id)))!;
+  const r = { kind: 'personal', readings: [], good: null, improve: { id: 'deaths' } } as unknown as Parameters<typeof evidenceFor>[0];
+  const ids = evidenceFor(r, slot, ev).improve!.momentIds;
+  expect(ids.some((id) => !top.has(id))).toBe(true);
+  expect(ids.length).toBeLessThanOrEqual(4);
 });

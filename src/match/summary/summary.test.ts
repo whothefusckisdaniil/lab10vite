@@ -73,7 +73,7 @@ describe('match overview', () => {
 });
 
 const fight = (start: number, o: Partial<FightSummary> = {}): FightSummary => ({
-  start, end: start + 20, radiantDeaths: 0, direDeaths: 3, goldSwing: 2500, radiantWon: true, decisive: false, dead: [5, 6, 7], killers: [{ slot: 0, kills: 2 }, { slot: 1, kills: 1 }], topDamage: 0, buybacks: [], pairs: [], unattributed: [], ...o,
+  start, end: start + 20, radiantDeaths: 0, direDeaths: 3, goldSwing: 2500, radiantWon: true, decisive: false, dead: [5, 6, 7], killers: [{ slot: 0, kills: 2 }, { slot: 1, kills: 1 }], topDamage: 0, damage: [], buybacks: [], pairs: [], unattributed: [], ...o,
 });
 
 describe('key moments', () => {
@@ -151,13 +151,27 @@ describe('personal part', () => {
 
   it('the problem and the strength point at the moments that show them — or at nothing', () => {
     const moments = [
-      { id: 'fight-600', kind: 'fight', dead: [0, 5], killers: [6] },
-      { id: 'fight-1200', kind: 'fight', dead: [7], killers: [0] },
-      { id: 'roshan-1300', kind: 'roshan', dead: [], killers: [] },
+      { id: 'fight-600', kind: 'fight', time: 600, impact: 6, dead: [0, 5], killers: [6], involved: [0, 5, 6] },
+      { id: 'fight-1200', kind: 'fight', time: 1200, impact: 5, dead: [7], killers: [0], involved: [0, 7] },
+      { id: 'roshan-1300', kind: 'roshan', time: 1300, impact: 3, dead: [], killers: [], involved: [] },
     ] as unknown as KeyMoment[];
     const deathsReview = review([reading('deaths', 0.1), reading('damage', 0.9)], 'deaths', 'damage');
     expect(evidenceFor(deathsReview, 0, moments)).toEqual({ improve: { kind: 'diedIn', momentIds: ['fight-600'] }, good: { kind: 'killedIn', momentIds: ['fight-1200'] } });
     expect(evidenceFor(review([reading('ka', 0.1)], 'ka'), 3, moments).improve).toEqual({ kind: 'absentFrom', momentIds: ['fight-600', 'fight-1200'] });
     expect(evidenceFor(review([reading('gpm', 0.1)], 'gpm'), 0, moments)).toEqual({ good: null, improve: null });
+  });
+
+  it('evidence from all the match events: costly deaths count, small fights and fights with damage dealt are not "absent", at most four', () => {
+    const ev = (id: string, kind: string, time: number, impact: number, o: object = {}) =>
+      ({ id, kind, time, impact, dead: [], killers: [], involved: [], ...o }) as unknown as KeyMoment;
+    const events = [
+      ev('fight-100', 'fight', 100, 2.5),
+      ev('fight-200', 'fight', 200, 5, { involved: [3] }), // dealt damage: took part
+      ev('death-300', 'death', 300, 4, { dead: [3], involved: [3] }),
+      ...[400, 500, 600, 700, 800].map((t) => ev(`fight-${t}`, 'fight', t, 4 + t / 100)),
+    ];
+    const r = evidenceFor(review([reading('ka', 0.1)], 'ka'), 3, events);
+    expect(r.improve).toEqual({ kind: 'absentFrom', momentIds: ['fight-500', 'fight-600', 'fight-700', 'fight-800'] });
+    expect(evidenceFor(review([reading('deaths', 0.1)], 'deaths'), 3, events).improve).toEqual({ kind: 'diedIn', momentIds: ['death-300'] });
   });
 });

@@ -15,6 +15,8 @@ export interface FightSummary {
   dead: number[];
   killers: { slot: number; kills: number }[];
   topDamage: number | null;
+  /** Hero damage each player dealt in it (index = slot). */
+  damage: number[];
   buybacks: number[];
   /** Who killed whom (slots), the top killers first. */
   pairs: { killer: number; victim: number; n: number }[];
@@ -48,6 +50,7 @@ export function fights(m: MatchModel): FightSummary[] {
       dead: f.dead,
       killers,
       topDamage: dmg && dmg.d > 0 ? dmg.slot : null,
+      damage: f.players.map((p) => p.damage),
       buybacks: f.players.flatMap((p, slot) => (p.buyback ? [slot] : [])),
       pairs: pairsOf(f, killers),
       unattributed: f.dead.filter((slot) => (f.kills ?? []).filter((k) => k.victim === slot).reduce((s, k) => s + k.n, 0) < f.players[slot].deaths),

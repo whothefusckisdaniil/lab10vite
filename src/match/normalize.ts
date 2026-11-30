@@ -44,7 +44,7 @@ export interface RawMatch {
   players?: RawPlayer[];
   radiant_gold_adv?: number[] | null;
   radiant_xp_adv?: number[] | null;
-  objectives?: { time: number; type: string; key?: string | number; team?: number; slot?: number; player_slot?: number }[] | null;
+  objectives?: { time: number; type: string; key?: string | number; team?: number; slot?: number; player_slot?: number; unit?: string }[] | null;
   teamfights?: { start: number; end: number; players?: { deaths?: number; gold_delta?: number; damage?: number; buybacks?: number; killed?: Record<string, number> }[] }[] | null;
 }
 
@@ -56,6 +56,24 @@ const isRadiantSlot = (playerSlot: number) => playerSlot < 128;
 const MAP_MIN = 64;
 const MAP_SIZE = 128;
 const toMap = (v: number) => Math.min(1, Math.max(0, (v - MAP_MIN) / MAP_SIZE));
+
+/** A hero's slot 0–9 from an objective's player_slot (0–4 Radiant, 128–132 Dire). */
+function slotOf(o: NonNullable<RawMatch['objectives']>[number]): number | null {
+  const ps = o.player_slot;
+  if (typeof ps === 'number') return ps >= 128 ? ps - 128 + 5 : ps;
+  return typeof o.slot === 'number' && o.slot >= 0 && o.slot <= 9 ? o.slot : null;
+}
+
+/** Who picked up the Aegis after each Roshan kill (within 30 s), as the kill's `by`. */
+function withAegis(list: MatchObjective[], raw: NonNullable<RawMatch['objectives']>): MatchObjective[] {
+  for (const a of raw) {
+    if (a.type !== 'CHAT_MESSAGE_AEGIS') continue;
+    const by = slotOf(a);
+    const rosh = list.filter((o) => o.kind === 'roshan' && o.time <= a.time && a.time - o.time <= 30).pop();
+    if (by != null && rosh && rosh.by == null) rosh.by = by;
+  }
+  return list;
+}
 
 function objective(o: NonNullable<RawMatch['objectives']>[number]): MatchObjective | null {
   if (o.type === 'CHAT_MESSAGE_FIRSTBLOOD') {
@@ -69,7 +87,9 @@ function objective(o: NonNullable<RawMatch['objectives']>[number]): MatchObjecti
     // the building's owner is in its name; the other side destroyed it (denies too, close enough)
     const radiant = o.key.includes('badguys');
     const kind = o.key.includes('tower') ? 'tower' : o.key.includes('rax') ? 'barracks' : o.key.includes('fort') ? 'ancient' : null;
-    return kind ? { time: o.time, kind, radiant } : null;
+    if (!kind) return null;
+    const by = slotOf(o);
+    return by != null && o.unit?.startsWith('npc_dota_hero_') ? { time: o.time, kind, radiant, by } : { time: o.time, kind, radiant };
   }
   return null;
 }
@@ -223,7 +243,7 @@ export function normalizeMatch(raw: RawMatch, heroKeyOf: (heroId: number) => str
     players,
     goldAdv: parsed && raw.radiant_gold_adv?.length ? raw.radiant_gold_adv : null,
     xpAdv: parsed && raw.radiant_xp_adv?.length ? raw.radiant_xp_adv : null,
-    objectives: (raw.objectives ?? []).map(objective).filter((o): o is MatchObjective => !!o).sort((a, b) => a.time - b.time),
+    objectives: withAegis((raw.objectives ?? []).map(objective).filter((o): o is MatchObjective => !!o).sort((a, b) => a.time - b.time), raw.objectives ?? []),
     teamfights,
     wards,
   };

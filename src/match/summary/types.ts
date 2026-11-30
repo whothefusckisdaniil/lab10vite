@@ -75,8 +75,16 @@ export interface KeyMoment {
   impact: number;
   /** 0..1: how sure the reading of it is (teamfights and buildings are logged; a swing or a costly death is inferred). */
   confidence: number;
-  /** Players who took part: died, killed, bought back. */
+  /** Fights: who dealt real hero damage in it (≥ 15 % of the fight's top, ≥ 200). */
+  dealt: number[];
+  /** Objectives: the hero who last-hit the building / picked up the Aegis, when logged. */
+  lastHit: number[];
+  /** Players who took part, by a confirmed action: died, killed, dealt damage, bought back, last-hit
+   *  the building or took the Aegis. A team objective alone does not make it anyone's moment. */
   involved: number[];
+  /** Until when its follow-up was counted (s): a separate card for the same Roshan / barracks in
+   *  this window means the text does not repeat it. */
+  followUntil: number;
   /** A costly death (kind 'death'): who died, and whether there was no buyback in time. */
   death?: { slot: number; noBuyback: boolean };
   /** Where the existing analysis shows it. */

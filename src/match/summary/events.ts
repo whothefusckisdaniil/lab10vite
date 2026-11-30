@@ -23,7 +23,7 @@ import type { KeyMoment, MomentFollowUp, Side, SummaryInput } from './types';
  *            more than 3k at minute 50): × 20 / max(20, minute)
  * confidence: logged events (fights, buildings) high; inferred ones lower.
  */
-export const EVENTS = { minImpact: 2, minConfidence: 0.5, followUp: 90, pushWindow: 120, minFightDeaths: 3, inFight: 15, swingNear: 120 } as const;
+export const EVENTS = { minImpact: 2, minConfidence: 0.5, followUp: 90, aegis: 180, deathWindow: 90, pushWindow: 120, minFightDeaths: 3, inFight: 15, swingNear: 120, dealtShare: 0.15, dealtMin: 200 } as const;
 
 const W = { roshan: 3, barracks: 2, tower: 1, ancient: 10, core: 1, buyback: 0.5, noBuyback: 1.5, groupMate: 0.5 } as const;
 const CONF = { fight: 0.9, roshan: 1, push: 1, death: 0.75, swing: 0.7 } as const;
@@ -43,7 +43,8 @@ export function followUp(objectives: MatchObjective[], radiant: boolean, from: n
 }
 export const followValue = (f: MomentFollowUp) => f.roshan * W.roshan + f.barracks * W.barracks + f.towers * W.tower + (f.ancient ? W.ancient : 0);
 
-const blank = { radiantDeaths: 0, direDeaths: 0, gold: null, coreDeaths: [], buybacks: [], dead: [], killers: [], involved: [] } as const;
+const blank = { radiantDeaths: 0, direDeaths: 0, gold: null, coreDeaths: [], buybacks: [], dead: [], killers: [], dealt: [], lastHit: [], involved: [] } as const;
+const uniq = (...lists: number[][]) => [...new Set(lists.flat())];
 
 /** All significant events, in game order (impact ≥ 2, confidence ≥ 0.5). Deterministic. */
 export function getMatchEvents(x: SummaryInput): KeyMoment[] {
@@ -63,10 +64,13 @@ export function getMatchEvents(x: SummaryInput): KeyMoment[] {
     const cores = loserDead.filter(isCore);
     const gold = radiant == null ? Math.abs(f.goldSwing) : Math.max(0, radiant ? f.goldSwing : -f.goldSwing);
     const killers = f.killers.map((k) => k.slot);
+    // real damage, not a stray hit: a share of the fight's top damage
+    const top = Math.max(0, ...(f.damage ?? []));
+    const dealt = (f.damage ?? []).flatMap((d, slot) => (d > 0 && d >= Math.max(EVENTS.dealtMin, top * EVENTS.dealtShare) ? [slot] : []));
     out.push({
       id: `fight-${f.start}`, time: f.start, kind: 'fight', side: radiant == null ? null : sideOf(radiant),
       radiantDeaths: f.radiantDeaths, direDeaths: f.direDeaths, gold, followUp: fu, coreDeaths: cores, buybacks: f.buybacks,
-      dead: f.dead, killers, involved: [...new Set([...f.dead, ...killers, ...f.buybacks])],
+      dead: f.dead, killers, dealt, lastHit: [], involved: uniq(f.dead, killers, dealt, f.buybacks), followUntil: f.end + EVENTS.followUp,
       impact: (radiant == null ? 0 : loserDead.length) + gold / 1000 + cores.length * W.core + f.buybacks.length * W.buyback + followValue(fu),
       confidence: CONF.fight, target: { slide: 'fights', time: f.start },
     });
@@ -75,9 +79,11 @@ export function getMatchEvents(x: SummaryInput): KeyMoment[] {
 
   // 2. Roshan (its follow-up: what the Aegis bought in the next 3 minutes)
   for (const o of m.objectives.filter((o) => o.kind === 'roshan')) {
-    const fu = followUp(m.objectives.filter((y) => y.kind !== 'roshan'), o.radiant, o.time, o.time + 180);
+    const fu = followUp(m.objectives.filter((y) => y.kind !== 'roshan'), o.radiant, o.time, o.time + EVENTS.aegis);
+    const by = o.by != null ? [o.by] : [];
     out.push({
-      id: `roshan-${o.time}`, time: o.time, kind: 'roshan', side: sideOf(o.radiant), ...blank, coreDeaths: [], buybacks: [], dead: [], killers: [], involved: [],
+      id: `roshan-${o.time}`, time: o.time, kind: 'roshan', side: sideOf(o.radiant), ...blank, coreDeaths: [], buybacks: [], dead: [], killers: [], dealt: [],
+      lastHit: by, involved: by, followUntil: o.time + EVENTS.aegis,
       followUp: { ...fu, roshan: 1 }, impact: W.roshan + followValue(fu), confidence: CONF.roshan, target: { slide: 'flow', time: o.time },
     });
   }
@@ -88,8 +94,10 @@ export function getMatchEvents(x: SummaryInput): KeyMoment[] {
     let j = i;
     while (j + 1 < rax.length && rax[j + 1].radiant === rax[i].radiant && rax[j + 1].time - rax[i].time <= EVENTS.pushWindow) j++;
     const fu = followUp(rax.slice(i, j + 1), rax[i].radiant, rax[i].time, rax[j].time);
+    const by = uniq(rax.slice(i, j + 1).flatMap((o) => (o.by != null ? [o.by] : [])));
     out.push({
-      id: `push-${rax[i].time}`, time: rax[i].time, kind: 'push', side: sideOf(rax[i].radiant), ...blank, coreDeaths: [], buybacks: [], dead: [], killers: [], involved: [],
+      id: `push-${rax[i].time}`, time: rax[i].time, kind: 'push', side: sideOf(rax[i].radiant), ...blank, coreDeaths: [], buybacks: [], dead: [], killers: [], dealt: [],
+      lastHit: by, involved: by, followUntil: rax[j].time,
       followUp: fu, impact: followValue(fu), confidence: CONF.push, target: { slide: 'flow', time: rax[i].time },
     });
     i = j + 1;
@@ -105,7 +113,8 @@ export function getMatchEvents(x: SummaryInput): KeyMoment[] {
     out.push({
       id: `death-${d.time}-${d.slot}`, time: d.time, kind: 'death', side: sideOf(gainer), ...blank, gold: null,
       radiantDeaths: d.group.filter((s) => m.players[s]?.radiant).length, direDeaths: d.group.filter((s) => m.players[s] && !m.players[s].radiant).length,
-      coreDeaths: d.group.filter(isCore), buybacks: [], dead: d.group, killers: [], involved: d.group, followUp: fu,
+      coreDeaths: d.group.filter(isCore), buybacks: [], dead: d.group, killers: [], dealt: [], lastHit: [], involved: d.group, followUp: fu,
+      followUntil: d.time + EVENTS.deathWindow,
       impact: d.score + (isCore(d.slot) ? W.core : 0) + (d.noBuyback ? W.noBuyback : 0) + Math.max(0, d.group.length - 1) * W.groupMate,
       confidence: CONF.death, death: { slot: d.slot, noBuyback: d.noBuyback }, target: { slide: 'deaths', time: d.time },
     });
@@ -118,7 +127,8 @@ export function getMatchEvents(x: SummaryInput): KeyMoment[] {
     if (explained.some((t) => t >= time - EVENTS.swingNear && t <= (s.to * 60) + EVENTS.swingNear / 2)) continue;
     const scale = 20 / Math.max(20, s.from);
     out.push({
-      id: `swing-${time}`, time, kind: 'swing', side: sideOf(s.delta > 0), ...blank, coreDeaths: [], buybacks: [], dead: [], killers: [], involved: [],
+      id: `swing-${time}`, time, kind: 'swing', side: sideOf(s.delta > 0), ...blank, coreDeaths: [], buybacks: [], dead: [], killers: [], dealt: [], lastHit: [], involved: [],
+      followUntil: s.to * 60,
       radiantDeaths: s.fight?.radiantDeaths ?? 0, direDeaths: s.fight?.direDeaths ?? 0, gold: Math.abs(s.delta),
       followUp: { roshan: s.roshan ? 1 : 0, towers: s.towers, barracks: s.barracks, ancient: false },
       impact: (Math.abs(s.delta) / 1000) * scale, confidence: CONF.swing, target: { slide: 'flow', time },
@@ -152,8 +162,21 @@ export function feedOf(events: KeyMoment[], minutes: number): KeyMoment[] {
   return [...kept, ...rest].sort((a, b) => a.time - b.time);
 }
 
-/** "My moments": every event the player took part in (died, killed, bought back), in game order. */
+/** "My moments": every event the player took part in by a confirmed action (see KeyMoment.involved), in game order. */
 export const mineOf = (events: KeyMoment[], slot: number): KeyMoment[] => events.filter((e) => e.involved.includes(slot));
 
 /** How an event reads for a side: good, bad, or even (a trade, no side). */
 export const sentimentFor = (e: KeyMoment, side: Side): 'positive' | 'negative' | 'neutral' => (e.side == null ? 'neutral' : e.side === side ? 'positive' : 'negative');
+
+/**
+ * What of an event's follow-up another card already shows: a Roshan or a
+ * barracks push of the same side within its follow-up window, among the
+ * cards on screen. The text then leaves it out (it still counts in impact).
+ */
+export function shownElsewhere(k: KeyMoment, shown: readonly KeyMoment[]): { roshan: boolean; barracks: boolean } {
+  const near = (e: KeyMoment) => e.id !== k.id && e.side === k.side && e.time >= k.time && e.time <= k.followUntil;
+  return {
+    roshan: shown.some((e) => e.kind === 'roshan' && near(e)),
+    barracks: shown.some((e) => e.kind === 'push' && near(e)),
+  };
+}

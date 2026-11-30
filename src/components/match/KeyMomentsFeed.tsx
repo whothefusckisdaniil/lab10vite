@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useI18n } from '../../i18n';
 import type { StringKey } from '../../i18n/strings';
-import { CATEGORY_OF, sentimentFor, type KeyMoment, type MomentCategory, type Side } from '../../match/summary';
+import { CATEGORY_OF, FEED, sentimentFor, type KeyMoment, type MomentCategory, type Side } from '../../match/summary';
 import type { Hero } from '../../types';
 import { HeroPortrait } from '../HeroPortrait';
 import { clock, momentText, momentTitle, myPart, type MomentView } from './momentText';
 
 type Filter = 'all' | 'mine' | MomentCategory;
-const FILTERS: Filter[] = ['all', 'mine', 'teamfight', 'objective', 'death'];
+const FILTERS: Filter[] = ['all', 'mine', 'teamfight', 'objective', 'death', 'economy'];
 const SHOWN = 6;
 
 /**
@@ -16,9 +16,11 @@ const SHOWN = 6;
  * Events Engine (src/match/summary/events.ts), the same objects as the
  * summary's top three. Each card opens the slide that shows it.
  */
-export function KeyMomentsFeed({ feed, mine, parsed, heroOf, mySide, me, onOpen, onPickMe }: {
+export function KeyMomentsFeed({ feed, events, mine, parsed, heroOf, mySide, me, onOpen, onPickMe }: {
   /** The match's moments (feedOf). */
   feed: KeyMoment[];
+  /** Every event of the match (getMatchEvents): a type filter shows all strong ones of that type, not only the feed's. */
+  events: KeyMoment[];
   /** The chosen player's moments (mineOf), null without a chosen player. */
   mine: KeyMoment[] | null;
   parsed: boolean;
@@ -33,14 +35,16 @@ export function KeyMomentsFeed({ feed, mine, parsed, heroOf, mySide, me, onOpen,
   const [filter, setFilter] = useState<Filter>('all');
   const [newestFirst, setNewestFirst] = useState(false);
   const [all, setAll] = useState(false);
-  const view: MomentView = { mySide, me, heroOf };
 
   const list = useMemo(() => {
-    const base = filter === 'mine' ? mine ?? [] : filter === 'all' ? feed : [...new Map([...feed, ...(mine ?? [])].map((k) => [k.id, k])).values()].filter((k) => CATEGORY_OF[k.kind] === filter);
+    const mineIds = new Set((mine ?? []).map((k) => k.id));
+    const base = filter === 'mine' ? mine ?? [] : filter === 'all' ? feed
+      : events.filter((k) => CATEGORY_OF[k.kind] === filter && (k.impact >= FEED.minImpact || mineIds.has(k.id) || feed.includes(k)));
     const ordered = [...base].sort((a, b) => a.time - b.time);
     return newestFirst ? ordered.reverse() : ordered;
-  }, [feed, mine, filter, newestFirst]);
+  }, [feed, events, mine, filter, newestFirst]);
   const shown = all ? list : list.slice(0, SHOWN);
+  const view: MomentView = { mySide, me, heroOf, shown };
   const counts = mySide ? feed.reduce((c, k) => { c[sentimentFor(k, mySide)]++; return c; }, { positive: 0, negative: 0, neutral: 0 }) : null;
 
   const tone = (k: KeyMoment) => {
@@ -68,10 +72,10 @@ export function KeyMomentsFeed({ feed, mine, parsed, heroOf, mySide, me, onOpen,
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="seg seg-sm max-w-full" role="radiogroup" aria-label={t('km.filter')}>
+        <div className="seg seg-sm km-filters no-scrollbar max-w-full overflow-x-auto" role="radiogroup" aria-label={t('km.filter')}>
           {FILTERS.map((f) => (
             <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => { setFilter(f); setAll(false); }}
-              className={`seg-btn ${filter === f ? 'is-active' : ''}`}>{t(`km.f.${f}` as StringKey)}</button>
+              className={`seg-btn flex-none ${filter === f ? 'is-active' : ''}`}>{t(`km.f.${f}` as StringKey)}</button>
           ))}
         </div>
         <button type="button" onClick={() => setNewestFirst((v) => !v)} className="btn btn-ghost btn-sm !min-h-[32px]">{t(newestFirst ? 'km.newest' : 'km.oldest')} {newestFirst ? '↑' : '↓'}</button>

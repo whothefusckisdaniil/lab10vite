@@ -473,8 +473,8 @@ export default function MatchPage() {
                 personal={reviewState && mePlayer ? (
                   <MatchReviewCard embedded state={reviewState} hero={heroById?.get(mePlayer.heroId)} playerName={mePlayer.name}
                     verdict={personal ? performanceVerdict(personal) : undefined}
-                    evidence={personal ? evidenceFor(personal, mePlayer.slot, summary.moments) : undefined}
-                    moments={summary.moments} onOpenMoment={(k) => openMoment(k)}
+                    evidence={personal ? evidenceFor(personal, mePlayer.slot, summary.events) : undefined}
+                    moments={summary.events} onOpenMoment={(k) => openMoment(k)}
                     action={personal?.improve && mePlayer.accountId != null
                       ? <TrackFocusButton review={personal} accountId={mePlayer.accountId} gameMode={model.gameMode} matchId={model.id} heroById={heroById} />
                       : undefined} />
@@ -485,10 +485,11 @@ export default function MatchPage() {
                     <button type="button" onClick={() => document.getElementById('match-who')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="btn btn-accent btn-sm mt-3">{t('summary.whoButton')}</button>
                   </div>
                 )} />
-                <KeyMomentsFeed feed={summary.feed} mine={mePlayer ? mineOf(summary.events, mePlayer.slot) : null} parsed={model.parsed}
+                {/* unparsed: no events to show — the summary already says why */}
+                {(model.parsed || summary.events.length > 0) && <KeyMomentsFeed feed={summary.feed} events={summary.events} mine={mePlayer ? mineOf(summary.events, mePlayer.slot) : null} parsed={model.parsed}
                   heroOf={heroOfSlot} mySide={mySide} me={mePlayer?.slot ?? null}
                   onOpen={(k) => openMoment(k, { surface: 'feed', rank: summary.feed.findIndex((f) => f.id === k.id) + 1 })}
-                  onPickMe={() => document.getElementById('match-who')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} />
+                  onPickMe={() => document.getElementById('match-who')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} />}
               </>
             );
           })()}

@@ -385,10 +385,17 @@ body {
   .km-neg { background: var(--color-neg); }
   .km-neutral { background: var(--color-muted); }
   .km-card { min-width: 0; }
+  /* six filters on a phone: a 3 × 2 grid, none hidden off the edge */
+  @media (max-width: 420px) { .km-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; } .km-filters .seg-btn { padding: 0 6px; } }
   @media (max-width: 420px) {
     .km-list::before { left: 47px; }
     .km-item { grid-template-columns: 36px 22px minmax(0, 1fr); }
   }
+
+  /* the objective a key moment points at, on the Game flow chart */
+  .chart-pulse { transform-box: fill-box; transform-origin: center; animation: chart-pulse 1.4s ease-out 3; }
+  @keyframes chart-pulse { 0% { opacity: 1; transform: scale(0.6); } 100% { opacity: 0.35; transform: scale(1.3); } }
+  @media (prefers-reduced-motion: reduce) { .chart-pulse { animation: none; } }
 
   /* the fight a key moment points at, in the slide */
   .moment-focus { box-shadow: 0 0 0 2px var(--color-accent); animation: ringFlash 900ms ease-out 2; }

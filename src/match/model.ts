@@ -74,6 +74,8 @@ export interface MatchObjective {
   kind: ObjectiveKind;
   /** Side that got it (killed the building, Roshan, drew first blood). */
   radiant: boolean;
+  /** The hero who did it, when logged: last hit on a building, the Aegis pickup after Roshan (slot). */
+  by?: number;
 }
 
 export interface MatchTeamfight {

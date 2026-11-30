@@ -45,7 +45,7 @@ export function MatchSummary({ m, overview, moments, heroOf, personal, onOpenMom
     }
   };
 
-  const view: MomentView = { mySide, me, heroOf };
+  const view: MomentView = { mySide, me, heroOf, shown: moments };
 
   return (
     <section className="panel mb-4 overflow-hidden p-4 sm:p-6" aria-labelledby="summary-title">
