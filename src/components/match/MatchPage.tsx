@@ -30,6 +30,8 @@ import { evidenceFor, feedOf, getMatchEvents, matchOverview, mineOf, performance
 import { FEED_UI, KeyMomentsFeed, type FeedUi, type MomentFilter } from './KeyMomentsFeed';
 import { reviewMatch } from '../../match/review';
 import { meForUrl, meOnPop } from './urlState';
+import { defaultPair, opponentOf, type Checkpoint } from '../../match/analyze/compare';
+import { PlayerCompare, type CompareState } from './PlayerCompare';
 import { TrackFocusButton } from '../goals/TrackFocusButton';
 import { loadHeroGames, type HeroGame } from '../../player/api';
 import { trackEvent, trackOnce } from '../../analytics';
@@ -45,8 +47,14 @@ export type Tab = 'overview' | 'moments' | 'analysis';
 const TABS: Tab[] = ['overview', 'moments', 'analysis'];
 
 /** Where the page is: tab, Analysis section, the opened moment — kept in the link. */
-interface Nav { tab: Tab; section: SectionId; event: string | null }
-const NAV0: Nav = { tab: 'overview', section: 'players', event: null };
+interface Nav {
+  tab: Tab; section: SectionId; event: string | null;
+  /** Players → Comparison: "a,b" (slots; either may be empty), null = the scoreboard. */
+  cmp: string | null;
+  at: Checkpoint;
+}
+const NAV0: Nav = { tab: 'overview', section: 'players', event: null, cmp: null, at: 10 };
+const isCheckpoint = (v: string | null): Checkpoint | null => (v === '10' || v === '20' || v === '30' ? (Number(v) as Checkpoint) : v === 'end' ? 'end' : null);
 
 function readParams() {
   const p = new URLSearchParams(window.location.search);
@@ -56,6 +64,8 @@ function readParams() {
     tab: view === 'moments' || view === 'analysis' ? view : 'overview',
     section: isSectionId(section) ? section : 'players',
     event: view === 'analysis' ? p.get('event') : null,
+    cmp: view === 'analysis' && section === 'players' && /^\d?,\d?$/.test(p.get('compare') ?? '') ? p.get('compare') : null,
+    at: isCheckpoint(p.get('at')) ?? 10,
   };
   return { id: parseMatchInput(p.get('match') ?? ''), me: p.get('me'), nav };
 }
@@ -65,6 +75,8 @@ function setNavParams(p: URLSearchParams, nav: Nav) {
   if (nav.tab === 'overview') p.delete('view'); else p.set('view', nav.tab);
   if (nav.tab === 'analysis') p.set('section', nav.section); else p.delete('section');
   if (nav.tab === 'analysis' && nav.event) p.set('event', nav.event); else p.delete('event');
+  const cmp = nav.tab === 'analysis' && nav.section === 'players' && nav.cmp != null;
+  if (cmp) { p.set('compare', nav.cmp!); p.set('at', String(nav.at)); } else { p.delete('compare'); p.delete('at'); }
 }
 
 /** This page's address for a match / player / place, keeping the other query params (language, …). */
@@ -164,6 +176,15 @@ export default function MatchPage() {
 
   useEffect(() => { loadDataset().then(setDataset).catch(() => setDataset(null)); }, []);
   useEffect(() => { loadPatches().then(setPatches); }, []);
+  /** Item names and components (the builds index, cached): for the comparison's item timings. */
+  const [itemIx, setItemIx] = useState<{ components: Map<string, string[]>; names: Map<string, string> } | null>(null);
+  useEffect(() => {
+    loadBuildIndex().then((ix) => {
+      if (!ix) return;
+      const rows = Object.values(ix.items);
+      setItemIx({ components: new Map(rows.map((v) => [v[0], v[2] ?? []])), names: new Map(rows.map((v) => [v[0], v[1]])) });
+    }).catch(() => {});
+  }, []);
 
   const heroById = dataset?.heroById;
   const keyOf = useMemo(() => (heroId: number) => heroById?.get(heroId)?.key, [heroById]);
@@ -494,13 +515,36 @@ export default function MatchPage() {
     };
   }, [model, me, analysis, i18n.lang]);
 
+  // Players → Comparison: the two players and the moment, kept in the address
+  const cmpState = useMemo<CompareState | null>(() => {
+    if (!model || nav.cmp == null) return null;
+    const [x, y] = nav.cmp.split(',');
+    const slot = (v: string | undefined) => (v != null && v !== '' && Number(v) < model.players.length ? Number(v) : null);
+    return { a: slot(x), b: slot(y), at: nav.at };
+  }, [model, nav.cmp, nav.at]);
+  const cmpOf = (a: number | null, b: number | null) => `${a ?? ''},${b ?? ''}`;
+  /** Changing the pair or the moment: the same view, the address follows (no history entry each time). */
+  const setCompare = (next: CompareState) => setNav((cur) => ({ ...cur, cmp: cmpOf(next.a, next.b), at: next.at }));
+  /** Into the comparison: you vs your lane opponent when known; from a scoreboard row, that player first. */
+  const openCompare = (slot?: number) => {
+    if (!model || !analysis) return;
+    const [a, b] = slot != null
+      ? [slot, analysis.pos.guessed ? null : opponentOf(model, slot, analysis.pos.bySlot)]
+      : defaultPair(model, me, analysis.pos.bySlot, analysis.pos.guessed);
+    navigate({ tab: 'analysis', section: 'players', cmp: cmpOf(a, b) }, slot != null ? 'top' : 'restore');
+  };
+
+  // the scoreboard's "Compare" sees the current state without remaking the slides on every change
+  const openCompareRef = useRef(openCompare);
+  openCompareRef.current = openCompare;
+
   const ctx = useMemo<RecapCtx | null>(() => {
     if (!model || !analysis || !heroById) return null;
     return {
       m: model, turbo: isTurbo(model), focusTime: focus?.time ?? null, focusN: focus?.n ?? null, focusKind: focus?.kind ?? null, focusUntil: focus?.until ?? null, i18n, heroOf, heroById, me, pos: analysis.pos.bySlot, posGuessed: analysis.pos.guessed,
       verdict: analysis.verdict, swings: analysis.swings, economy: analysis.economy, awards: analysis.awards,
       fights: analysis.fights, laning: analysis.laning, deaths: analysis.deaths, wards: analysis.wards, norms,
-      draft, build, buildSlot, setBuildSlot: setPickedSlot, onOpenDraft: openDraft,
+      draft, build, buildSlot, setBuildSlot: setPickedSlot, onOpenDraft: openDraft, onCompare: (slot: number) => openCompareRef.current(slot),
       patchName: patches?.find((p) => p.id === model.patchId)?.name ?? null,
       card: { site, notAffiliated: t('app.notAffiliated'), footer: t('match.meta', { id: model.id, mode: '', date: '' }).split(' · ')[0] },
     };
@@ -698,7 +742,15 @@ export default function MatchPage() {
 
               {nav.tab === 'analysis' && (
                 <MatchAnalysis sections={sections} current={section} onPick={(sc) => sc !== section && navigate({ section: sc })}
-                />
+                  players={{
+                    compare: cmpState != null,
+                    onMode: (compare) => (compare ? openCompare() : navigate({ cmp: null })),
+                    node: cmpState && analysis && summary ? (
+                      <PlayerCompare m={model} heroOf={heroOfSlot} pos={analysis.pos.bySlot} posGuessed={analysis.pos.guessed} events={summary.events}
+                        components={itemIx?.components} itemName={(k) => itemIx?.names.get(k) ?? k.replace(/_/g, ' ')}
+                        state={cmpState} onChange={setCompare} onOpenMoment={(k) => openMoment(k)} />
+                    ) : null,
+                  }} />
               )}
             </div>
           </div>

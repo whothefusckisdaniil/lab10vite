@@ -138,3 +138,22 @@ export function reviewPurchases(args: {
   });
   return { rows, timed, mistakes: rows.filter((r) => r.flag).length };
 }
+
+/**
+ * The player's key items with the second each was bought, in order: the same
+ * rules as the purchase list (no consumables, components or recipes; a part
+ * is dropped once the item it builds into is bought). Null without a log.
+ */
+export function keyPurchases(player: MatchPlayer, components: Map<string, string[]> = new Map()): { key: string; time: number }[] | null {
+  if (!player.purchases) return null;
+  const major = (k: string) => !MINOR.has(k) && !k.startsWith('recipe_') && !k.startsWith('ward_');
+  const out: { key: string; time: number }[] = [];
+  const seen = new Set<string>();
+  for (const b of [...player.purchases].sort((a, z) => a.time - z.time)) {
+    if (!major(b.key) || seen.has(b.key)) continue;
+    seen.add(b.key);
+    out.push({ key: b.key, time: b.time });
+  }
+  const partOf = (k: string, time: number) => out.some((x) => x.key !== k && x.time >= time && (components.get(x.key) ?? []).includes(k));
+  return out.filter((x) => !partOf(x.key, x.time));
+}

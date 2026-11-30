@@ -36,10 +36,12 @@ export function SectionChips({ sections, current, onPick }: { sections: Section[
   );
 }
 
-export function MatchAnalysis({ sections, current, onPick }: {
+export function MatchAnalysis({ sections, current, onPick, players }: {
   sections: Section[];
   current: SectionId;
   onPick: (id: SectionId) => void;
+  /** Players: the scoreboard or the comparison of two players. */
+  players?: { compare: boolean; onMode: (compare: boolean) => void; node: React.ReactNode };
 }) {
   const { t } = useI18n();
   const section = sections.find((s) => s.id === current) ?? sections[0];
@@ -65,9 +67,19 @@ export function MatchAnalysis({ sections, current, onPick }: {
           <h2 className="font-display text-[20px] font-bold leading-6 text-ink">{t(`section.${section.id}` as StringKey)}</h2>
           <p className="mt-0.5 text-[13px] leading-[18px] text-muted">{t(`section.${section.id}.lead` as StringKey)}</p>
         </div>
+        {section.id === 'players' && players && (
+          <div className="seg mb-3 w-full sm:w-fit" role="tablist" aria-label={t('section.players')}>
+            {([false, true] as const).map((cmp) => (
+              <button key={String(cmp)} type="button" role="tab" aria-selected={players.compare === cmp} onClick={() => players.compare !== cmp && players.onMode(cmp)}
+                className={`seg-btn ${players.compare === cmp ? 'is-active' : ''}`}>{t(cmp ? 'pvp.tab' : 'pvp.board')}</button>
+            ))}
+          </div>
+        )}
+        {section.id === 'players' && players?.compare ? players.node : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {section.blocks.map((b) => <section key={b.id} id={`block-${b.id}`} className="panel p-4 sm:p-6" aria-label={b.title}>{b.node}</section>)}
         </div>
+        )}
       </div>
     </div>
   );

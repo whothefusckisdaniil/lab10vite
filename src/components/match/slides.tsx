@@ -64,6 +64,8 @@ export interface RecapCtx {
   buildSlot: number;
   setBuildSlot: (slot: number) => void;
   onOpenDraft: (() => void) | null;
+  /** Players → Comparison with this player first. */
+  onCompare?: (slot: number) => void;
   patchName: string | null;
   card: { site: string; notAffiliated: string; footer: string };
 }
@@ -1365,11 +1367,12 @@ function PlayersBody({ c }: { c: RecapCtx }) {
             <h4 className={`label mb-1.5 ${radiant ? 'text-pos' : 'text-neg'}`}>{teamName(c, radiant)}{win ? ` · ${t('match.win')}` : ''}</h4>
             {/* wide screens: a table — fixed layout, so the numbers never squeeze the hero's name out */}
             <table className="tnum hidden w-full table-fixed text-[13px] lg:table">
-              <colgroup><col />{cols.map((col) => <col key={col.key} style={{ width: col.w }} />)}</colgroup>
+              <colgroup><col />{cols.map((col) => <col key={col.key} style={{ width: col.w }} />)}{c.onCompare && <col style={{ width: 40 }} />}</colgroup>
               <thead>
                 <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
                   <th className="pb-1 font-semibold">{t('pl.hero')}</th>
                   {cols.map((col) => <th key={col.key} className="whitespace-nowrap pb-1 pl-2 text-right font-semibold" title={col.title ? t(col.title) : undefined}>{t(col.key)}</th>)}
+                {c.onCompare && <th aria-label={t('pvp.compare')} />}
                 </tr>
               </thead>
               <tbody>
@@ -1385,6 +1388,12 @@ function PlayersBody({ c }: { c: RecapCtx }) {
                       </span>
                     </td>
                     {cols.map((col) => <td key={col.key} className="whitespace-nowrap py-1.5 pl-2 text-right text-ink">{col.get(p)}</td>)}
+                    {c.onCompare && (
+                      <td className="py-1.5 pl-2 text-right">
+                        <button type="button" onClick={() => c.onCompare!(p.slot)} title={t('pvp.compareWith', { hero: heroName(c, p) })} aria-label={t('pvp.compareWith', { hero: heroName(c, p) })}
+                          className="inline-grid h-7 w-7 place-items-center rounded-md border border-line-2 text-[13px] text-muted hover:border-accent hover:text-accent">⇄</button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -1397,6 +1406,10 @@ function PlayersBody({ c }: { c: RecapCtx }) {
                     <Portrait c={c} p={p} size={30} ring={c.me === p.slot} />
                     <span className="min-w-0 flex-1 truncate text-[13px]"><b className="font-semibold text-ink">{heroName(c, p)}</b>{p.name ? <span className="text-muted"> · {p.name}</span> : null}</span>
                     <span className="tnum text-[13px] font-semibold text-ink">{cols[0].get(p)}</span>
+                    {c.onCompare && (
+                      <button type="button" onClick={() => c.onCompare!(p.slot)} aria-label={t('pvp.compareWith', { hero: heroName(c, p) })}
+                        className="ml-1 inline-grid h-7 w-7 flex-none place-items-center rounded-md border border-line-2 text-[13px] text-muted hover:border-accent hover:text-accent">⇄</button>
+                    )}
                   </div>
                   <dl className="tnum mt-1.5 grid grid-cols-3 gap-x-2 gap-y-1 text-[11px] leading-[14px]">
                     {cols.slice(1).map((col) => (

@@ -55,6 +55,8 @@ export interface MatchPlayer {
   deadSeconds: number | null;
   /** Parsed only: when the player died (seconds). */
   deathTimes: number[] | null;
+  /** Parsed only: when the player killed an enemy hero (seconds, from their kills log). */
+  killTimes: number[] | null;
   buybackTimes: number[];
   obsPlaced: number | null;
   campsStacked: number | null;

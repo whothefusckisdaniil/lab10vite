@@ -19,7 +19,7 @@ const player = (o: Partial<MatchPlayer> = {}): MatchPlayer => ({
   kills: 6, deaths: 6, assists: 10, lastHits: 240, denies: 5, gpm: 520, xpm: 620, netWorth: 20000,
   heroDamage: 20000, towerDamage: 2000, heroHealing: 0, level: 25, items: [], backpack: [], neutral: null,
   scepter: false, shard: false, leaver: false, laneRole: null, roaming: false, purchases: null,
-  goldT: null, lhT: null, xpT: null, dnT: null, laneEff: null, deadSeconds: null, deathTimes: null,
+  goldT: null, lhT: null, xpT: null, dnT: null, laneEff: null, deadSeconds: null, deathTimes: null, killTimes: null,
   buybackTimes: [], obsPlaced: null, campsStacked: null, stuns: null, teamfightShare: null,
   bench: { gpm: null, xpm: null, lhpm: null, damage: null }, ...o,
 });
