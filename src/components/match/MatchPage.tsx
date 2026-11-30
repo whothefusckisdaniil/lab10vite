@@ -437,7 +437,12 @@ export default function MatchPage() {
         const keyOfId = (itemId: number) => itemIds?.[itemId] ?? ix?.items[itemId]?.[0];
         const enemies = model.players.filter((x) => x.radiant !== p.radiant).flatMap((x) => { const h = dataset.heroById.get(x.heroId); return h ? [h] : []; });
         const components = new Map(Object.values(ix?.items ?? {}).map((v) => [v[0], v[2] ?? []]));
-        const review = reviewPurchases({ player: p, duration: model.duration, builds, itemOf: (itemId) => ix?.items[itemId], keyOfId, enemies, components });
+        // what the enemies bought or held: an evasion or healing item is a threat whatever the hero
+        const enemyItems = new Set(model.players.filter((x) => x.radiant !== p.radiant).flatMap((x) => [
+          ...(x.purchases ?? []).map((b) => b.key),
+          ...[...x.items, ...x.backpack].flatMap((id) => { const k = keyOfId(id); return k ? [k] : []; }),
+        ]));
+        const review = reviewPurchases({ player: p, duration: model.duration, builds, itemOf: (itemId) => ix?.items[itemId], keyOfId, enemies, components, enemyItems });
         setBuild({ status: 'ready', value: { review, pos, itemName: (k) => byKey.get(k) ?? prettyItem(k) } });
       })
       .catch(() => alive && setBuild({ status: 'error' }));

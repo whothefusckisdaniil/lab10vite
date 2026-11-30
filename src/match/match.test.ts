@@ -219,6 +219,23 @@ describe('purchase review', () => {
     expect(r3.rows[0].flag).toBeNull();
   });
 
+  it('the threat can come from an enemy item: MKB against a Drow Ranger with a Butterfly is not "not needed"', () => {
+    const player = { ...p0, purchases: [{ key: 'monkey_king_bar', time: 15 * 60 }] };
+    const enemies = ['Pudge', 'Lion', 'Axe', 'Zeus', 'Drow Ranger'].map(hero);
+    const b = build([['black_king_bar', 0.6]]);
+    const without = reviewPurchases({ player, duration: 45 * 60, builds: [b], itemOf, keyOfId, enemies, enemyItems: new Set(['black_king_bar']) });
+    expect(without.rows[0]).toMatchObject({ flag: 'notNeeded', why: 'evasion' });
+    for (const item of ['butterfly', 'talisman_of_evasion', 'heavens_halberd']) {
+      const r = reviewPurchases({ player, duration: 45 * 60, builds: [b], itemOf, keyOfId, enemies, enemyItems: new Set([item]) });
+      expect(r.rows[0].flag, item).toBeNull();
+    }
+    // Spirit Vessel against an enemy Mekansm
+    const vessel = { ...p0, purchases: [{ key: 'spirit_vessel', time: 15 * 60 }] };
+    const noHeal = ['Lion', 'Axe', 'Zeus', 'Sniper', 'Pudge'].map(hero);
+    expect(reviewPurchases({ player: vessel, duration: 45 * 60, builds: [b], itemOf, keyOfId, enemies: noHeal }).rows[0]).toMatchObject({ flag: 'notNeeded', why: 'heal' });
+    expect(reviewPurchases({ player: vessel, duration: 45 * 60, builds: [b], itemOf, keyOfId, enemies: noHeal, enemyItems: new Set(['mekansm']) }).rows[0].flag).toBeNull();
+  });
+
   it('bought in the last minutes = useless; an item the hero almost never buys = unusual', () => {
     const player = { ...p0, purchases: [{ key: 'black_king_bar', time: 18 * 60 }, { key: 'satanic', time: 38 * 60 }, { key: 'radiance', time: 20 * 60 }, { key: 'kaya', time: 39 * 60 }] };
     const b = build([['black_king_bar', 0.6], ['satanic', 0.3], ['desolator', 0.05]]);

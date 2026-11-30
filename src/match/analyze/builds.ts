@@ -56,9 +56,14 @@ export const PURCHASE = {
   minGames: 300,
 } as const;
 
-/** Bought for these and nothing else; the check says whether the threat was there. */
-const THREAT: Record<string, { when: string; present: (p: EnemyProfile) => boolean }> = {
-  monkey_king_bar: { when: 'evasion', present: (p) => p.flags.eva.length > 0 },
+/** Enemy items that bring a threat a hero's own kit may not have (Drow Ranger with a Butterfly evades too). */
+const EVASION_ITEMS = ['butterfly', 'talisman_of_evasion', 'heavens_halberd'];
+const HEAL_ITEMS = ['mekansm', 'guardian_greaves', 'holy_locket', 'heart', 'satanic'];
+const has = (items: Set<string>, keys: string[]) => keys.some((k) => items.has(k));
+
+/** Bought for these and nothing else; the check says whether the threat was there — from the heroes or the items they bought. */
+const THREAT: Record<string, { when: string; present: (p: EnemyProfile, items: Set<string>) => boolean }> = {
+  monkey_king_bar: { when: 'evasion', present: (p, items) => p.flags.eva.length > 0 || has(items, EVASION_ITEMS) },
   pipe: { when: 'magic', present: (p) => p.magicShare >= 0.4 },
   mage_slayer: { when: 'magic', present: (p) => p.magicShare >= 0.4 },
   ghost: { when: 'physical', present: (p) => p.physCarries.length > 0 },
@@ -66,7 +71,7 @@ const THREAT: Record<string, { when: string; present: (p: EnemyProfile) => boole
   crimson_guard: { when: 'physical', present: (p) => p.physCarries.length > 0 || p.flags.ill.length + p.flags.sum.length > 0 },
   lotus_orb: { when: 'targeted', present: (p) => p.disablers.length >= 2 || p.flags.sil.length > 0 },
   sphere: { when: 'targeted', present: (p) => p.disablers.length >= 2 || p.flags.sil.length > 0 },
-  spirit_vessel: { when: 'heal', present: (p) => p.flags.heal.length > 0 },
+  spirit_vessel: { when: 'heal', present: (p, items) => p.flags.heal.length > 0 || has(items, HEAL_ITEMS) },
 };
 
 /** Never judged as "rare": bought by anyone for reasons a hero build does not show. */
@@ -88,6 +93,8 @@ export function reviewPurchases(args: {
   enemies: Hero[];
   /** Item key → its components (the builds index); hides a component once the item it builds into is bought. */
   components?: Map<string, string[]>;
+  /** Items the enemies bought or held during the match (keys): a Butterfly is evasion to pierce whoever carries it. */
+  enemyItems?: Set<string>;
 }): PurchaseReview {
   const { player, duration, builds, itemOf, keyOfId } = args;
   const components = args.components ?? new Map<string, string[]>();
@@ -130,7 +137,7 @@ export function reviewPurchases(args: {
   const rows = bought.map(({ key, minute }): PurchaseRow => {
     const pct = pctOf.get(key) ?? 0;
     const threat = THREAT[key];
-    if (judgeThreats && threat && pct < PURCHASE.commonPct && !threat.present(profile!)) return { key, minute, flag: 'notNeeded', why: threat.when };
+    if (judgeThreats && threat && pct < PURCHASE.commonPct && !threat.present(profile!, args.enemyItems ?? new Set())) return { key, minute, flag: 'notNeeded', why: threat.when };
     const finished = !intermediate.has(key);
     if (finished && minute != null && end >= PURCHASE.wastedMinGame && end - minute <= PURCHASE.wastedMinutes) return { key, minute, flag: 'wasted', beforeEnd: Math.max(0, Math.round(end - minute)) };
     if (judgeRare && finished && known.has(key) && !pctOf.has(key) && !NOT_RARE.has(key) && !threat) return { key, minute, flag: 'rare', pct: 0 };
