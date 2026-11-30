@@ -111,7 +111,7 @@ describe('story', () => {
   it('swings: biggest 2-minute changes, not overlapping, with events', () => {
     const m = { ...withAdv([0, 0, 0, 500, 8000, 8000, 8000, 8000, 2000, 2000, 2000]),
       objectives: [{ time: 4 * 60, kind: 'roshan' as const, radiant: true }],
-      teamfights: [{ start: 220, end: 250, radiantDeaths: 1, direDeaths: 4, goldSwing: 5000, dead: [], players: [] }] };
+      teamfights: [{ start: 220, end: 250, radiantDeaths: 1, direDeaths: 4, goldSwing: 5000, dead: [], players: [], kills: [] }] };
     const s = swings(m);
     expect(s).toHaveLength(2);
     expect(s[0].delta).toBeGreaterThan(0);
@@ -273,6 +273,25 @@ describe('parse polling', () => {
 
 describe('teamfights', () => {
   const list = fights(parsed);
+
+  it('who killed whom: every pair from OpenDota\'s "killed" lists, victims are the fight\'s dead', () => {
+    const raw = (parsedRaw as unknown as { teamfights: { players: { killed?: Record<string, number> }[] }[] }).teamfights;
+    const keyOfSlot = (slot: number) => keyOf(parsed.players[slot].heroId);
+    parsed.teamfights.forEach((tf, i) => {
+      const expected = raw[i].players.flatMap((p, killer) => Object.entries(p.killed ?? {}).filter(([k]) => k.startsWith('npc_dota_hero_')).map(([k, n]) => `${killer}>${k}×${n}`)).sort();
+      expect(tf.kills.map((k) => `${k.killer}>${keyOfSlot(k.victim)}×${k.n}`).sort()).toEqual(expected);
+      for (const k of tf.kills) {
+        expect(tf.dead).toContain(k.victim);
+        expect(parsed.players[k.killer].radiant).not.toBe(parsed.players[k.victim].radiant);
+      }
+    });
+    const f = list.find((x) => x.pairs.length >= 2)!;
+    expect(f.pairs.length).toBeGreaterThan(0);
+    // the top killer first
+    expect(f.pairs[0].killer).toBe(f.killers[0].slot);
+    // nobody both killed by a hero and listed as "no hero kill"
+    for (const x of list) for (const u of x.unattributed) expect(x.pairs.filter((p) => p.victim === u).reduce((s, p) => s + p.n, 0)).toBeLessThan(parsed.teamfights.find((t) => t.start === x.start)!.players[u].deaths);
+  });
   it('every fight has a side or is a trade; deaths match the dead list', () => {
     expect(list.length).toBe(parsed.teamfights.length);
     for (const f of list) {

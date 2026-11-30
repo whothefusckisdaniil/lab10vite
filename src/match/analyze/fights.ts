@@ -16,10 +16,20 @@ export interface FightSummary {
   killers: { slot: number; kills: number }[];
   topDamage: number | null;
   buybacks: number[];
+  /** Who killed whom (slots), the top killers first. */
+  pairs: { killer: number; victim: number; n: number }[];
+  /** Died with no hero kill on record (creeps, towers, neutrals, a deny). */
+  unattributed: number[];
 }
 
 /** Below this swing a fight with equal deaths is called a trade. */
 export const TRADE_GOLD = 600;
+
+/** Kill pairs ordered by the killer's kills in the fight, then the victim slot. */
+function pairsOf(f: MatchModel['teamfights'][number], killers: { slot: number; kills: number }[]): FightSummary['pairs'] {
+  const rank = new Map(killers.map((k, i) => [k.slot, i]));
+  return [...(f.kills ?? [])].sort((a, b) => (rank.get(a.killer) ?? 99) - (rank.get(b.killer) ?? 99) || a.victim - b.victim);
+}
 
 export function fights(m: MatchModel): FightSummary[] {
   const list: FightSummary[] = (m.teamfights ?? []).filter((f) => Array.isArray(f.players)).map((f) => {
@@ -39,6 +49,8 @@ export function fights(m: MatchModel): FightSummary[] {
       killers,
       topDamage: dmg && dmg.d > 0 ? dmg.slot : null,
       buybacks: f.players.flatMap((p, slot) => (p.buyback ? [slot] : [])),
+      pairs: pairsOf(f, killers),
+      unattributed: f.dead.filter((slot) => (f.kills ?? []).filter((k) => k.victim === slot).reduce((s, k) => s + k.n, 0) < f.players[slot].deaths),
     };
   });
   const forWinner = (f: FightSummary) => (m.radiantWin ? f.goldSwing : -f.goldSwing);

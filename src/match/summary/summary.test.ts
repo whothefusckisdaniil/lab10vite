@@ -73,7 +73,7 @@ describe('match overview', () => {
 });
 
 const fight = (start: number, o: Partial<FightSummary> = {}): FightSummary => ({
-  start, end: start + 20, radiantDeaths: 0, direDeaths: 3, goldSwing: 2500, radiantWon: true, decisive: false, dead: [5, 6, 7], killers: [{ slot: 0, kills: 2 }, { slot: 1, kills: 1 }], topDamage: 0, buybacks: [], ...o,
+  start, end: start + 20, radiantDeaths: 0, direDeaths: 3, goldSwing: 2500, radiantWon: true, decisive: false, dead: [5, 6, 7], killers: [{ slot: 0, kills: 2 }, { slot: 1, kills: 1 }], topDamage: 0, buybacks: [], pairs: [], unattributed: [], ...o,
 });
 
 describe('key moments', () => {

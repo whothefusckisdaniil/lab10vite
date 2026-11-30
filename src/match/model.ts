@@ -87,6 +87,8 @@ export interface MatchTeamfight {
   dead: number[];
   /** Per player (index = slot). */
   players: { deaths: number; kills: number; goldDelta: number; damage: number; buyback: boolean }[];
+  /** Who killed whom (slots), from each player's "killed" list; n = times in this fight. */
+  kills: { killer: number; victim: number; n: number }[];
 }
 
 export interface MatchWard {

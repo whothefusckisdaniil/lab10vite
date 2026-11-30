@@ -721,6 +721,29 @@ function Faces({ c, slots, size = 28, dim }: { c: RecapCtx; slots: number[]; siz
   );
 }
 
+/** "Juggernaut ✕ Lion": who killed whom in a fight, team colours, "me" in bold. */
+function KillPair({ c, killer, victim, n }: { c: RecapCtx; killer: number; victim: number; n: number }) {
+  const face = (slot: number, dead: boolean) => {
+    const p = c.m.players[slot];
+    const h = c.heroOf(p);
+    return (
+      <span className={`h-6 w-6 flex-none overflow-hidden rounded border-b-2 ${p.radiant ? 'border-pos' : 'border-neg'} ${dead ? 'opacity-60 grayscale' : ''} ${c.me === slot ? 'ring-2 ring-accent' : ''}`}>
+        {h && <HeroPortrait hero={h} fill />}
+      </span>
+    );
+  };
+  const nameOf = (slot: number) => <span className={`min-w-0 truncate ${c.me === slot ? 'font-semibold text-ink' : 'text-ink'}`}>{heroName(c, c.m.players[slot])}</span>;
+  const label = `${heroName(c, c.m.players[killer])} → ${heroName(c, c.m.players[victim])}${n > 1 ? ` ×${n}` : ''}`;
+  return (
+    <li className="flex min-w-0 items-center gap-1.5 rounded-md bg-surface-2/60 px-1.5 py-1" aria-label={label} title={label}>
+      {face(killer, false)}{nameOf(killer)}
+      <span className="flex-none px-0.5 text-[13px] font-bold text-neg" aria-hidden="true">✕</span>
+      {face(victim, true)}{nameOf(victim)}
+      {n > 1 && <span className="tnum ml-auto flex-none text-[11px] font-semibold text-muted">×{n}</span>}
+    </li>
+  );
+}
+
 /* ---------- 3. laning ---------- */
 
 function lanesHead(c: RecapCtx, l: Laning): string {
@@ -859,8 +882,20 @@ function FightRow({ c, f }: { c: RecapCtx; f: FightSummary }) {
       </button>
       {open && (
         <div className="grid gap-2 border-t border-line px-3 py-2.5 text-[12px] text-muted">
-          {f.dead.length > 0 && <div><div className="mb-1">{t('fights.dead')}</div><Faces c={c} slots={f.dead} dim /></div>}
-          {f.killers.length > 0 && <div><div className="mb-1">{t('fights.kills')}</div><Faces c={c} slots={f.killers.map((k) => k.slot)} /></div>}
+          {f.pairs.length > 0 ? (
+            <div>
+              <div className="mb-1.5">{t('fights.whoKilled')}</div>
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-1 sm:grid-cols-2">
+                {f.pairs.map((k) => <KillPair key={`${k.killer}-${k.victim}`} c={c} killer={k.killer} victim={k.victim} n={k.n} />)}
+              </ul>
+            </div>
+          ) : (
+            <>
+              {f.dead.length > 0 && <div><div className="mb-1">{t('fights.dead')}</div><Faces c={c} slots={f.dead} dim /></div>}
+              {f.killers.length > 0 && <div><div className="mb-1">{t('fights.kills')}</div><Faces c={c} slots={f.killers.map((k) => k.slot)} /></div>}
+            </>
+          )}
+          {f.pairs.length > 0 && f.unattributed.length > 0 && <div><div className="mb-1">{t('fights.noKiller')}</div><Faces c={c} slots={f.unattributed} dim /></div>}
           {f.topDamage != null && <div>{t('fights.damage', { hero: heroName(c, c.m.players[f.topDamage]) })}</div>}
           {f.buybacks.length > 0 && <div>{t('fights.buyback', { names: names(c, f.buybacks) })}</div>}
         </div>

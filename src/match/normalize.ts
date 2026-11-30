@@ -151,6 +151,10 @@ export function normalizeMatch(raw: RawMatch, heroKeyOf: (heroId: number) => str
   const picksBans: PickBan[] = (raw.picks_bans ?? []).map((x) => ({ heroId: x.hero_id, pick: x.is_pick, radiant: x.team === 0, order: x.order }))
     .sort((a, b) => a.order - b.order);
 
+  // hero key → slot: OpenDota names victims by hero key in a fight's "killed"
+  const slotByKey = new Map<string, number>();
+  players.forEach((p) => { const k = heroKeyOf(p.heroId); if (k) slotByKey.set(k, p.slot); });
+
   const teamfights: MatchTeamfight[] = (raw.teamfights ?? []).flatMap((tf) => {
     const ps = tf.players ?? [];
     if (ps.length !== players.length) return [];
@@ -170,12 +174,15 @@ export function normalizeMatch(raw: RawMatch, heroKeyOf: (heroId: number) => str
       if (r) radiantDeaths += d; else direDeaths += d;
       goldSwing += (r ? 1 : -1) * n(x.gold_delta);
     });
-    return [{ start: tf.start, end: tf.end, radiantDeaths, direDeaths, goldSwing, dead, players: fighters }];
+    // who killed whom: a killer's "killed" lists victims by hero key (non-hero units ignored)
+    const kills = ps.flatMap((x, killer) => Object.entries(x.killed ?? {}).flatMap(([key, v]) => {
+      const victim = slotByKey.get(key);
+      return victim != null && victim !== killer && n(v) > 0 ? [{ killer, victim, n: n(v) }] : [];
+    }));
+    return [{ start: tf.start, end: tf.end, radiantDeaths, direDeaths, goldSwing, dead, players: fighters, kills }];
   });
 
   // wards: placement logs matched to their "left" logs by entity handle
-  const slotByKey = new Map<string, number>();
-  players.forEach((p) => { const k = heroKeyOf(p.heroId); if (k) slotByKey.set(k, p.slot); });
   const wards: MatchWard[] = [];
   if (parsed) {
     rawPlayers.forEach((p, i) => {
