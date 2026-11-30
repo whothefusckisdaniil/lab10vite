@@ -1112,3 +1112,9 @@ body {
   .seo-shell p { font-size: 14px; line-height: 20px; }
 }
 @media (min-width: 768px) { .seo-shell { padding-top: calc(80px + var(--safe-top)); } }
+
+/* No sideways jump when the page grows past the screen: the scrollbar's place is
+   kept from the first paint (desktop; phones use overlay scrollbars). */
+html { scrollbar-gutter: stable; }
+/* the page fills the screen from the start: the footer is below the fold while the content loads */
+.page-in { min-height: calc(100vh - 64px); }
