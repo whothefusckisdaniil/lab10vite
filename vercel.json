@@ -28,6 +28,21 @@
   ],
   "rewrites": [
     {
+      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats)",
+      "has": [
+        {
+          "type": "query",
+          "key": "lang",
+          "value": "ru"
+        }
+      ],
+      "destination": "/pages/ru/$1.html"
+    },
+    {
+      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats)",
+      "destination": "/pages/en/$1.html"
+    },
+    {
       "source": "/((?!api/).*)",
       "has": [
         {
@@ -93,6 +108,33 @@
     },
     {
       "source": "/heroes/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
+    },
+    {
+      "source": "/pages/(.*)\\.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/(en|ru)\\.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/shots/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

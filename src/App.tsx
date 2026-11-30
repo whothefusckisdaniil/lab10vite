@@ -488,7 +488,9 @@ export default function App() {
               <Logo compact />
               <span>{t('app.tagline')} · {t('app.notAffiliated')}</span>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
+              {/* the public pages about each tool: real links, crawlable */}
+              <a href={i18n.lang === 'ru' ? '/features?lang=ru' : '/features'} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink">{t('nav.features')}</a>
               <button type="button" onClick={() => go('profile')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'profile' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.profile')}</button>
               <button type="button" onClick={() => go('match')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'match' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.match')}</button>
               <button type="button" onClick={() => go('about')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'about' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.about')}</button>

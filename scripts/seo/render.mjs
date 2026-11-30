@@ -1,0 +1,145 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { PAGES, SLUGS, UI } from './content.mjs';
+
+/**
+ * Static HTML for the public pages — no app code, nothing to run: crawlers
+ * and people get the same text instantly. One file per page and language;
+ * vercel.json serves /<slug> (English) and /<slug>?lang=ru (Russian).
+ */
+export const SITE = 'https://lastpick.pro';
+export const pageUrl = (slug, lang) => `${slug ? `/${slug}` : '/'}${lang === 'ru' ? '?lang=ru' : ''}`;
+export const absUrl = (slug, lang) => `${SITE}${pageUrl(slug, lang)}`;
+/** A link to the app, in the page's language (the app's own pages take ?lang=ru too). */
+const appLink = (href, lang) => (lang === 'ru' && !href.includes('lang=') ? `${href}${href.includes('?') ? '&' : '?'}lang=ru` : href);
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Width × height of a baseline or progressive JPEG (for <img width height>: no layout shift). */
+export function jpegSize(file) {
+  const b = readFileSync(file);
+  let i = 2;
+  while (i < b.length) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const marker = b[i + 1];
+    const len = b.readUInt16BE(i + 2);
+    if (marker >= 0xc0 && marker <= 0xc3) return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
+    i += 2 + len;
+  }
+  throw new Error(`no JPEG size: ${file}`);
+}
+
+function figure(shot, lang, shotsDir, eager = false) {
+  const src = `/shots/${lang}/${shot.file}.jpg`;
+  const { width, height } = jpegSize(path.join(shotsDir, lang, `${shot.file}.jpg`));
+  return `<figure><img src="${src}" width="${width}" height="${height}" alt="${esc(shot.alt)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" /><figcaption>${esc(shot.alt)}</figcaption></figure>`;
+}
+
+export function renderPage(slug, lang, shotsDir) {
+  const p = PAGES[slug][lang];
+  const ui = UI[lang];
+  const other = lang === 'en' ? 'ru' : 'en';
+  const home = lang === 'ru' ? '/?lang=ru' : '/';
+
+  const ld = [
+    { '@context': 'https://schema.org', '@type': 'WebPage', name: p.title, description: p.description, url: absUrl(slug, lang), inLanguage: lang, isPartOf: { '@type': 'WebSite', name: 'LastPick', url: `${SITE}/` } },
+    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'LastPick', item: `${SITE}${home}` },
+      { '@type': 'ListItem', position: 2, name: ui.nav[slug], item: absUrl(slug, lang) },
+    ] },
+    ...(p.faq?.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: p.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : []),
+  ];
+
+  const nav = SLUGS.map((s) => `<a href="${pageUrl(s, lang)}"${s === slug ? ' aria-current="page"' : ''}>${esc(ui.short[s])}</a>`).join('');
+  const sections = p.sections.map((s) => [
+    `<section>`,
+    `<h2>${esc(s.h)}</h2>`,
+    ...(s.p ?? []).map((t) => `<p>${esc(t)}</p>`),
+    s.list ? `<ul>${s.list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '',
+    s.shot ? figure(s.shot, lang, shotsDir) : '',
+    s.link ? `<p class="more"><a href="${pageUrl(s.link, lang)}">${esc(ui.nav[s.link])} →</a></p>` : '',
+    `</section>`,
+  ].filter(Boolean).join('\n'));
+  const how = p.how ? `<section><h2>${esc(ui.how)}</h2>${p.how.map((t) => `<p>${esc(t)}</p>`).join('')}</section>` : '';
+  const steps = p.steps ? `<section><h2>${esc(ui.steps)}</h2><ol>${p.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></section>` : '';
+  const faq = p.faq?.length ? `<section><h2>${esc(ui.faq)}</h2><dl class="faq">${p.faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl></section>` : '';
+  const related = (p.related ?? SLUGS.filter((s) => s !== slug && s !== 'features')).map((s) =>
+    `<a href="${pageUrl(s, lang)}">${esc(PAGES[s][lang].h1)}<span>${esc(PAGES[s][lang].description)}</span></a>`).join('');
+  const cta = `<a class="btn" href="${esc(appLink(p.cta.href, lang))}">${esc(p.cta.label)}</a>`;
+
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>${esc(p.title)}</title>
+<meta name="description" content="${esc(p.description)}" />
+<link rel="canonical" href="${absUrl(slug, lang)}" />
+<link rel="alternate" hreflang="en" href="${absUrl(slug, 'en')}" />
+<link rel="alternate" hreflang="ru" href="${absUrl(slug, 'ru')}" />
+<link rel="alternate" hreflang="x-default" href="${absUrl(slug, 'en')}" />
+<meta name="theme-color" content="#090B0F" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Unbounded:wght@700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/pages/pages.css" />
+<meta property="og:site_name" content="LastPick" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="${esc(p.title)}" />
+<meta property="og:description" content="${esc(p.description)}" />
+<meta property="og:url" content="${absUrl(slug, lang)}" />
+<meta property="og:locale" content="${lang === 'ru' ? 'ru_RU' : 'en_US'}" />
+<meta property="og:image" content="${SITE}/shots/${lang}/${p.shot.file}.jpg" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="${SITE}/shots/${lang}/${p.shot.file}.jpg" />
+${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('\n')}
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="logo" href="${home}" aria-label="LastPick"><img src="/brand/lastpick-horizontal.svg" alt="LastPick" width="138" height="30" /></a>
+<nav aria-label="LastPick">${nav}</nav>
+<a class="lang" href="${pageUrl(slug, other)}" hreflang="${other}" lang="${other}">${esc(ui.langSwitch)}</a>
+<a class="btn" href="${home}"><span class="long">${esc(ui.open)}</span><span class="short">${esc(ui.openShort)}</span></a>
+</div></header>
+<main class="wrap">
+<div class="hero">
+<h1>${esc(p.h1)}</h1>
+<p class="lead">${esc(p.lead)}</p>
+${cta}
+</div>
+${figure(p.shot, lang, shotsDir, true)}
+${sections.join('\n')}
+${how}
+${steps}
+${faq}
+<section><h2>${esc(ui.related)}</h2><div class="cards">${related}</div></section>
+<div class="cta"><p>${esc(p.h1)}</p>${cta}</div>
+</main>
+<footer><div class="wrap">
+<nav><a href="${home}">${esc(ui.nav.home)}</a>${SLUGS.map((s) => `<a href="${pageUrl(s, lang)}">${esc(ui.nav[s])}</a>`).join('')}</nav>
+<p>${esc(ui.footer)}</p>
+</div></footer>
+</body>
+</html>
+`;
+}
+
+/** sitemap.xml: the home page and every public page, each with its language versions. */
+export function sitemap() {
+  const entry = (slug) => ['en', 'ru'].map((lang) => `  <url>
+    <loc>${esc(absUrl(slug, lang))}</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="${esc(absUrl(slug, 'en'))}" />
+    <xhtml:link rel="alternate" hreflang="ru" href="${esc(absUrl(slug, 'ru'))}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${esc(absUrl(slug, 'en'))}" />
+    <changefreq>${slug ? 'weekly' : 'daily'}</changefreq>
+    <priority>${slug ? '0.8' : '1.0'}</priority>
+  </url>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${[null, ...SLUGS].map(entry).join('\n')}
+</urlset>
+`;
+}

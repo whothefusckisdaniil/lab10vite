@@ -5,6 +5,7 @@
  */
 const en = {
   'app.tagline': 'Counterpick tool for Dota 2',
+  'nav.features': 'Features',
   'nav.about': 'About',
   'nav.privacy': 'Privacy',
   'nav.language': 'Language',
@@ -1242,6 +1243,7 @@ export type StringKey = keyof typeof en;
 
 const ru: Record<StringKey, string> = {
   'app.tagline': 'Контрпики для Dota 2',
+  'nav.features': 'Возможности',
   'nav.about': 'О сайте',
   'nav.privacy': 'Приватность',
   'nav.language': 'Язык',
