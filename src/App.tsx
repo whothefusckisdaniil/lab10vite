@@ -280,6 +280,13 @@ export default function App() {
         {page === 'main' && SHOW_PLAYGROUND && view === 'lab' && <ScoringPlayground />}
         {page === 'main' && SHOW_PLAYGROUND && view === 'validate' && <DraftValidation />}
 
+        {/* the heading first: it is there before the data, in the same place as in index.html */}
+        {showMain && (
+          <header className="mb-3 md:mb-4">
+            <h1 className="font-display text-[18px] font-bold leading-6 text-ink sm:text-[22px] sm:leading-7">{t('seo.h1')}</h1>
+            <p className="mt-0.5 max-w-3xl text-[13px] leading-[18px] text-muted sm:text-[14px] sm:leading-5">{t('seo.lead')}</p>
+          </header>
+        )}
         {showMain && d.loadState.kind === 'loading' && (
           <div className="mx-auto mt-10 max-w-xl">
             <div className="flex justify-center"><DiamondLoader label={t('load.loading')} /></div>
@@ -293,12 +300,6 @@ export default function App() {
           </div>
         )}
 
-        {showMain && (
-          <header className="mb-3 md:mb-4">
-            <h1 className="font-display text-[18px] font-bold leading-6 text-ink sm:text-[22px] sm:leading-7">{t('seo.h1')}</h1>
-            <p className="mt-0.5 max-w-3xl text-[13px] leading-[18px] text-muted sm:text-[14px] sm:leading-5">{t('seo.lead')}</p>
-          </header>
-        )}
         {showMain && ready && (
           <div className="layout">
             {/* Desktop: the hero grid is always visible — a tap picks, no modal. */}
