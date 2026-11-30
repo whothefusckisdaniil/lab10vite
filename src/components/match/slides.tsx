@@ -15,6 +15,7 @@ import { compareToNorm, normAt, type NormCompare, type NormFile } from '../../ma
 import { HeroPortrait } from '../HeroPortrait';
 import { DiamondLoader } from '../Brand';
 import type { RecapCard, RecapCardRow } from '../../share/matchCards';
+import { scrollOnce } from './focusScroll';
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react';
 const itemImg = (key: string) => `${CDN}/items/${key}.png`;
@@ -51,6 +52,8 @@ export interface RecapCtx {
   turbo: boolean;
   /** A key moment opened from the summary: the fight starting then is opened and marked. */
   focusTime?: number | null;
+  /** Which click opened it (scroll to it once per click). */
+  focusN?: number | null;
   /** STRATZ norm file for a player's hero / position (lobby rank, else all ranks). */
   norms: Loadable<(p: MatchPlayer) => { file: NormFile; rank: string } | null>;
   draft: Loadable<DraftInfo>;
@@ -333,13 +336,12 @@ function swingText(c: RecapCtx, s: Swing): string {
 }
 
 /** A row a key moment points at: bring it into view once its slide has opened. */
-function useFocusScroll<T extends HTMLElement>(focused: boolean, time: number | null | undefined) {
+function useFocusScroll<T extends HTMLElement>(focused: boolean, n: number | null | undefined) {
   const ref = useRef<T>(null);
   useEffect(() => {
-    if (!focused) return;
-    const id = window.setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 500);
-    return () => window.clearTimeout(id);
-  }, [focused, time]);
+    if (!focused || n == null) return;
+    scrollOnce(`row-${n}`, () => ref.current, 500, 'center');
+  }, [focused, n]);
   return ref;
 }
 
@@ -426,7 +428,7 @@ function GoldChart({ c, values }: { c: RecapCtx; values: number[] }) {
 
 function SwingRow({ c, s }: { c: RecapCtx; s: Swing }) {
   const focused = c.focusTime != null && c.focusTime >= s.from * 60 && c.focusTime <= s.to * 60;
-  const ref = useFocusScroll<HTMLLIElement>(focused, c.focusTime);
+  const ref = useFocusScroll<HTMLLIElement>(focused, c.focusN);
   return (
     <li ref={ref} className={`panel-2 flex items-start gap-2 px-3 py-2 text-[13px] leading-[18px] text-ink ${focused ? 'moment-focus' : ''}`}>
       <span className={`mt-1 h-2 w-2 flex-none rounded-full ${s.delta > 0 ? 'bg-pos' : 'bg-neg'}`} aria-hidden="true" />
@@ -440,7 +442,7 @@ function FlowBody({ c }: { c: RecapCtx }) {
   const [kind, setKind] = useState<'gold' | 'xp'>('gold');
   const values = kind === 'gold' ? c.m.goldAdv : c.m.xpAdv;
   const inSwing = c.focusTime != null && c.swings.some((s) => c.focusTime! >= s.from * 60 && c.focusTime! <= s.to * 60);
-  const chartRef = useFocusScroll<HTMLDivElement>(c.focusTime != null && !inSwing, c.focusTime);
+  const chartRef = useFocusScroll<HTMLDivElement>(c.focusTime != null && !inSwing, c.focusN);
   if (!c.m.goldAdv) return <p className="notice mt-4">{t('flow.unparsed')}</p>;
   return (
     <>
@@ -899,8 +901,8 @@ function FightRow({ c, f }: { c: RecapCtx; f: FightSummary }) {
   useEffect(() => {
     if (!focused) return;
     setOpen(true);
-    window.setTimeout(() => row.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 500);
-  }, [focused, c.focusTime]);
+    if (c.focusN != null) scrollOnce(`row-${c.focusN}`, () => row.current, 500, 'center');
+  }, [focused, c.focusN]);
   const tone = f.radiantWon === true ? 'bg-pos' : f.radiantWon === false ? 'bg-neg' : 'bg-line-2';
   return (
     <li ref={row} className={`panel-2 overflow-hidden ${f.decisive ? '!border-accent' : ''} ${focused ? 'moment-focus' : ''}`}>
@@ -1044,7 +1046,7 @@ function DeathTimeline({ c, d }: { c: RecapCtx; d: DeathsSummary }) {
 
 function CostlyRow({ c, x }: { c: RecapCtx; x: DeathsSummary['costly'][number] }) {
   const focused = c.focusTime != null && c.focusTime === x.time;
-  const ref = useFocusScroll<HTMLLIElement>(focused, c.focusTime);
+  const ref = useFocusScroll<HTMLLIElement>(focused, c.focusN);
   return (
     <li ref={ref} className={`panel-2 flex items-center gap-2.5 px-2.5 py-2 ${focused ? 'moment-focus' : ''}`}>
       <Faces c={c} slots={x.group} size={30} />

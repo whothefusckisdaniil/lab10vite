@@ -362,7 +362,7 @@ export default function MatchPage() {
   const ctx = useMemo<RecapCtx | null>(() => {
     if (!model || !analysis || !heroById) return null;
     return {
-      m: model, turbo: isTurbo(model), focusTime: focus?.time ?? null, i18n, heroOf, heroById, me, pos: analysis.pos.bySlot, posGuessed: analysis.pos.guessed,
+      m: model, turbo: isTurbo(model), focusTime: focus?.time ?? null, focusN: focus?.n ?? null, i18n, heroOf, heroById, me, pos: analysis.pos.bySlot, posGuessed: analysis.pos.guessed,
       verdict: analysis.verdict, swings: analysis.swings, economy: analysis.economy, awards: analysis.awards,
       fights: analysis.fights, laning: analysis.laning, deaths: analysis.deaths, wards: analysis.wards, norms,
       draft, build, buildSlot, setBuildSlot: setPickedSlot, onOpenDraft: openDraft,

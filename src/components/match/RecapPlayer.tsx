@@ -4,6 +4,7 @@ import type { CardFormat } from '../../share/shareCard';
 import { deliverImages, renderRecapCard } from '../../share/matchCards';
 import { trackEvent } from '../../analytics';
 import type { Slide } from './slides';
+import { scrollOnce } from './focusScroll';
 
 const MODE_KEY = 'lp.recapMode';
 export const AUTOPLAY_MS = 6000;
@@ -49,11 +50,9 @@ export function RecapPlayer({ slides, matchId, shareUrl, focus = null }: { slide
     if (k < 0) return;
     setPlaying(false);
     setIndex(k);
-    window.setTimeout(() => {
-      const target = mode === 'page' ? document.getElementById(`slide-${focus.slideId}`) : root.current;
-      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 60);
-  }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
+    scrollOnce(`player-${focus.n}`, () => (mode === 'page' ? document.getElementById(`slide-${focus.slideId}`) : root.current), 60, 'start');
+    // only a new click (n) — not a re-render with an equal focus — moves the page
+  }, [focus?.n, focus?.slideId]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
   // keyboard: arrows (not while typing), space toggles autoplay
