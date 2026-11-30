@@ -91,11 +91,12 @@ export function headFor(lang) {
 /** What a crawler without JavaScript reads inside #root (the app replaces it). */
 export function bodyFor(lang) {
   const s = SEO[lang];
-  const links = s.links.map(([label, href]) => `<a href="${href}" style="color:#ffb43a">${esc(label)}</a>`).join(' · ');
-  return `<main style="max-width:640px;margin:48px auto;padding:0 16px;font-family:Inter,system-ui,sans-serif;color:#e8eaed">
-        <h1 style="font-size:24px;line-height:30px;margin:0">${esc(s.h1)}</h1>
-        <p style="color:#9aa3ad;line-height:22px">${esc(s.lead)}</p>
-        <nav style="font-size:14px">${links}</nav>
+  const links = s.links.map(([label, href]) => `<a href="${href}">${esc(label)}</a>`).join('');
+  // the same heading as the app's main page (src/App.tsx, styles .seo-shell in src/index.css)
+  return `<main class="seo-shell">
+        <h1>${esc(s.h1)}</h1>
+        <p>${esc(s.lead)}</p>
+        <nav>${links}</nav>
       </main>`;
 }
 

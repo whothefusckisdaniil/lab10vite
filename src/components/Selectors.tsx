@@ -275,14 +275,14 @@ export function LanguageSwitch() {
   );
 }
 
-/** Official Dota 2 rank medals (public/ranks/*.png), two per STRATZ bracket. */
+/** Official Dota 2 rank medals (public/ranks/*.webp), two per STRATZ bracket. */
 const RANK_MEDALS: Record<string, [string, string]> = {
   HERALD_GUARDIAN: ['herald', 'guardian'],
   CRUSADER_ARCHON: ['crusader', 'archon'],
   LEGEND_ANCIENT: ['legend', 'ancient'],
   DIVINE_IMMORTAL: ['divine', 'immortal'],
 };
-export const medalSrc = (name: string) => `${import.meta.env.BASE_URL}ranks/${name}.png`;
+export const medalSrc = (name: string) => `${import.meta.env.BASE_URL}ranks/${name}.webp`;
 
 export function Medals({ id, size = 32 }: { id: string; size?: number }) {
   const medals = RANK_MEDALS[id] ?? ['herald', 'immortal'];

@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* self-hosted fonts (scripts/fetch-fonts.mjs): no request to Google before the first paint */
+@import "../public/fonts/fonts.css";
 
 /* ---------- LASTPICK design tokens ----------
    Amber = brand + primary actions only. Green / red = advantage numbers only
@@ -933,6 +935,12 @@ body {
   .bg-fx > * { animation: none !important; }
   .bg-spark { display: none; }
 }
+/* phones and tablets: a still background — the same picture without full-screen layers moving every frame */
+@media (max-width: 767px), (hover: none) {
+  .bg-fx > * { animation: none !important; will-change: auto; }
+  .bg-spark { display: none; }
+  .profile-glow { animation: none; }
+}
 
 /* ---------- polish: glass over the background glow, depth and motion ----------
    Blur only on a few large surfaces (panels, header, sheets, chips); lists stay
@@ -1027,7 +1035,7 @@ body {
 
 @keyframes sweep { to { transform: translateX(100%); } }
 @keyframes spin { to { transform: rotate(360deg); } }
-@keyframes pageIn { from { opacity: 0; transform: translateY(12px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes pageIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .page-in { animation: pageIn 420ms var(--ease-out) both; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1086,3 +1094,21 @@ body {
   html, body { overscroll-behavior-y: none; }
   img { -webkit-touch-callout: none; }
 }
+
+/* ---------- the page before the app starts ----------
+   index.html carries the main page's heading as plain HTML (scripts/seo-pages.mjs):
+   it reads the same, sits in the same place and has the same size as the heading
+   the app renders, so the first paint already shows the real page (the largest
+   text is painted at once, not after the JavaScript) and nothing jumps when the
+   app takes over. */
+.seo-shell { max-width: 1360px; margin: 0 auto; padding: calc(56px + var(--safe-top)) max(16px, var(--safe-right)) 0 max(16px, var(--safe-left)); }
+.seo-shell h1 { font-family: var(--font-display); letter-spacing: 0.02em; font-size: 18px; line-height: 24px; font-weight: 700; color: var(--color-ink); margin: 0; }
+.seo-shell p { margin: 2px 0 0; max-width: 48rem; font-size: 13px; line-height: 18px; color: var(--color-muted); }
+.seo-shell nav { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.seo-shell nav a { color: var(--color-muted); }
+@media (min-width: 640px) {
+  .seo-shell { padding-left: max(24px, var(--safe-left)); padding-right: max(24px, var(--safe-right)); }
+  .seo-shell h1 { font-size: 22px; line-height: 28px; }
+  .seo-shell p { font-size: 14px; line-height: 20px; }
+}
+@media (min-width: 768px) { .seo-shell { padding-top: calc(80px + var(--safe-top)); } }
