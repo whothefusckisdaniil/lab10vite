@@ -1345,14 +1345,15 @@ const big = (v: number, lang: string) => (Math.abs(v) >= 1000 ? kGold(v, lang) :
 
 function PlayersBody({ c }: { c: RecapCtx }) {
   const { t, lang } = c.i18n;
-  const cols: { key: StringKey; get: (p: MatchPlayer) => string; title?: StringKey }[] = [
-    { key: 'pl.kda', get: (p) => `${p.kills}/${p.deaths}/${p.assists}` },
-    { key: 'pl.lh', get: (p) => `${p.lastHits}/${p.denies}`, title: 'pl.lhTitle' },
-    { key: 'pl.gpm', get: (p) => String(p.gpm) },
-    { key: 'pl.xpm', get: (p) => String(p.xpm) },
-    { key: 'pl.nw', get: (p) => kGold(p.netWorth, lang) },
-    { key: 'pl.dmg', get: (p) => big(p.heroDamage, lang) },
-    { key: 'pl.heal', get: (p) => big(p.heroHealing, lang) },
+  // w: the column's fixed width in the table (the hero column takes the rest)
+  const cols: { key: StringKey; get: (p: MatchPlayer) => string; title?: StringKey; w: number }[] = [
+    { key: 'pl.kda', get: (p) => `${p.kills}/${p.deaths}/${p.assists}`, w: 72 },
+    { key: 'pl.lh', get: (p) => `${p.lastHits}/${p.denies}`, title: 'pl.lhTitle', w: 64 },
+    { key: 'pl.gpm', get: (p) => String(p.gpm), w: 76 },
+    { key: 'pl.xpm', get: (p) => String(p.xpm), w: 84 },
+    { key: 'pl.nw', get: (p) => kGold(p.netWorth, lang), w: 64 },
+    { key: 'pl.dmg', get: (p) => big(p.heroDamage, lang), w: 56 },
+    { key: 'pl.heal', get: (p) => big(p.heroHealing, lang), w: 62 },
   ];
   return (
     <div className="mt-3 grid gap-4">
@@ -1362,21 +1363,25 @@ function PlayersBody({ c }: { c: RecapCtx }) {
         return (
           <div key={String(radiant)}>
             <h4 className={`label mb-1.5 ${radiant ? 'text-pos' : 'text-neg'}`}>{teamName(c, radiant)}{win ? ` · ${t('match.win')}` : ''}</h4>
-            {/* wide screens: a table */}
-            <table className="tnum hidden w-full text-[13px] sm:table">
+            {/* wide screens: a table — fixed layout, so the numbers never squeeze the hero's name out */}
+            <table className="tnum hidden w-full table-fixed text-[13px] lg:table">
+              <colgroup><col />{cols.map((col) => <col key={col.key} style={{ width: col.w }} />)}</colgroup>
               <thead>
                 <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
                   <th className="pb-1 font-semibold">{t('pl.hero')}</th>
-                  {cols.map((col) => <th key={col.key} className="pb-1 pl-2 text-right font-semibold" title={col.title ? t(col.title) : undefined}>{t(col.key)}</th>)}
+                  {cols.map((col) => <th key={col.key} className="whitespace-nowrap pb-1 pl-2 text-right font-semibold" title={col.title ? t(col.title) : undefined}>{t(col.key)}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {ps.map((p) => (
                   <tr key={p.slot} className={`border-t border-line ${c.me === p.slot ? 'bg-accent/10' : ''}`}>
-                    <td className="max-w-0 py-1.5 pr-2">
+                    <td className="py-1.5 pr-2">
                       <span className="flex min-w-0 items-center gap-2">
                         <Portrait c={c} p={p} size={28} ring={c.me === p.slot} />
-                        <span className="min-w-0 truncate"><b className="font-semibold text-ink">{heroName(c, p)}</b>{p.name ? <span className="text-muted"> · {p.name}</span> : null}</span>
+                        <span className="min-w-0">
+                          <b className="block truncate font-semibold leading-4 text-ink">{heroName(c, p)}</b>
+                          {p.name && <span className="block truncate text-[11px] leading-[14px] text-muted">{p.name}</span>}
+                        </span>
                       </span>
                     </td>
                     {cols.map((col) => <td key={col.key} className="whitespace-nowrap py-1.5 pl-2 text-right text-ink">{col.get(p)}</td>)}
@@ -1384,8 +1389,8 @@ function PlayersBody({ c }: { c: RecapCtx }) {
                 ))}
               </tbody>
             </table>
-            {/* phones: one card per player, no sideways scrolling */}
-            <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5 sm:hidden">
+            {/* phones and narrow screens: one card per player, no sideways scrolling */}
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5 lg:hidden">
               {ps.map((p) => (
                 <li key={p.slot} className={`panel-2 px-2.5 py-2 ${c.me === p.slot ? '!border-accent' : ''}`}>
                   <div className="flex items-center gap-2">

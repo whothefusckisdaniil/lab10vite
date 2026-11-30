@@ -1702,7 +1702,7 @@ const ru: Record<StringKey, string> = {
   'pl.kda': 'У/С/П',
   'pl.lh': 'Добив.',
   'pl.lhTitle': 'Добивания / денаи',
-  'pl.gpm': 'Зол./мин',
+  'pl.gpm': 'Зол/мин',
   'pl.xpm': 'Опыт/мин',
   'pl.nw': 'Нетворс',
   'pl.dmg': 'Урон',
