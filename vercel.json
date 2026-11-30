@@ -4,25 +4,25 @@
   "framework": "vite",
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [
         {
           "type": "host",
           "value": "www.lastpick.pro"
         }
       ],
-      "destination": "https://lastpick.pro/:path*",
+      "destination": "https://lastpick.pro/$1",
       "statusCode": 301
     },
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [
         {
           "type": "host",
           "value": "lastpick-pro.vercel.app"
         }
       ],
-      "destination": "https://lastpick.pro/:path*",
+      "destination": "https://lastpick.pro/$1",
       "statusCode": 301
     }
   ],
