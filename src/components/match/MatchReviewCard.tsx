@@ -5,8 +5,8 @@ import type { Hero } from '../../types';
 import type { MatchReview, MetricReading, ReviewMetricId } from '../../match/review';
 import { HeroPortrait } from '../HeroPortrait';
 import type { Evidence, KeyMoment, PerformanceVerdict } from '../../match/summary';
+import { clock } from './momentText';
 
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** "Seen in: 23:39 · 30:54" — the key moments behind a note, each opening its slide. */
 function EvidenceLine({ ev, moments, onOpen }: { ev: Evidence; moments: KeyMoment[]; onOpen?: (k: KeyMoment) => void }) {

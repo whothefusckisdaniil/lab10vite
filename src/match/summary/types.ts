@@ -44,7 +44,10 @@ export interface MatchOverview {
   confidence: number;
 }
 
-export type MomentKind = 'fight' | 'roshan' | 'push' | 'swing';
+export type MomentKind = 'fight' | 'roshan' | 'push' | 'swing' | 'death';
+/** The feed's filters: one category per kind. */
+export type MomentCategory = 'teamfight' | 'objective' | 'death' | 'economy';
+export const CATEGORY_OF: Record<MomentKind, MomentCategory> = { fight: 'teamfight', roshan: 'objective', push: 'objective', swing: 'economy', death: 'death' };
 
 export interface MomentFollowUp { roshan: number; towers: number; barracks: number; ancient: boolean }
 
@@ -70,6 +73,12 @@ export interface KeyMoment {
   /** Everyone who got a kill in it (slots). */
   killers: number[];
   impact: number;
+  /** 0..1: how sure the reading of it is (teamfights and buildings are logged; a swing or a costly death is inferred). */
+  confidence: number;
+  /** Players who took part: died, killed, bought back. */
+  involved: number[];
+  /** A costly death (kind 'death'): who died, and whether there was no buyback in time. */
+  death?: { slot: number; noBuyback: boolean };
   /** Where the existing analysis shows it. */
   target: { slide: 'fights' | 'flow' | 'deaths'; time: number };
 }

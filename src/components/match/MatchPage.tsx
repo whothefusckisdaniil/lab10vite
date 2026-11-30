@@ -25,7 +25,8 @@ import { RecapPlayer } from './RecapPlayer';
 import { MyMatches } from './MyMatches';
 import { MatchReviewCard, type ReviewState } from './MatchReviewCard';
 import { MatchSummary } from './MatchSummary';
-import { evidenceFor, getMatchKeyMoments, matchOverview, performanceVerdict, type KeyMoment } from '../../match/summary';
+import { evidenceFor, feedOf, getMatchEvents, matchOverview, mineOf, performanceVerdict, topMoments, type KeyMoment } from '../../match/summary';
+import { KeyMomentsFeed } from './KeyMomentsFeed';
 import { reviewMatch } from '../../match/review';
 import { TrackFocusButton } from '../goals/TrackFocusButton';
 import { loadHeroGames, type HeroGame } from '../../player/api';
@@ -171,14 +172,16 @@ export default function MatchPage() {
   const summary = useMemo(() => {
     if (!model || !analysis) return null;
     const input = { m: model, verdict: analysis.verdict, swings: analysis.swings, fights: analysis.fights, laning: analysis.laning, deaths: analysis.deaths, pos: analysis.pos.bySlot };
-    return { overview: matchOverview(input), moments: getMatchKeyMoments(input) };
+    // one event list (Match Events Engine): the summary's top three and the feed are the same objects
+    const events = getMatchEvents(input);
+    return { overview: matchOverview(input), events, moments: topMoments(events), feed: feedOf(events, model.duration / 60) };
   }, [model, analysis]);
   /** A key moment opened: its slide in the player below, its fight marked (n re-triggers the same one). */
   const [focus, setFocus] = useState<{ slideId: string; time: number; n: number } | null>(null);
   useEffect(() => setFocus(null), [model]);
-  const openMoment = (k: KeyMoment, rank?: number) => {
+  const openMoment = (k: KeyMoment, from?: { surface: 'summary' | 'feed'; rank: number }) => {
     setFocus((f) => ({ slideId: k.target.slide, time: k.target.time, n: (f?.n ?? 0) + 1 }));
-    if (rank != null) trackEvent('key_moment_opened', { kind: k.kind, rank });
+    if (from) trackEvent('key_moment_opened', { kind: k.kind, surface: from.surface, rank: from.rank });
   };
 
   // personal match review: the chosen player's own previous games on this hero
@@ -459,10 +462,14 @@ export default function MatchPage() {
           </div>
 
           {summary && (() => {
+            const heroOfSlot = (slot: number) => heroById?.get(model.players[slot]?.heroId);
+            const mySide = mePlayer ? (mePlayer.radiant ? 'radiant' as const : 'dire' as const) : null;
             const personal = reviewState?.kind === 'ready' && reviewState.review.kind === 'personal' ? reviewState.review : null;
             return (
-              <MatchSummary m={model} overview={summary.overview} moments={summary.moments} heroOf={(slot) => heroById?.get(model.players[slot]?.heroId)}
-                onOpenMoment={openMoment}
+              <>
+              <MatchSummary m={model} overview={summary.overview} moments={summary.moments} heroOf={heroOfSlot}
+                mySide={mySide} me={mePlayer?.slot ?? null} feedCount={summary.feed.length}
+                onOpenMoment={(k, rank) => openMoment(k, { surface: 'summary', rank })}
                 personal={reviewState && mePlayer ? (
                   <MatchReviewCard embedded state={reviewState} hero={heroById?.get(mePlayer.heroId)} playerName={mePlayer.name}
                     verdict={personal ? performanceVerdict(personal) : undefined}
@@ -478,6 +485,11 @@ export default function MatchPage() {
                     <button type="button" onClick={() => document.getElementById('match-who')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="btn btn-accent btn-sm mt-3">{t('summary.whoButton')}</button>
                   </div>
                 )} />
+                <KeyMomentsFeed feed={summary.feed} mine={mePlayer ? mineOf(summary.events, mePlayer.slot) : null} parsed={model.parsed}
+                  heroOf={heroOfSlot} mySide={mySide} me={mePlayer?.slot ?? null}
+                  onOpen={(k) => openMoment(k, { surface: 'feed', rank: summary.feed.findIndex((f) => f.id === k.id) + 1 })}
+                  onPickMe={() => document.getElementById('match-who')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} />
+              </>
             );
           })()}
 

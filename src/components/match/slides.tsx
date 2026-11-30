@@ -332,6 +332,17 @@ function swingText(c: RecapCtx, s: Swing): string {
   return `${s.from}:00–${s.to}:00 — ${what}: ${teamName(c, s.delta > 0)} +${kGold(s.delta, lang)}`;
 }
 
+/** A row a key moment points at: bring it into view once its slide has opened. */
+function useFocusScroll<T extends HTMLElement>(focused: boolean, time: number | null | undefined) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (!focused) return;
+    const id = window.setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 500);
+    return () => window.clearTimeout(id);
+  }, [focused, time]);
+  return ref;
+}
+
 function GoldChart({ c, values }: { c: RecapCtx; values: number[] }) {
   const { t, lang } = c.i18n;
   const [hover, setHover] = useState<number | null>(null);
@@ -374,6 +385,12 @@ function GoldChart({ c, values }: { c: RecapCtx; values: number[] }) {
             <title>{`${Math.floor(o.time / 60)}:${String(o.time % 60).padStart(2, '0')} ${teamName(c, o.radiant)} · ${OBJ_LABEL[o.kind] ? t(OBJ_LABEL[o.kind]!) : o.kind}`}</title>
           </circle>
         ))}
+        {c.focusTime != null && c.focusTime / 60 <= values.length - 1 && (
+          <g pointerEvents="none">
+            <line x1={x(c.focusTime / 60)} x2={x(c.focusTime / 60)} y1={8} y2={H - PADB} stroke="var(--color-accent)" strokeWidth="2" strokeDasharray="4 3" />
+            <text x={x(c.focusTime / 60)} y={H - PADB - 4} dx={c.focusTime / 60 > values.length / 2 ? -4 : 4} textAnchor={c.focusTime / 60 > values.length / 2 ? 'end' : 'start'} fontSize="11" fontWeight="600" fill="var(--color-accent)">{clock(c.focusTime)}</text>
+          </g>
+        )}
         {hover != null && hv != null && (
           <g pointerEvents="none">
             <line x1={x(hover)} x2={x(hover)} y1={8} y2={H - PADB} stroke="var(--color-muted)" strokeWidth="1" />
@@ -399,10 +416,23 @@ function GoldChart({ c, values }: { c: RecapCtx; values: number[] }) {
   );
 }
 
+function SwingRow({ c, s }: { c: RecapCtx; s: Swing }) {
+  const focused = c.focusTime != null && c.focusTime >= s.from * 60 && c.focusTime <= s.to * 60;
+  const ref = useFocusScroll<HTMLLIElement>(focused, c.focusTime);
+  return (
+    <li ref={ref} className={`panel-2 flex items-start gap-2 px-3 py-2 text-[13px] leading-[18px] text-ink ${focused ? 'moment-focus' : ''}`}>
+      <span className={`mt-1 h-2 w-2 flex-none rounded-full ${s.delta > 0 ? 'bg-pos' : 'bg-neg'}`} aria-hidden="true" />
+      {swingText(c, s)}
+    </li>
+  );
+}
+
 function FlowBody({ c }: { c: RecapCtx }) {
   const { t } = c.i18n;
   const [kind, setKind] = useState<'gold' | 'xp'>('gold');
   const values = kind === 'gold' ? c.m.goldAdv : c.m.xpAdv;
+  const inSwing = c.focusTime != null && c.swings.some((s) => c.focusTime! >= s.from * 60 && c.focusTime! <= s.to * 60);
+  const chartRef = useFocusScroll<HTMLDivElement>(c.focusTime != null && !inSwing, c.focusTime);
   if (!c.m.goldAdv) return <p className="notice mt-4">{t('flow.unparsed')}</p>;
   return (
     <>
@@ -412,16 +442,11 @@ function FlowBody({ c }: { c: RecapCtx }) {
           <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={`seg-btn ${kind === k ? 'is-active' : ''}`}>{t(k === 'gold' ? 'flow.gold' : 'flow.xp')}</button>
         ))}
       </div>
-      {values && <GoldChart c={c} values={values} />}
+      <div ref={chartRef} className="scroll-mt-24">{values && <GoldChart c={c} values={values} />}</div>
       <h4 className="label mb-2 mt-4">{t('flow.swings')}</h4>
       {c.swings.length ? (
         <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-          {c.swings.map((s) => (
-            <li key={s.from} className="panel-2 flex items-start gap-2 px-3 py-2 text-[13px] leading-[18px] text-ink">
-              <span className={`mt-1 h-2 w-2 flex-none rounded-full ${s.delta > 0 ? 'bg-pos' : 'bg-neg'}`} aria-hidden="true" />
-              {swingText(c, s)}
-            </li>
-          ))}
+          {c.swings.map((s) => <SwingRow key={s.from} c={c} s={s} />)}
         </ul>
       ) : <p className="text-[13px] text-muted">{t('flow.noSwings')}</p>}
     </>
@@ -1008,6 +1033,18 @@ function DeathTimeline({ c, d }: { c: RecapCtx; d: DeathsSummary }) {
   );
 }
 
+function CostlyRow({ c, x }: { c: RecapCtx; x: DeathsSummary['costly'][number] }) {
+  const focused = c.focusTime != null && c.focusTime === x.time;
+  const ref = useFocusScroll<HTMLLIElement>(focused, c.focusTime);
+  return (
+    <li ref={ref} className={`panel-2 flex items-center gap-2.5 px-2.5 py-2 ${focused ? 'moment-focus' : ''}`}>
+      <Faces c={c} slots={x.group} size={30} />
+      <span className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink">{costText(c, x)}</span>
+      {x.noBuyback && <span className="flex-none text-[11px] font-semibold uppercase tracking-[0.06em] text-neg">{c.i18n.t('deaths.noBuyback')}</span>}
+    </li>
+  );
+}
+
 export function deathsSlide(c: RecapCtx, d: DeathsSummary): Slide {
   const { t } = c.i18n;
   return {
@@ -1027,13 +1064,7 @@ export function deathsSlide(c: RecapCtx, d: DeathsSummary): Slide {
         <h4 className="label mb-2 mt-4">{t('deaths.costly')}</h4>
         {d.costly.length ? (
           <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-            {d.costly.map((x) => (
-              <li key={`${x.slot}-${x.time}`} className="panel-2 flex items-center gap-2.5 px-2.5 py-2">
-                <Faces c={c} slots={x.group} size={30} />
-                <span className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink">{costText(c, x)}</span>
-                {x.noBuyback && <span className="flex-none text-[11px] font-semibold uppercase tracking-[0.06em] text-neg">{t('deaths.noBuyback')}</span>}
-              </li>
-            ))}
+            {d.costly.map((x) => <CostlyRow key={`${x.slot}-${x.time}`} c={c} x={x} />)}
           </ul>
         ) : <p className="text-[13px] text-muted">{t('deaths.noneCostly')}</p>}
         <h4 className="label mb-2 mt-4">{t('deaths.buybacks')}</h4>

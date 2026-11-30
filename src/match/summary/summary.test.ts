@@ -96,7 +96,7 @@ describe('key moments', () => {
 
   const base = (fs: FightSummary[], objectives: MatchModel['objectives'] = []) => {
     const m = { ...parsed, objectives, goldAdv: null } as MatchModel;
-    return inputOf(m, { fights: fs, swings: [], pos: new Map([[5, 1], [6, 2], [7, 5]]) as SummaryInput['pos'] });
+    return inputOf(m, { fights: fs, swings: [], deaths: null, pos: new Map([[5, 1], [6, 2], [7, 5]]) as SummaryInput['pos'] });
   };
 
   it('a fight and the Roshan right after it are one moment, the fight scored with what followed', () => {

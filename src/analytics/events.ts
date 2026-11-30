@@ -12,7 +12,7 @@ export const EVENTS: { [E in EventName]: readonly (keyof EventProps[E])[] } = {
   my_pool_applied: ['position', 'rank', 'poolSize', 'lowData'],
   hero_build_viewed: ['position', 'rank'],
   share_created: ['surface', 'kind', 'format'],
-  key_moment_opened: ['kind', 'rank'],
+  key_moment_opened: ['kind', 'surface', 'rank'],
 };
 
 export const EVENT_NAMES = Object.keys(EVENTS) as EventName[];

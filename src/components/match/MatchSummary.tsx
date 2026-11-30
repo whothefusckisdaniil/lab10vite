@@ -5,8 +5,7 @@ import type { MatchModel } from '../../match/model';
 import type { KeyMoment, MatchOverview, OverviewFact, Side } from '../../match/summary';
 import type { Hero } from '../../types';
 
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const kGold = (g: number, lang: string) => `${(g / 1000).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US', { maximumFractionDigits: 1 })}k`;
+import { clock, kGold, momentText, momentTitle, type MomentView } from './momentText';
 
 /**
  * Match Summary 2.0 — the entry to the analysis: what happened (overview),
@@ -14,8 +13,13 @@ const kGold = (g: number, lang: string) => `${(g / 1000).toLocaleString(lang ===
  * that shows it) and, below, the personal part. Display only: everything is
  * computed in src/match/summary.
  */
-export function MatchSummary({ m, overview, moments, heroOf, personal, onOpenMoment }: {
+export function MatchSummary({ m, overview, moments, heroOf, personal, onOpenMoment, mySide = null, me = null, feedCount = 0 }: {
   m: MatchModel;
+  /** The chosen player's side and slot: events read from their team's side. */
+  mySide?: Side | null;
+  me?: number | null;
+  /** Events in the Key Moments feed below ("all moments" link). */
+  feedCount?: number;
   overview: MatchOverview;
   moments: KeyMoment[];
   heroOf: (slot: number) => Hero | undefined;
@@ -26,7 +30,6 @@ export function MatchSummary({ m, overview, moments, heroOf, personal, onOpenMom
   const i18n = useI18n();
   const { t, lang } = i18n;
   const team = (s: Side) => t(s === 'radiant' ? 'match.radiant' : 'match.dire');
-  const heroName = (slot: number) => { const h = heroOf(slot); return h ? i18n.heroName(h) : `#${slot}`; };
   const winnerScore = m.radiantWin ? [m.radiantScore, m.direScore] : [m.direScore, m.radiantScore];
   const deficit = overview.facts.find((f) => f.kind === 'deficit');
   const lead = overview.facts.find((f) => f.kind === 'lead');
@@ -42,33 +45,7 @@ export function MatchSummary({ m, overview, moments, heroOf, personal, onOpenMom
     }
   };
 
-  const momentTitle = (k: KeyMoment) => {
-    const side = k.side ? team(k.side) : '';
-    if (k.kind === 'fight') {
-      if (!k.side) return t('summary.moment.trade', { a: k.radiantDeaths, b: k.direDeaths });
-      const [won, lost] = k.side === 'radiant' ? [k.direDeaths, k.radiantDeaths] : [k.radiantDeaths, k.direDeaths];
-      return t('summary.moment.fight', { team: side, won, lost });
-    }
-    if (k.kind === 'roshan') return t('summary.moment.roshan', { team: side });
-    if (k.kind === 'push') return t(k.followUp.ancient ? 'summary.moment.end' : 'summary.moment.push', { team: side, n: k.followUp.barracks });
-    return t('summary.moment.swing', { team: side, gold: kGold(k.gold ?? 0, lang) });
-  };
-
-  const momentText = (k: KeyMoment) => {
-    const parts: string[] = [];
-    if (k.coreDeaths.length) parts.push(t('summary.moment.cores', { names: k.coreDeaths.map(heroName).join(', ') }));
-    if (k.buybacks.length) parts.push(t('summary.moment.buybacks', { n: k.buybacks.length }));
-    const fu = k.followUp;
-    const took = [
-      k.kind !== 'roshan' && fu.roshan ? t('summary.took.roshan') : null,
-      k.kind !== 'push' && fu.towers ? t('summary.took.towers', { n: fu.towers }) : null,
-      k.kind !== 'push' && fu.barracks ? t('summary.took.barracks', { n: fu.barracks }) : null,
-      k.kind === 'push' && fu.ancient ? null : fu.ancient ? t('summary.took.ancient') : null,
-    ].filter(Boolean);
-    if (took.length) parts.push(t(k.kind === 'roshan' ? 'summary.moment.aegis' : 'summary.moment.then', { what: took.join(', ') }));
-    if (!parts.length && k.kind === 'swing') parts.push(t('summary.moment.swingText'));
-    return parts.join(' ');
-  };
+  const view: MomentView = { mySide, me, heroOf };
 
   return (
     <section className="panel mb-4 overflow-hidden p-4 sm:p-6" aria-labelledby="summary-title">
@@ -91,14 +68,16 @@ export function MatchSummary({ m, overview, moments, heroOf, personal, onOpenMom
       {/* 02 · key moments */}
       <div className="mt-5 flex items-baseline justify-between gap-2">
         <h3 className="label">{t('summary.moments')}</h3>
-        {moments.length > 0 && <span className="hidden text-[11px] text-muted sm:block">{t('summary.momentsHint')}</span>}
+        {feedCount > moments.length
+          ? <button type="button" onClick={() => document.getElementById('key-moments')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="text-[12px] font-semibold text-accent hover:underline">{t('summary.allMoments', { n: feedCount })} ↓</button>
+          : moments.length > 0 && <span className="hidden text-[11px] text-muted sm:block">{t('summary.momentsHint')}</span>}
       </div>
       {moments.length === 0 ? (
         <p className="mt-2 text-[13px] text-muted">{t(m.parsed ? 'summary.noMoments' : 'summary.noMomentsData')}</p>
       ) : (
         <ol className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-3">
           {moments.map((k, i) => {
-            const tone = k.side === 'radiant' ? 'text-pos' : k.side === 'dire' ? 'text-neg' : 'text-muted';
+            const tone = k.side == null ? 'text-muted' : mySide ? (k.side === mySide ? 'text-pos' : 'text-neg') : k.side === 'radiant' ? 'text-pos' : 'text-neg';
             const kills = k.kind === 'fight' ? (k.side === 'dire' ? `${k.radiantDeaths} : ${k.direDeaths}` : `${k.direDeaths} : ${k.radiantDeaths}`) : null;
             return (
               <li key={k.id}>
@@ -107,8 +86,8 @@ export function MatchSummary({ m, overview, moments, heroOf, personal, onOpenMom
                     <span className="tnum text-[12px] font-semibold text-accent">{clock(k.time)}</span>
                     <span className="label !text-[10px]">{t(`summary.kind.${k.kind}` as StringKey)}</span>
                   </span>
-                  <span className={`mt-1 block text-[14px] font-semibold leading-5 ${tone}`}>{momentTitle(k)}</span>
-                  <span className="mt-1 line-clamp-3 block text-[12px] leading-4 text-muted">{momentText(k)}</span>
+                  <span className={`mt-1 block text-[14px] font-semibold leading-5 ${tone}`}>{momentTitle(k, i18n, view)}</span>
+                  <span className="mt-1 line-clamp-3 block text-[12px] leading-4 text-muted">{momentText(k, i18n, view)}</span>
                   <span className="tnum mt-2 flex flex-wrap gap-x-3 text-[11px] text-muted">
                     {kills && <span>{t('summary.kills')} <b className="text-ink">{kills}</b></span>}
                     {k.gold != null && k.gold > 0 && <span>{t('summary.gold')} <b className="text-ink">+{kGold(k.gold, lang)}</b></span>}

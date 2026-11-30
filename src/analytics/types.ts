@@ -55,8 +55,10 @@ export interface EventProps {
   };
   /** A key moment of the match summary opened (its slide shown). */
   key_moment_opened: {
-    kind: 'fight' | 'roshan' | 'push' | 'swing';
-    /** Its place among the moments, 1–3. */
+    kind: 'fight' | 'roshan' | 'push' | 'swing' | 'death';
+    /** Where it was opened: the summary's top three or the Key Moments feed. */
+    surface: 'summary' | 'feed';
+    /** Its place in that list (1-based). */
     rank: number;
   };
   /** A link copied or a card image saved / shared — only when it succeeded. */
