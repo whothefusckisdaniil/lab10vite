@@ -79,6 +79,7 @@ export function renderPage(slug, lang, shotsDir) {
 <link rel="alternate" hreflang="ru" href="${absUrl(slug, 'ru')}" />
 <link rel="alternate" hreflang="x-default" href="${absUrl(slug, 'en')}" />
 <meta name="theme-color" content="#090B0F" />
+<link rel="icon" href="/favicon.ico" sizes="48x48" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -91,9 +92,14 @@ export function renderPage(slug, lang, shotsDir) {
 <meta property="og:description" content="${esc(p.description)}" />
 <meta property="og:url" content="${absUrl(slug, lang)}" />
 <meta property="og:locale" content="${lang === 'ru' ? 'ru_RU' : 'en_US'}" />
-<meta property="og:image" content="${SITE}/shots/${lang}/${p.shot.file}.jpg" />
+<meta property="og:image" content="${SITE}/og/${lang}/${slug}.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="${esc(p.h1)}" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:image" content="${SITE}/shots/${lang}/${p.shot.file}.jpg" />
+<meta name="twitter:title" content="${esc(p.title)}" />
+<meta name="twitter:description" content="${esc(p.description)}" />
+<meta name="twitter:image" content="${SITE}/og/${lang}/${slug}.png" />
 ${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('\n')}
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -141,5 +147,35 @@ export function sitemap() {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${[null, ...SLUGS].map(entry).join('\n')}
 </urlset>
+`;
+}
+
+/** The page for an address that does not exist: a real 404 (not the app), with the way back. */
+export function notFoundPage() {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Page not found — LastPick</title>
+<meta name="robots" content="noindex" />
+<link rel="icon" href="/favicon.ico" sizes="48x48" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Unbounded:wght@700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/pages/pages.css" />
+</head>
+<body>
+<main class="wrap">
+<div class="hero">
+<p><a class="logo" href="/"><img src="/brand/lastpick-horizontal.svg" alt="LastPick" width="138" height="30" /></a></p>
+<h1>Page not found</h1>
+<p class="lead">This address does not exist on LastPick. <span lang="ru">Такой страницы нет.</span></p>
+<p><a class="btn" href="/">Open LastPick</a></p>
+<p>${SLUGS.map((s) => `<a href="${pageUrl(s, 'en')}">${esc(UI.en.nav[s])}</a>`).join(' · ')}</p>
+<p lang="ru">${SLUGS.map((s) => `<a href="${pageUrl(s, 'ru')}">${esc(UI.ru.nav[s])}</a>`).join(' · ')}</p>
+</div>
+</main>
+</body>
+</html>
 `;
 }

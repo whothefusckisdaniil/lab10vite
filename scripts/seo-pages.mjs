@@ -11,7 +11,7 @@
  * dist/index.html is removed so the rewrite is never bypassed by the file.
  */
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
-import { renderPage, sitemap } from './seo/render.mjs';
+import { notFoundPage, renderPage, sitemap } from './seo/render.mjs';
 import { SLUGS } from './seo/content.mjs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -44,17 +44,24 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g
 export function headFor(lang) {
   const s = SEO[lang];
   const other = lang === 'en' ? 'ru' : 'en';
-  const ld = {
-    '@context': 'https://schema.org',
-    '@type': 'WebApplication',
-    name: 'LastPick',
-    url: URLS[lang],
-    description: s.description,
-    inLanguage: lang,
-    applicationCategory: 'GameApplication',
-    operatingSystem: 'Any',
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-  };
+  const ld = [
+    { '@context': 'https://schema.org', '@type': 'WebSite', name: 'LastPick', url: `${SITE}/`, inLanguage: ['en', 'ru'], description: s.description },
+    {
+      '@context': 'https://schema.org',
+      // a SoftwareApplication that runs in the browser
+      '@type': 'WebApplication',
+      name: 'LastPick',
+      url: URLS[lang],
+      description: s.description,
+      inLanguage: lang,
+      applicationCategory: 'GameApplication',
+      operatingSystem: 'Any',
+      browserRequirements: 'Requires JavaScript',
+      isAccessibleForFree: true,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      image: `${SITE}/og-image.png?v=3`,
+    },
+  ];
   return [
     `<title>${esc(s.title)}</title>`,
     `<meta name="description" content="${esc(s.description)}" />`,
@@ -77,7 +84,7 @@ export function headFor(lang) {
     `<meta name="twitter:title" content="${esc(s.title)}" />`,
     `<meta name="twitter:description" content="${esc(s.description)}" />`,
     `<meta name="twitter:image" content="${SITE}/og-image.png?v=3" />`,
-    `<script type="application/ld+json">${JSON.stringify(ld)}</script>`,
+    ...ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x)}</script>`),
   ].map((l) => `    ${l}`).join('\n');
 }
 
@@ -117,6 +124,7 @@ async function main() {
     for (const slug of SLUGS) await writeFile(path.join(dist, 'pages', lang, `${slug}.html`), renderPage(slug, lang, shots));
   }
   await writeFile(path.join(dist, 'sitemap.xml'), sitemap());
+  await writeFile(path.join(dist, '404.html'), notFoundPage());
   console.log(`seo pages: dist/en.html, dist/ru.html, ${SLUGS.length * 2} public pages, sitemap.xml`);
 }
 

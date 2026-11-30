@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs script
 import { pageFor, SEO, URLS } from './seo-pages.mjs';
 // @ts-expect-error a plain .mjs script
-import { absUrl, pageUrl, renderPage, sitemap } from './seo/render.mjs';
+import { absUrl, notFoundPage, pageUrl, renderPage, sitemap } from './seo/render.mjs';
 // @ts-expect-error a plain .mjs script
 import { PAGES, SLUGS } from './seo/content.mjs';
 
@@ -23,12 +23,17 @@ describe('per-language entry pages', () => {
       // exactly one title, one description, one canonical
       for (const re of [/<title>/g, /<meta name="description"/g, /<link rel="canonical"/g]) expect(page.match(re)).toHaveLength(1);
     });
+    it(`${lang}: favicon and a 1200 × 630 preview`, () => {
+      expect(page).toContain('href="/favicon.ico"');
+      expect(page).toContain('og-image.png');
+    });
     it(`${lang}: hreflang to both versions and x-default; valid JSON-LD`, () => {
       expect(tag(page, /hreflang="en" href="([^"]+)"/)).toBe(URLS.en);
       expect(tag(page, /hreflang="ru" href="([^"]+)"/)).toBe(URLS.ru);
       expect(tag(page, /hreflang="x-default" href="([^"]+)"/)).toBe(URLS.en);
-      const ld = JSON.parse(tag(page, /<script type="application\/ld\+json">([^<]+)<\/script>/)!);
-      expect(ld).toMatchObject({ '@type': 'WebApplication', name: 'LastPick', url: URLS[lang], inLanguage: lang });
+      const lds = [...page.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)].map((m) => JSON.parse(m[1]));
+      expect(lds.map((x) => x['@type'])).toEqual(['WebSite', 'WebApplication']);
+      expect(lds[1]).toMatchObject({ name: 'LastPick', url: URLS[lang], inLanguage: lang, offers: { price: '0' } });
     });
   }
   it('the Russian page is in Russian, the English one in English', () => {
@@ -52,7 +57,8 @@ describe('serving and crawling', () => {
     expect(ru).toMatchObject({ has: [{ type: 'query', key: 'lang', value: 'ru' }], destination: '/ru.html' });
     expect(rest.destination).toBe('/en.html');
     expect(JSON.stringify(vercel.rewrites)).not.toContain('index.html');
-    for (const r of app) expect(r.source).toContain('(?!api/)');
+    // the app answers the root only (every app page is "/?…"); any other address is a real 404
+    for (const r of app) expect(r.source).toBe('/');
   });
   it('robots.txt allows the site, hides the API and names the sitemap; the sitemap lists both versions', () => {
     const robots = readFileSync('public/robots.txt', 'utf8');
@@ -123,5 +129,30 @@ describe('public pages about each tool', () => {
     for (const slug of SLUGS as string[]) { expect(ru.source).toContain(slug); expect(en.source).toContain(slug); }
     expect(ru).toMatchObject({ has: [{ type: 'query', key: 'lang', value: 'ru' }], destination: '/pages/ru/$1.html' });
     expect(en.destination).toBe('/pages/en/$1.html');
+  });
+});
+
+describe('previews, icons, 404', () => {
+  const pngSize = (file: string) => { const b = readFileSync(file); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; };
+  it('every page has its own 1200 × 630 Open Graph card, in its language', () => {
+    for (const slug of SLUGS as string[]) for (const lang of ['en', 'ru']) {
+      const html = renderPage(slug, lang, 'public/shots') as string;
+      expect(html).toContain(`content="https://lastpick.pro/og/${lang}/${slug}.png"`);
+      expect(pngSize(`public/og/${lang}/${slug}.png`)).toEqual({ w: 1200, h: 630 });
+    }
+    expect(pngSize('public/og-image.png')).toEqual({ w: 1200, h: 630 });
+  });
+  it('favicon.ico is a real icon file (not the app page)', () => {
+    const b = readFileSync('public/favicon.ico');
+    expect([b.readUInt16LE(0), b.readUInt16LE(2), b.readUInt16LE(4)]).toEqual([0, 1, 3]);
+  });
+  it('the 404 page is not indexed and leads back', () => {
+    const html = notFoundPage() as string;
+    expect(html).toContain('<meta name="robots" content="noindex" />');
+    for (const slug of SLUGS as string[]) expect(html).toContain(`href="/${slug}"`);
+  });
+  it('a trailing slash redirects to the page', () => {
+    const v = JSON.parse(readFileSync('vercel.json', 'utf8'));
+    expect(v.redirects).toContainEqual({ source: '/(features|counter-picks|match-analysis|player-comparison|player-stats)/', destination: '/$1', statusCode: 301 });
   });
 });

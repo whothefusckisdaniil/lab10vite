@@ -24,6 +24,11 @@
       ],
       "destination": "https://lastpick.pro/$1",
       "statusCode": 301
+    },
+    {
+      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats)/",
+      "destination": "/$1",
+      "statusCode": 301
     }
   ],
   "rewrites": [
@@ -43,7 +48,7 @@
       "destination": "/pages/en/$1.html"
     },
     {
-      "source": "/((?!api/).*)",
+      "source": "/",
       "has": [
         {
           "type": "query",
@@ -54,7 +59,7 @@
       "destination": "/ru.html"
     },
     {
-      "source": "/((?!api/).*)",
+      "source": "/",
       "destination": "/en.html"
     }
   ],
