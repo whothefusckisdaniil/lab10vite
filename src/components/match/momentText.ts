@@ -58,7 +58,7 @@ export function momentText(k: KeyMoment, i18n: I18n, v: MomentView): string {
     if (took.length) parts.push(t('moment.death.took', { what: took.join(', ') }));
     const mates = k.dead.filter((s) => s !== k.death!.slot);
     if (mates.length) parts.push(t('moment.death.with', { names: mates.map(heroName).join(', ') }));
-    if (k.death.noBuyback) parts.push(t('moment.death.noBuyback'));
+    if (k.death.noBuyback === true) parts.push(t('moment.death.noBuyback'));
     return parts.join(' ');
   }
   if (k.coreDeaths.length) parts.push(t('summary.moment.cores', { names: k.coreDeaths.map(heroName).join(', ') }));

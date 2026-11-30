@@ -1056,7 +1056,7 @@ function CostlyRow({ c, x }: { c: RecapCtx; x: DeathsSummary['costly'][number] }
     <li ref={ref} className={`panel-2 flex items-center gap-2.5 px-2.5 py-2 ${focused ? 'moment-focus' : ''}`}>
       <Faces c={c} slots={x.group} size={30} />
       <span className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink">{costText(c, x)}</span>
-      {x.noBuyback && <span className="flex-none text-[11px] font-semibold uppercase tracking-[0.06em] text-neg">{c.i18n.t('deaths.noBuyback')}</span>}
+      {x.noBuyback === true && <span className="flex-none text-[11px] font-semibold uppercase tracking-[0.06em] text-neg">{c.i18n.t('deaths.noBuyback')}</span>}
     </li>
   );
 }
@@ -1104,7 +1104,7 @@ export function deathsSlide(c: RecapCtx, d: DeathsSummary): Slide {
       title: deathsHead(c, d),
       subtitle: d.costly.length ? t('deaths.costly') : t('deaths.noneCostly'),
       rows: [
-        ...d.costly.map((x) => ({ hero: c.heroOf(c.m.players[x.slot]), title: `${clock(x.time)} · ${names(c, x.group)}`, sub: tookText(c, x), value: x.noBuyback ? t('deaths.noBuyback') : undefined, tone: 'neg' as const })),
+        ...d.costly.map((x) => ({ hero: c.heroOf(c.m.players[x.slot]), title: `${clock(x.time)} · ${names(c, x.group)}`, sub: tookText(c, x), value: x.noBuyback === true ? t('deaths.noBuyback') : undefined, tone: 'neg' as const })),
         ...d.buybacks.slice(0, 3).map((b) => ({ hero: c.heroOf(c.m.players[b.slot]), title: `${clock(b.time)} · ${heroName(c, c.m.players[b.slot])}`, sub: t('deaths.buybackMark'), value: '◆', tone: 'accent' as const })),
       ],
       ...c.card,

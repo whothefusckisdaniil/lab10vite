@@ -5,7 +5,7 @@ import heroesRaw from '../../../public/data/heroes.json';
 import { normalizeMatch, type RawMatch } from '../normalize';
 import type { MatchModel, MatchPlayer } from '../model';
 import { positions } from './players';
-import { advantage, atPosition, checkpointsFor, shownCheckpoint, defaultPair, insights, itemTimings, LEAD_MARGIN, METRICS, momentsNear, opponentOf, readMetric } from './compare';
+import { advantage, atPosition, checkpointsFor, livesOf, RESPAWN_MAX, shownCheckpoint, defaultPair, insights, itemTimings, LEAD_MARGIN, METRICS, momentsNear, opponentOf, readMetric } from './compare';
 import type { KeyMoment } from '../summary/types';
 
 const keyOf = (id: number) => (heroesRaw as { id: number; key: string }[]).find((h) => h.id === id)?.key;
@@ -75,12 +75,29 @@ describe('readings', () => {
   });
 
   it('average time alive: game time minus time dead, per life — at the end only, and only with time dead known', () => {
-    const a = player(0, { deaths: 3, deadSeconds: 200 });
+    const a = player(0, { deaths: 3, deathTimes: [600, 1200, 1800], deadSeconds: 200 });
     const m = match(40, [a, ...parsed.players.slice(1)]);
     expect(readMetric(m, a, 'lifeTime', 'end').value).toBe((2400 - 200) / 4);
     // elapsed time per life is not time alive: no value at a minute
     expect(readMetric(m, a, 'lifeTime', 30).value).toBeNull();
-    expect(readMetric(m, player(0, { deadSeconds: null }), 'lifeTime', 'end').value).toBeNull();
+    expect(readMetric(m, player(0, { deaths: 3, deathTimes: [600, 1200, 1800], deadSeconds: null }), 'lifeTime', 'end').value).toBeNull();
+  });
+
+  it('dead when the game ended: the number of lives is unknown, so no exact-looking average', () => {
+    const m = match(40, parsed.players);
+    const end = 2400;
+    const diedLast = (t: number, o: Partial<MatchPlayer> = {}) => player(0, { deaths: 2, deathTimes: [900, t], deadSeconds: 120, buybackTimes: [], ...o });
+    // died 30 s before the end — maybe still dead: unknown
+    expect(livesOf(m, diedLast(end - 30))).toBeNull();
+    expect(readMetric(m, diedLast(end - 30), 'lifeTime', 'end').value).toBeNull();
+    // long enough before the end to have respawned: deaths + 1 lives
+    expect(livesOf(m, diedLast(end - RESPAWN_MAX))).toBe(3);
+    // bought back after the last death: alive again
+    expect(livesOf(m, diedLast(end - 30, { buybackTimes: [end - 20] }))).toBe(3);
+    // no deaths: one life, the whole game
+    expect(livesOf(m, player(0, { deaths: 0, deathTimes: [] }))).toBe(1);
+    // deaths but no death times (no replay): unknown
+    expect(livesOf(m, player(0, { deaths: 2, deathTimes: null }))).toBeNull();
   });
 
   it('the end of a series says when it was taken', () => {

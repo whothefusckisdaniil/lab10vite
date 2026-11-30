@@ -6,7 +6,11 @@ export interface DeathCost {
   /** What the enemy took within the window after it. */
   took: { roshan: number; tower: number; barracks: number; ancient: number };
   /** Late death before barracks / the Ancient fell, and no buyback in time. */
-  noBuyback: boolean;
+  /**
+   * A late death (25+ min) that let barracks / the Ancient fall: true = no buyback in time (the log
+   * shows none), false = bought back or not such a death, null = such a death but no buyback log.
+   */
+  noBuyback: boolean | null;
   score: number;
   /** Teammates who died in the same skirmish (± 20 s), this player first. */
   group: number[];
@@ -43,8 +47,10 @@ export function deaths(m: MatchModel): DeathsSummary | null {
     const took = { roshan: 0, tower: 0, barracks: 0, ancient: 0 };
     for (const o of after) took[o.kind as keyof typeof took]++;
     const score = took.tower * WEIGHT.tower + took.roshan * WEIGHT.roshan + took.barracks * WEIGHT.barracks + took.ancient * WEIGHT.ancient;
-    const bought = (m.players[slot].buybackTimes ?? []).some((b) => b >= time && b <= time + DEATHS.window);
-    const noBuyback = time >= DEATHS.lateMinute * 60 && (took.barracks > 0 || took.ancient > 0) && !bought;
+    const applies = time >= DEATHS.lateMinute * 60 && (took.barracks > 0 || took.ancient > 0);
+    const log = m.players[slot].buybackTimes;
+    // without a buyback log "no buyback" cannot be said: unknown, not a missing log read as "none"
+    const noBuyback = !applies ? false : log == null ? null : !log.some((b) => b >= time && b <= time + DEATHS.window);
     const group = [slot, ...new Set(all.filter((x) => x.slot !== slot && m.players[x.slot].radiant === radiant && Math.abs(x.time - time) <= DEATHS.skirmish).map((x) => x.slot))];
     return { slot, time, took, noBuyback, score, group };
   }).filter((d) => d.score > 0)

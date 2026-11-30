@@ -115,7 +115,7 @@ export function getMatchEvents(x: SummaryInput): KeyMoment[] {
       radiantDeaths: d.group.filter((s) => m.players[s]?.radiant).length, direDeaths: d.group.filter((s) => m.players[s] && !m.players[s].radiant).length,
       coreDeaths: d.group.filter(isCore), buybacks: [], dead: d.group, killers: [], dealt: [], lastHit: [], involved: d.group, followUp: fu,
       followUntil: d.time + EVENTS.deathWindow,
-      impact: d.score + (isCore(d.slot) ? W.core : 0) + (d.noBuyback ? W.noBuyback : 0) + Math.max(0, d.group.length - 1) * W.groupMate,
+      impact: d.score + (isCore(d.slot) ? W.core : 0) + (d.noBuyback === true ? W.noBuyback : 0) + Math.max(0, d.group.length - 1) * W.groupMate,
       confidence: CONF.death, death: { slot: d.slot, noBuyback: d.noBuyback }, target: { slide: 'deaths', time: d.time },
     });
   }

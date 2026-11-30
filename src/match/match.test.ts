@@ -360,6 +360,20 @@ describe('deaths and buybacks', () => {
     expect(withBb.costly[0].noBuyback).toBe(false);
     expect(withBb.buybacks).toEqual([{ slot: 0, time: 1870, paidOff: false }]);
   });
+  it('"no buyback" is said only from a log: empty log → true, a buyback in the window → false, no log → null (unknown)', () => {
+    const at = (death: number, log: number[] | null, objective = 1900): boolean | null => deaths({
+      ...parsed,
+      objectives: [{ time: objective, kind: 'barracks', radiant: false }],
+      players: parsed.players.map((p) => ({ ...p, deathTimes: p.slot === 0 ? [death] : [], buybackTimes: p.slot === 0 ? log : [] })),
+    })!.costly[0].noBuyback;
+    expect(at(1850, [])).toBe(true);
+    expect(at(1850, [1870])).toBe(false);
+    expect(at(1850, [1000])).toBe(true); // a buyback outside the window does not count
+    expect(at(1850, null)).toBeNull();
+    // not a late death: the question does not apply, log or not
+    expect(at(900, null, 950)).toBe(false);
+    expect(at(900, [], 950)).toBe(false);
+  });
   it('unparsed → none', () => {
     expect(deaths(unparsed)).toBeNull();
   });

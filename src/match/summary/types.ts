@@ -86,7 +86,8 @@ export interface KeyMoment {
    *  this window means the text does not repeat it. */
   followUntil: number;
   /** A costly death (kind 'death'): who died, and whether there was no buyback in time. */
-  death?: { slot: number; noBuyback: boolean };
+  /** noBuyback: true only when the log shows none; null = unknown (no log). */
+  death?: { slot: number; noBuyback: boolean | null };
   /** Where the existing analysis shows it. */
   /** The Analysis section that shows it in detail (fights, deaths, objectives: Roshan and pushes, economy: swings). */
   target: { slide: 'fights' | 'deaths' | 'objectives' | 'economy'; time: number };

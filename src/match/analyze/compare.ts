@@ -81,6 +81,25 @@ export function checkpointsFor(m: MatchModel, a: MatchPlayer, b: MatchPlayer): {
   });
 }
 
+/** Longer than any respawn (level 30 plus extensions): a death this long before the end was followed by a life. */
+export const RESPAWN_MAX = 150;
+
+/**
+ * How many stretches alive the player had: deaths + 1 when they were alive at the end — no deaths,
+ * a buyback after the last death, or the last death long enough before the end to have respawned.
+ * A death close to the end may have left them dead when it ended (deaths, not deaths + 1): unknown,
+ * so null — an exact-looking average is not shown on a guess.
+ */
+export function livesOf(m: MatchModel, p: MatchPlayer): number | null {
+  if (p.deaths === 0) return 1;
+  const times = p.deathTimes;
+  if (!times || times.length === 0) return null;
+  const last = Math.max(...times);
+  if (m.duration - last >= RESPAWN_MAX) return p.deaths + 1;
+  if (p.buybackTimes?.some((b) => b >= last)) return p.deaths + 1;
+  return null;
+}
+
 /** The checkpoint to show for this pair: the asked one when available, else the end. */
 export function shownCheckpoint(m: MatchModel, a: MatchPlayer | null, b: MatchPlayer | null, at: Checkpoint): Checkpoint {
   if (!a || !b || at === 'end') return at;
@@ -129,10 +148,11 @@ export function readMetric(m: MatchModel, p: MatchPlayer, id: MetricId, cp: Chec
     // no buyback log = unknown (null), an empty one = none (0)
     case 'buybacks': return { value: p.buybackTimes == null ? null : end ? p.buybackTimes.length : upTo(p.buybackTimes, t), at: t };
     case 'lifeTime': {
-      // time actually alive per life: (game time - time dead) / (deaths + 1). Time dead is a match
-      // total only, so this exists at the end only: elapsed time per life is not "time alive".
-      if (p.deadSeconds == null) return { value: null, at: t };
-      return { value: Math.max(0, m.duration - p.deadSeconds) / (p.deaths + 1), at: t };
+      // time actually alive per life: (game time - time dead) / lives. Time dead is a match total
+      // only, so this exists at the end only; and only when the number of lives is known (livesOf).
+      const lives = livesOf(m, p);
+      if (p.deadSeconds == null || lives == null) return { value: null, at: t };
+      return { value: Math.max(0, m.duration - p.deadSeconds) / lives, at: t };
     }
     case 'deadTime': return { value: p.deadSeconds, at: t };
   }
