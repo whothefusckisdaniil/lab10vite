@@ -75,8 +75,16 @@ export function MatchAnalysis({ sections, current, onPick }: {
 
 type ShareStatus = 'idle' | 'making' | 'copied' | 'failed';
 
-/** Share: the link, the section's blocks as images, or every card of the match. */
-export function ShareMenu({ all, section, matchId, shareUrl, compact = false }: { all: Slide[]; section: Slide[] | null; matchId: number; shareUrl: string; compact?: boolean }) {
+/** Share: the match link, the link to this view / moment, the section's blocks as images, or every card of the match. */
+export function ShareMenu({ all, section, matchId, shareUrl, viewUrl = null, viewIsMoment = false, compact = false }: {
+  all: Slide[]; section: Slide[] | null; matchId: number;
+  /** The match (and player, language). */
+  shareUrl: string;
+  /** Where the viewer is: tab, section, opened moment (none on Overview). */
+  viewUrl?: string | null;
+  viewIsMoment?: boolean;
+  compact?: boolean;
+}) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<ShareStatus>('idle');
@@ -109,10 +117,10 @@ export function ShareMenu({ all, section, matchId, shareUrl, compact = false }: 
       setStatus('failed');
     }
   }
-  async function copyLink() {
+  async function copyLink(url: string) {
     setOpen(false);
     let ok = false;
-    try { await navigator.clipboard.writeText(shareUrl); ok = true; } catch { /* ignore */ }
+    try { await navigator.clipboard.writeText(url); ok = true; } catch { /* ignore */ }
     setStatus(ok ? 'copied' : 'failed');
     if (ok) trackEvent('share_created', { surface: 'match', kind: 'link', format: 'none' });
   }
@@ -127,7 +135,8 @@ export function ShareMenu({ all, section, matchId, shareUrl, compact = false }: 
       </button>
       {open && (
         <div className="menu right-0 !w-[290px]" role="menu">
-          <button type="button" role="menuitem" className="menu-item" onClick={copyLink}>{t('recap.link')}</button>
+          <button type="button" role="menuitem" className="menu-item" onClick={() => copyLink(shareUrl)}>{t('recap.link')}</button>
+          {viewUrl && <button type="button" role="menuitem" className="menu-item" onClick={() => copyLink(viewUrl)}>{t(viewIsMoment ? 'share.moment' : 'share.view')}</button>}
           {section && section.length > 0 && <button type="button" role="menuitem" className="menu-item" onClick={() => exportCards(section, 'story')}>{t('share.section')} · 1080×1920</button>}
           {section && section.length > 0 && <button type="button" role="menuitem" className="menu-item" onClick={() => exportCards(section, 'post')}>{t('share.section')} · 1200×630</button>}
           <button type="button" role="menuitem" className="menu-item" onClick={() => exportCards(all, 'story')}>{t('recap.shareAll')} · 1080×1920</button>

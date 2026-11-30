@@ -59,17 +59,34 @@ function readParams() {
   return { id: parseMatchInput(p.get('match') ?? ''), me: p.get('me'), nav };
 }
 
+/** Where the page is, in the query: view, section, event (Overview = none of them). */
+function setNavParams(p: URLSearchParams, nav: Nav) {
+  if (nav.tab === 'overview') p.delete('view'); else p.set('view', nav.tab);
+  if (nav.tab === 'analysis') p.set('section', nav.section); else p.delete('section');
+  if (nav.tab === 'analysis' && nav.event) p.set('event', nav.event); else p.delete('event');
+}
+
+/** This page's address for a match / player / place, keeping the other query params (language, …). */
+function pageUrl(id: number | null, me: string | null, nav: Nav): string {
+  const p = new URLSearchParams(window.location.search);
+  if (id) p.set('match', String(id)); else p.set('match', '');
+  if (me) p.set('me', me); else p.delete('me');
+  setNavParams(p, nav);
+  const qs = p.toString().replace(/match=(&|$)/, 'match$1');
+  return `${window.location.pathname}?${qs}${window.location.hash}`;
+}
+
 function writeParams(id: number | null, me: string | null, nav: Nav) {
-  try {
-    const p = new URLSearchParams(window.location.search);
-    if (id) p.set('match', String(id)); else p.set('match', '');
-    if (me) p.set('me', me); else p.delete('me');
-    if (nav.tab === 'overview') p.delete('view'); else p.set('view', nav.tab);
-    if (nav.tab === 'analysis') p.set('section', nav.section); else p.delete('section');
-    if (nav.tab === 'analysis' && nav.event) p.set('event', nav.event); else p.delete('event');
-    const qs = p.toString().replace(/match=(&|$)/, 'match$1');
-    window.history.replaceState(window.history.state, '', `${window.location.pathname}?${qs}${window.location.hash}`);
-  } catch { /* sandboxed */ }
+  try { window.history.replaceState(window.history.state, '', pageUrl(id, me, nav)); } catch { /* sandboxed */ }
+}
+
+/** A link to share: the match (and player, language), optionally the place in it — nothing else from the address. */
+function shareLink(id: number, me: string | null, lang: string, nav: Nav | null): string {
+  const p = new URLSearchParams({ match: String(id) });
+  if (me) p.set('me', me);
+  if (lang === 'ru') p.set('lang', 'ru');
+  if (nav) setNavParams(p, nav);
+  return `${window.location.origin}/?${p.toString()}`;
 }
 
 function storedMe(): string | null {
@@ -136,6 +153,8 @@ export default function MatchPage() {
   const [pickedSlot, setPickedSlot] = useState<number | null>(null);
   const [nonce, setNonce] = useState(0);
   const [nav, setNav] = useState<Nav>(initial.nav);
+  /** With a match on screen the search folds into its card; "Analyze another match" opens it. */
+  const [searchOpen, setSearchOpen] = useState(false);
   /** The Moments feed's filter and order: kept while switching tabs. */
   const [feedUi, setFeedUi] = useState<FeedUi>(FEED_UI);
   /** How the current match was opened (analytics only). */
@@ -207,12 +226,15 @@ export default function MatchPage() {
   const pendingScroll = useRef<'restore' | 'top' | null>(null);
   const barAnchor = useRef<HTMLDivElement>(null);
   const navKey = (n: Nav) => (n.tab === 'analysis' ? `analysis:${n.section}` : n.tab);
-  const navigate = (next: Partial<Nav>, scroll: 'restore' | 'top' = 'restore', keepFocus = false) => {
+  /** A move between tabs / sections / moments: a history entry of its own, so Back returns to the previous view. */
+  const navigate = (next: Partial<Nav>, scroll: 'restore' | 'top' = 'restore', keepFocus = false, push = true) => {
     // moving on by hand: the opened moment is no longer marked
     if (!keepFocus) setFocus(null);
     scrollMem.current.set(navKey(nav), window.scrollY);
     pendingScroll.current = scroll;
-    setNav((cur) => ({ ...cur, event: null, ...next }));
+    const merged: Nav = { ...nav, event: null, ...next };
+    if (push) { try { window.history.pushState(null, '', pageUrl(id, model && me != null ? meParam : initial.me, merged)); } catch { /* sandboxed */ } }
+    setNav(merged);
   };
   useLayoutEffect(() => {
     const mode = pendingScroll.current;
@@ -228,11 +250,13 @@ export default function MatchPage() {
 
   /** Clicks on moments so far: each one scrolls to its event once, even after the mark was cleared. */
   const clicks = useRef(0);
-  const openMoment = (k: KeyMoment, from?: { surface: 'summary' | 'feed' | 'review'; rank: number; filter?: MomentFilter }) => {
+  const markMoment = (k: KeyMoment) => {
     clicks.current += 1;
     setFocus({ time: k.target.time, until: k.followUntil, kind: k.kind, n: clicks.current });
-    navigate({ tab: 'analysis', section: k.target.slide }, 'top', true);
-    setNav((cur) => ({ ...cur, event: k.id }));
+  };
+  const openMoment = (k: KeyMoment, from?: { surface: 'summary' | 'feed' | 'review'; rank: number; filter?: MomentFilter }, push = true) => {
+    markMoment(k);
+    navigate({ tab: 'analysis', section: k.target.slide, event: k.id }, 'top', true, push);
     if (from) trackEvent('key_moment_opened', { kind: k.kind, surface: from.surface, rank: from.rank, ...(from.filter ? { filter: from.filter } : {}) });
   };
   // a link to a moment (?view=analysis&event=…): open it once its events are known
@@ -242,10 +266,31 @@ export default function MatchPage() {
     const k = id && summary?.events.find((e) => e.id === id);
     if (!k) return;
     pendingEvent.current = null;
-    openMoment(k);
+    openMoment(k, undefined, false); // the address already says so: no extra history entry
   }, [summary]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Back / Forward: back to the view the address names (its scroll position, its moment marked)
+  const live = useRef({ nav, summary, id });
+  live.current = { nav, summary, id };
+  useEffect(() => {
+    const onPop = () => {
+      const r = readParams();
+      if (r.id && r.id !== live.current.id) { setText(String(r.id)); setId(r.id); }
+      scrollMem.current.set(navKey(live.current.nav), window.scrollY);
+      const k = r.nav.event ? live.current.summary?.events.find((e) => e.id === r.nav.event) : null;
+      if (k) markMoment(k); else setFocus(null);
+      pendingScroll.current = k ? 'top' : 'restore';
+      setNav(r.nav);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /** Another match: back to its Overview, nothing remembered from the last one. */
-  const resetNav = () => { scrollMem.current.clear(); pendingEvent.current = null; setNav(NAV0); setFeedUi(FEED_UI); };
+  const resetNav = (next: number) => {
+    scrollMem.current.clear(); pendingEvent.current = null; setNav(NAV0); setFeedUi(FEED_UI); setSearchOpen(false);
+    // another match is another page: Back returns to the previous one
+    try { window.history.pushState(null, '', pageUrl(next, null, NAV0)); } catch { /* sandboxed */ }
+  };
 
   // personal match review: the chosen player's own previous games on this hero
   // (one request per player + hero, cached; none for a private profile)
@@ -362,7 +407,7 @@ export default function MatchPage() {
     setInputError(!next);
     if (!next) return;
     setPickedSlot(null);
-    if (next !== id) resetNav();
+    if (next !== id) resetNav(next); else setSearchOpen(false);
     openedVia.current = 'input';
     if (next === id) setNonce((n) => n + 1); else setId(next);
   }
@@ -372,7 +417,7 @@ export default function MatchPage() {
     setText(String(matchId));
     setInputError(false);
     setPickedSlot(null);
-    if (matchId !== id) resetNav();
+    if (matchId !== id) resetNav(matchId); else setSearchOpen(false);
     openedVia.current = 'recent';
     setMeParam(String(accountId));
     try { localStorage.setItem(ME_KEY, String(accountId)); } catch { /* ignore */ }
@@ -406,7 +451,9 @@ export default function MatchPage() {
 
   const heroOf = useMemo(() => (p: { heroId: number }) => heroById?.get(p.heroId), [heroById]);
   const site = typeof window !== 'undefined' ? window.location.host : 'lastpick';
-  const shareUrl = id ? `${window.location.origin}/?match=${id}${me != null && meParam ? `&me=${meParam}` : ''}${i18n.lang === 'ru' ? '&lang=ru' : ''}` : '';
+  const shareMe = me != null && meParam ? meParam : null;
+  const shareUrl = id ? shareLink(id, shareMe, i18n.lang, null) : '';
+
 
   const openDraft = useMemo(() => {
     if (!model || me == null || !analysis || !hasRealDraft(model)) return null;
@@ -453,11 +500,8 @@ export default function MatchPage() {
     });
   }, [shownMatch]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return (
-    <div className="mx-auto w-full min-w-0 max-w-4xl">
-      <section className="panel p-4 sm:p-6">
-        <h2 className="font-display text-[20px] font-bold leading-6 text-ink">{t('match.title')}</h2>
-        <p className="mt-1 text-[14px] leading-5 text-muted">{t('match.lead')}</p>
+  const searchForm = (
+    <>
         <form onSubmit={submit} className="mt-3 flex gap-2">
           <input
             value={text}
@@ -473,7 +517,20 @@ export default function MatchPage() {
         </form>
         {inputError && <p className="mt-2 text-[13px] text-neg" role="alert">{t('match.badInput')}</p>}
         <MyMatches heroById={heroById} current={id} onPick={pickMine} />
-      </section>
+    </>
+  );
+  const shown = model && ctx && !waiting ? model : null;
+
+  return (
+    <div className="mx-auto w-full min-w-0 max-w-4xl">
+      {/* no match on screen yet: the search is the page */}
+      {!shown && (
+        <section className="panel p-4 sm:p-6">
+          <h2 className="font-display text-[20px] font-bold leading-6 text-ink">{t('match.title')}</h2>
+          <p className="mt-1 text-[14px] leading-5 text-muted">{t('match.lead')}</p>
+          {searchForm}
+        </section>
+      )}
 
       {(load.kind === 'loading' || (id && !heroById && load.kind !== 'error')) && (
         <div className="mt-8 flex justify-center"><DiamondLoader label={t('match.loading')} /></div>
@@ -495,22 +552,29 @@ export default function MatchPage() {
         const personal = reviewState?.kind === 'ready' && reviewState.review.kind === 'personal' ? reviewState.review : null;
         const toWho = () => document.getElementById('match-who')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         const current = sections.find((s) => s.id === section) ?? null;
+        /** The link to where the viewer is now: the tab, the section, the opened moment. */
+        const viewUrl = nav.tab !== 'overview' ? shareLink(model.id, shareMe, i18n.lang, { ...nav, section }) : null;
         const tabCount: Record<Tab, number | null> = { overview: null, moments: summary?.feed.length || null, analysis: sections.length || null };
         return (
           <div className="mt-4">
-            {/* the match: score line, share, whose eyes */}
+            {/* the match: one card — the score, its state, share, whose eyes; the search folded in */}
             <section className="panel p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="label">{t('match.title')} · #{model.id}</div>
-                  <div className="tnum mt-1 flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold text-ink sm:text-[16px]">
-                    <span className={model.radiantWin ? 'text-pos' : 'text-muted'}>{t('match.radiant')}</span>
-                    <span className="font-display text-[18px] font-bold">{model.radiantScore} : {model.direScore}</span>
-                    <span className={!model.radiantWin ? 'text-neg' : 'text-muted'}>{t('match.dire')}</span>
-                    <span className="text-[13px] font-medium text-muted">· {clock(model.duration)}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-display text-[17px] font-bold leading-6 text-ink">{t('match.card', { id: model.id })}</h2>
+                    <span className={`badge !text-[11px] ${model.parsed ? 'badge-pos' : ''}`}>
+                      {model.parsed ? t('match.state.parsed') : parse.kind === 'polling' ? t('match.state.parsing') : t('match.state.basic')}
+                    </span>
                   </div>
+                  <div className="tnum mt-1 flex flex-wrap items-baseline gap-x-1.5 text-[13px] font-semibold text-ink sm:gap-x-2 sm:text-[16px]">
+                    <span className={model.radiantWin ? 'text-pos' : 'text-muted'}>{t('match.radiant')}</span>
+                    <span className="whitespace-nowrap font-display text-[17px] font-bold sm:text-[18px]">{model.radiantScore} : {model.direScore}</span>
+                    <span className={!model.radiantWin ? 'text-neg' : 'text-muted'}>{t('match.dire')}</span>
+                  </div>
+                  <div className="mt-0.5 truncate text-[12px] text-muted"><b className="tnum font-semibold text-ink">{clock(model.duration)}</b> · {metaLine(ctx).replace(/^[^·]*·\s*/, '')}</div>
                 </div>
-                <ShareMenu compact all={slides} section={nav.tab === 'analysis' ? current?.blocks ?? null : null} matchId={model.id} shareUrl={shareUrl} />
+                <ShareMenu compact all={slides} section={nav.tab === 'analysis' ? current?.blocks ?? null : null} matchId={model.id} shareUrl={shareUrl} viewUrl={viewUrl} viewIsMoment={!!nav.event && nav.tab === 'analysis'} />
               </div>
 
               <div id="match-who" className="mt-3 scroll-mt-28">
@@ -526,13 +590,17 @@ export default function MatchPage() {
                     return (
                       <button key={p.slot} type="button" role="radio" aria-checked={me === p.slot} onClick={() => chooseMe(p.slot)}
                         title={p.name ? `${name} · ${p.name}` : name} aria-label={name}
-                        className={`h-8 w-8 flex-none overflow-hidden rounded-md border-b-2 sm:h-10 sm:w-10 ${p.radiant ? 'border-pos' : 'border-neg'} ${me === p.slot ? 'ring-2 ring-accent' : me == null ? '' : 'opacity-50 hover:opacity-100'} ${p.slot === 5 ? 'ml-2 sm:ml-3' : ''}`}>
+                        className={`aspect-square min-w-0 max-w-10 flex-1 overflow-hidden rounded-md border-b-2 ${p.radiant ? 'border-pos' : 'border-neg'} ${me === p.slot ? 'ring-2 ring-accent' : me == null ? '' : 'opacity-50 hover:opacity-100'} ${p.slot === 5 ? 'ml-2 sm:ml-3' : ''}`}>
                         {h && <HeroPortrait hero={h} fill />}
                       </button>
                     );
                   })}
                 </div>
               </div>
+
+              <button type="button" onClick={() => setSearchOpen((v) => !v)} aria-expanded={searchOpen}
+                className="btn btn-ghost btn-sm mt-3 w-full">{searchOpen ? t('match.hideSearch') : <>{t('match.another')} <span aria-hidden="true">+</span></>}</button>
+              {searchOpen && <div className="fade-up">{searchForm}</div>}
             </section>
 
             {!model.parsed && (
@@ -570,7 +638,7 @@ export default function MatchPage() {
             <div key={nav.tab} className="tab-in mt-4 grid grid-cols-[minmax(0,1fr)] gap-4">
               {nav.tab === 'overview' && summary && (
                 <>
-                  <MatchResult m={model} me={me} heroOf={heroOfSlot} meta={metaLine(ctx)} turbo={ctx.turbo} />
+                  <MatchResult m={model} me={me} heroOf={heroOfSlot} turbo={ctx.turbo} />
                   <SummaryBlock overview={summary.overview} />
                   <section className="panel p-4 sm:p-6" aria-labelledby="yours-title">
                     <h2 id="yours-title" className="label mb-2">{t('summary.yours')}</h2>

@@ -12,15 +12,15 @@ import { clock, kGold, momentText, momentTitle, type MomentView } from './moment
  * personal part (the review card) sits between them in MatchPage.
  */
 
-/** 01 · the result: who won, the score, the length, both line-ups. */
-export function MatchResult({ m, me, heroOf, meta, turbo }: {
-  m: MatchModel; me: number | null; heroOf: (slot: number) => Hero | undefined; meta: string; turbo: boolean;
+/** 01 · the line-ups (the score and the length are in the match card above, not repeated here). */
+export function MatchResult({ m, me, heroOf, turbo }: {
+  m: MatchModel; me: number | null; heroOf: (slot: number) => Hero | undefined; turbo: boolean;
 }) {
   const i18n = useI18n();
   const { t } = i18n;
   const team = (radiant: boolean) => t(radiant ? 'match.radiant' : 'match.dire');
   const mine = me != null ? m.players[me] : null;
-  const won = mine ? mine.radiant === m.radiantWin : null;
+  const myHero = mine ? heroOf(mine.slot) : undefined;
   const line = (radiant: boolean) => {
     const ps = m.players.filter((p) => p.radiant === radiant);
     return (
@@ -41,24 +41,18 @@ export function MatchResult({ m, me, heroOf, meta, turbo }: {
     );
   };
   return (
-    <section className="panel p-4 sm:p-6" aria-labelledby="result-title">
-      <div className="label truncate">{meta}</div>
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div>
-          <h2 id="result-title" className={`font-display text-[24px] font-bold leading-7 sm:text-[28px] sm:leading-8 ${won === true ? 'text-pos' : won === false ? 'text-neg' : 'text-ink'}`}>
-            {won === null ? t('ov.won', { team: team(m.radiantWin) }) : t(won ? 'ov.victory' : 'ov.defeat')}
-          </h2>
-          {mine && <p className="mt-0.5 text-[13px] text-muted">{t('ov.as', { hero: (() => { const h = heroOf(mine.slot); return h ? i18n.heroName(h) : `#${mine.heroId}`; })(), team: team(mine.radiant) })}</p>}
-        </div>
-        <div className="tnum flex items-baseline gap-3 font-display font-bold">
-          <span className={`text-[32px] leading-none ${m.radiantWin ? 'text-pos' : 'text-muted'}`}>{m.radiantScore}</span>
-          <span className="text-[18px] text-muted">:</span>
-          <span className={`text-[32px] leading-none ${!m.radiantWin ? 'text-neg' : 'text-muted'}`}>{m.direScore}</span>
-          <span className="ml-2 font-sans text-[14px] font-semibold text-muted">{clock(m.duration)}</span>
-        </div>
+    <section className="panel p-4 sm:p-5" aria-labelledby="result-title">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id="result-title" className="label">{t('ov.lineups')}</h2>
+        {mine && (
+          <span className="text-[13px] text-muted">
+            <b className={mine.radiant === m.radiantWin ? 'text-pos' : 'text-neg'}>{t(mine.radiant === m.radiantWin ? 'ov.victory' : 'ov.defeat')}</b>
+            {' · '}{t('ov.as', { hero: myHero ? i18n.heroName(myHero) : `#${mine.heroId}`, team: team(mine.radiant) })}
+          </span>
+        )}
       </div>
       {turbo && <p className="notice mt-3 !text-[12px] !leading-4">{t('turbo.matchNote')}</p>}
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:gap-5">{line(true)}{line(false)}</div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 sm:gap-5">{line(true)}{line(false)}</div>
     </section>
   );
 }
