@@ -2,6 +2,8 @@
 
 *Win the draft before the game starts.* Not affiliated with Valve.
 
+> **Proprietary — all rights reserved.** This code is visible but not open source: no permission is given to copy, deploy or reuse it, in whole or in part. See [LICENSE](LICENSE).
+
 A counterpick tool for Dota 2: pick the enemy heroes and get the heroes that statistically perform best against that draft. Matchup statistics are aggregated from STRATZ rank-bracket data (calibrated ranks: Herald through Immortal), and you can pick your rank bracket — counters differ a lot between Herald and Divine+; hero metadata comes from OpenDota.
 
 **Only the last 30 days of the current patch are counted.** The statistics window slides every day: each daily refresh drops the oldest day and adds the newest one. Matches from before the latest patch are cut off, so two metas are never mixed after a balance patch (during the first 7 days of a new patch the window is the last 7 days, with pre-patch days at a quarter weight). Deploys to Vercel as a static Vite app.
