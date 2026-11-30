@@ -6,8 +6,8 @@
  * before any JavaScript: the Russian version needs its own <head> — title,
  * description, canonical, hreflang, Open Graph locale, JSON-LD — and its own
  * crawlable text (H1, a paragraph, links) inside #root, which React replaces
- * when it starts. The Russian page is `/?lang=ru` (the app's own language
- * switch); vercel.json serves ru.html for it and en.html for everything else.
+ * when it starts. The Russian page is `/ru/` (each language has its own
+ * address); vercel.json serves ru.html there and en.html at the root.
  * dist/index.html is removed so the rewrite is never bypassed by the file.
  */
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
@@ -17,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const SITE = 'https://lastpick.pro';
-export const URLS = { en: `${SITE}/`, ru: `${SITE}/?lang=ru` };
+export const URLS = { en: `${SITE}/`, ru: `${SITE}/ru/` };
 
 export const SEO = {
   en: {
@@ -26,7 +26,7 @@ export const SEO = {
     description: 'Analyze your Dota 2 matches, discover hero counters, compare players and improve your gameplay with LastPick.',
     h1: 'Your Personal Dota 2 Analytics Platform',
     lead: 'Counterpicks for every role and rank, match analysis with key moments, player comparison and profiles — from fresh public matches.',
-    links: [['Features', '/features'], ['Counter picks', '/counter-picks'], ['Match analysis', '/match-analysis'], ['Player comparison', '/player-comparison'], ['Player stats', '/player-stats'], ['Русская версия', '/?lang=ru']],
+    links: [['Features', '/features'], ['Counter picks', '/counter-picks'], ['Match analysis', '/match-analysis'], ['Player comparison', '/player-comparison'], ['Player stats', '/player-stats'], ['Русская версия', '/ru/']],
   },
   ru: {
     locale: 'ru_RU',
@@ -34,7 +34,7 @@ export const SEO = {
     description: 'Анализируй матчи Dota 2, изучай статистику игроков, находи контрпики и улучшай свою игру с LastPick.',
     h1: 'Твой персональный помощник в Dota 2',
     lead: 'Контрпики под каждую роль и ранг, разбор матчей с ключевыми моментами, сравнение игроков и профили — по свежим публичным матчам.',
-    links: [['Возможности', '/features?lang=ru'], ['Контрпики', '/counter-picks?lang=ru'], ['Анализ матча', '/match-analysis?lang=ru'], ['Сравнение игроков', '/player-comparison?lang=ru'], ['Статистика игрока', '/player-stats?lang=ru'], ['English version', '/']],
+    links: [['Возможности', '/ru/features'], ['Контрпики', '/ru/counter-picks'], ['Анализ матча', '/ru/match-analysis'], ['Сравнение игроков', '/ru/player-comparison'], ['Статистика игрока', '/ru/player-stats'], ['English version', '/']],
   },
 };
 

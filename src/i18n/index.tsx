@@ -10,10 +10,21 @@ const STORAGE_KEY = 'dda.lang';
 /** Languages whose speakers overwhelmingly use the Russian Dota community. */
 const RU_LOCALES = /^(ru|uk|be|kk|ky|uz|tg|hy|az|ka)\b/i;
 
-/** URL `?lang=` → stored choice → browser language → English. */
-export function detectLang(search: string, stored: string | null, browserLangs: readonly string[]): Lang {
+/**
+ * Each language has its own address: Russian under /ru/, English at the root
+ * (search engines index them as two pages). The app lives at the root of each.
+ */
+export const langPath = (lang: Lang) => (lang === 'ru' ? '/ru/' : '/');
+/** /ru, /ru/, /ru/… → Russian; anything else says nothing. */
+export const pathLang = (pathname: string): Lang | null => (/^\/ru(\/|$)/.test(pathname) ? 'ru' : null);
+/** The app's own pages: the root of each language (the public pages are static HTML). */
+const isAppRoot = (pathname: string) => pathname === '/' || pathname === '/ru' || pathname === '/ru/';
+
+/** URL `?lang=` (old links) → the /ru/ path → stored choice → browser language → English. */
+export function detectLang(search: string, stored: string | null, browserLangs: readonly string[], pathname = '/'): Lang {
   const fromUrl = new URLSearchParams(search).get('lang');
   if (fromUrl === 'ru' || fromUrl === 'en') return fromUrl;
+  if (pathLang(pathname)) return 'ru';
   if (stored === 'ru' || stored === 'en') return stored;
   return browserLangs.some((l) => RU_LOCALES.test(l)) ? 'ru' : 'en';
 }
@@ -22,7 +33,7 @@ function initialLang(): Lang {
   try {
     let stored: string | null = null;
     try { stored = localStorage.getItem(STORAGE_KEY); } catch { /* storage blocked */ }
-    return detectLang(window.location.search, stored, navigator.languages ?? [navigator.language]);
+    return detectLang(window.location.search, stored, navigator.languages ?? [navigator.language], window.location.pathname);
   } catch {
     return 'en';
   }
@@ -119,6 +130,24 @@ const ROLES_RU: Record<string, string> = {
   Jungler: 'Лесник',
 };
 
+/**
+ * The address follows the language: /ru/… for Russian, the root for English,
+ * no `lang` parameter (old ?lang=ru links are redirected by the server; one
+ * left in the address is dropped). Only on the app's own root.
+ */
+export function syncLangUrl(lang: Lang) {
+  try {
+    const { pathname, search, hash } = window.location;
+    if (!isAppRoot(pathname)) return;
+    const p = new URLSearchParams(search);
+    const hadLang = p.has('lang');
+    p.delete('lang');
+    if (!hadLang && (pathname === langPath(lang) || (lang === 'en' && pathname === '/'))) return;
+    const qs = p.toString().replace(/%2C/gi, ',').replace(/(match|profile)=(&|$)/g, '$1$2');
+    window.history.replaceState(window.history.state, '', `${langPath(lang)}${qs ? `?${qs}` : ''}${hash}`);
+  } catch { /* sandboxed */ }
+}
+
 const I18nContext = createContext<I18n>(makeI18n('en', () => {}));
 
 export function I18nProvider({ children, initial }: { children: ReactNode; initial?: Lang }) {
@@ -129,6 +158,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
   }, []);
   useEffect(() => {
     document.documentElement.lang = lang;
+    syncLangUrl(lang);
   }, [lang]);
   const value = useMemo(() => makeI18n(lang, setLang), [lang, setLang]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import heroesRaw from '../../public/data/heroes.json';
 import type { CandidateScore, Hero } from '../types';
 import { searchHeroes } from '../data/heroes';
 import { HERO_NAMES_RU } from './heroNamesRu';
 import { STRINGS } from './strings';
-import { detectLang, explainCandidate, heroDisplayName, ruPlural, type I18n } from './index';
+import { detectLang, explainCandidate, heroDisplayName, langPath, pathLang, ruPlural, syncLangUrl, type I18n } from './index';
 import { buildDraftSearch, parseDraftUrl } from '../data/draftUrl';
 
 const heroes = (heroesRaw as unknown as Omit<Hero, 'nameRu'>[]).map((h) => ({
@@ -113,11 +113,44 @@ describe('detectLang', () => {
     expect(detectLang('?lang=fr', null, [])).toBe('en');
   });
 
-  it('a shared Russian link keeps lang=ru', () => {
-    const search = buildDraftSearch('', { enemies: [13], position: 'all', rank: 'ALL', lang: 'ru' });
-    expect(search).toBe('?enemy=13&lang=ru');
-    expect(detectLang(search, null, ['en-US'])).toBe('ru');
+  it('the language is the path: /ru/… is Russian whatever the browser or the stored choice; old ?lang= links still win', () => {
+    expect(detectLang('', 'en', ['en-US'], '/ru/')).toBe('ru');
+    expect(detectLang('?match=1', null, ['de-DE'], '/ru')).toBe('ru');
+    expect(detectLang('', null, ['en-US'], '/')).toBe('en');
+    expect(detectLang('?lang=en', null, [], '/ru/')).toBe('en');
+    expect(langPath('ru')).toBe('/ru/');
+    expect(langPath('en')).toBe('/');
+    expect(pathLang('/ru/features')).toBe('ru');
+    expect(pathLang('/rules')).toBeNull();
+  });
+
+  it('a shared Russian draft link carries the language in its path, not a parameter', () => {
+    const search = buildDraftSearch('?lang=ru', { enemies: [13], position: 'all', rank: 'ALL', lang: 'ru' });
+    expect(search).toBe('?enemy=13');
+    expect(detectLang(search, null, ['en-US'], '/ru/')).toBe('ru');
     expect(parseDraftUrl(search).enemies).toEqual([13]);
+  });
+
+  describe('the address follows the language', () => {
+    // a minimal browser address (the tests run without a DOM)
+    let url = new URL('https://lastpick.pro/');
+    const fake = {
+      get location() { return { pathname: url.pathname, search: url.search, hash: url.hash }; },
+      history: { state: null, replaceState: (_s: unknown, _t: string, next: string) => { url = new URL(next, url); } },
+    };
+    beforeEach(() => { vi.stubGlobal('window', fake); });
+    afterEach(() => { vi.unstubAllGlobals(); });
+    const at = (next: string) => { url = new URL(next, 'https://lastpick.pro'); };
+    const now = () => `${url.pathname}${url.search}`;
+    it('Russian moves the app to /ru/, English to the root; ?lang= is dropped; the rest of the address stays', () => {
+      at('/?match=9104712429&lang=ru'); syncLangUrl('ru'); expect(now()).toBe('/ru/?match=9104712429');
+      at('/ru/?profile'); syncLangUrl('en'); expect(now()).toBe('/?profile');
+      at('/ru/?enemy=1,2'); syncLangUrl('ru'); expect(now()).toBe('/ru/?enemy=1,2');
+      at('/?lang=en'); syncLangUrl('en'); expect(now()).toBe('/');
+    });
+    it('never touches a page outside the app root', () => {
+      at('/features?x=1'); syncLangUrl('ru'); expect(now()).toBe('/features?x=1');
+    });
   });
 });
 

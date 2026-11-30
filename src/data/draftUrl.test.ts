@@ -80,8 +80,8 @@ describe('buildDraftSearch', () => {
 });
 
 describe('lang in the link', () => {
-  it('keeps lang=ru, drops lang for English', () => {
-    expect(buildDraftSearch('?lang=en', { enemies: [1], position: 'all', rank: 'ALL', lang: 'ru' })).toBe('?enemy=1&lang=ru');
+  it('no lang parameter in either language: the language is the path (/ru/)', () => {
+    expect(buildDraftSearch('?lang=en', { enemies: [1], position: 'all', rank: 'ALL', lang: 'ru' })).toBe('?enemy=1');
     expect(buildDraftSearch('?lang=ru', { enemies: [1], position: 'all', rank: 'ALL', lang: 'en' })).toBe('?enemy=1');
   });
 });

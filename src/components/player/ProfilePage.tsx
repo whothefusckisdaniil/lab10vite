@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useI18n } from '../../i18n';
+import { langPath, useI18n } from '../../i18n';
 import type { StringKey } from '../../i18n/strings';
 import type { Hero } from '../../types';
 import { loadBracketTables, loadDataset, type Dataset } from '../../data/dataset';
@@ -644,7 +644,7 @@ export default function ProfilePage({ onRank, rankOptions, onUsePool }: { onRank
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button type="button" disabled={share === 'making' || !meta} onClick={() => exportCard('story')} className="btn btn-accent btn-sm">{t('profile.share.story')}</button>
                   <button type="button" disabled={share === 'making' || !meta} onClick={() => exportCard('post')} className="btn btn-ghost btn-sm">{t('profile.share.post')}</button>
-                  <button type="button" onClick={() => copy(`${window.location.origin}/${i18n.lang === 'ru' ? '?lang=ru' : ''}`, 'copied')} className="btn btn-ghost btn-sm">{t('profile.share.link')}</button>
+                  <button type="button" onClick={() => copy(`${window.location.origin}${langPath(i18n.lang)}`, 'copied')} className="btn btn-ghost btn-sm">{t('profile.share.link')}</button>
                   <button type="button" onClick={() => setShare('warnMe')} className="btn btn-ghost btn-sm">{t('profile.share.linkMe')}</button>
                 </div>
                 <div aria-live="polite">
@@ -654,7 +654,7 @@ export default function ProfilePage({ onRank, rankOptions, onUsePool }: { onRank
                   {share === 'warnMe' && (
                     <div className="notice mt-3 flex-col !items-start gap-2">
                       <span className="text-ink">{t('profile.share.linkMeWarn')}</span>
-                      <button type="button" onClick={() => copy(`${window.location.origin}/?player=${profile.id}${i18n.lang === 'ru' ? '&lang=ru' : ''}`, 'copiedMe')} className="btn btn-accent btn-sm">{t('profile.share.linkMe')}</button>
+                      <button type="button" onClick={() => copy(`${window.location.origin}${langPath(i18n.lang)}?player=${profile.id}`, 'copiedMe')} className="btn btn-accent btn-sm">{t('profile.share.linkMe')}</button>
                     </div>
                   )}
                 </div>

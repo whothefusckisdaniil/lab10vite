@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useI18n } from '../../i18n';
+import { langPath, useI18n } from '../../i18n';
 import type { StringKey } from '../../i18n/strings';
 import type { Hero, MatchupRow } from '../../types';
 import {
@@ -97,9 +97,8 @@ function writeParams(id: number | null, me: string | null, nav: Nav) {
 function shareLink(id: number, me: string | null, lang: string, nav: Nav | null): string {
   const p = new URLSearchParams({ match: String(id) });
   if (me) p.set('me', me);
-  if (lang === 'ru') p.set('lang', 'ru');
   if (nav) setNavParams(p, nav);
-  return `${window.location.origin}/?${p.toString()}`;
+  return `${window.location.origin}${langPath(lang === 'ru' ? 'ru' : 'en')}?${p.toString()}`;
 }
 
 function storedMe(): string | null {
@@ -511,7 +510,7 @@ export default function MatchPage() {
         rank: lobbyBracket(model) ?? 'ALL',
         lang: i18n.lang,
       });
-      window.location.assign(`/${search}`);
+      window.location.assign(`${langPath(i18n.lang)}${search}`);
     };
   }, [model, me, analysis, i18n.lang]);
 

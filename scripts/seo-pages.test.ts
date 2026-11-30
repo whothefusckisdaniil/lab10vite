@@ -51,14 +51,22 @@ describe('per-language entry pages', () => {
 
 describe('serving and crawling', () => {
   const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
-  it('?lang=ru gets the Russian page before the catch-all; nothing serves index.html', () => {
-    const app = vercel.rewrites.slice(-2);
-    const [ru, rest] = app;
-    expect(ru).toMatchObject({ has: [{ type: 'query', key: 'lang', value: 'ru' }], destination: '/ru.html' });
-    expect(rest.destination).toBe('/en.html');
+  it('each language has its own address: /ru/ gets the Russian page, / the English one; nothing serves index.html', () => {
+    const [ru, rest] = vercel.rewrites.slice(-2);
+    expect(ru).toEqual({ source: '/ru/', destination: '/ru.html' });
+    expect(rest).toEqual({ source: '/', destination: '/en.html' });
     expect(JSON.stringify(vercel.rewrites)).not.toContain('index.html');
-    // the app answers the root only (every app page is "/?…"); any other address is a real 404
-    for (const r of app) expect(r.source).toBe('/');
+    // the language is the path, never a parameter that decides what is served
+    expect(JSON.stringify(vercel.rewrites)).not.toContain('"query"');
+  });
+  it('old ?lang=ru links and /en/ go to the right address (301)', () => {
+    const r = vercel.redirects as { source: string; has?: { key: string; value: string }[]; destination: string; statusCode: number }[];
+    const find = (source: string, lang?: boolean) => r.find((x) => x.source === source && !!x.has?.some((h) => h.key === 'lang') === !!lang);
+    expect(find('/', true)).toMatchObject({ destination: '/ru/', statusCode: 301 });
+    expect(find('/(features|counter-picks|match-analysis|player-comparison|player-stats)', true)).toMatchObject({ destination: '/ru/$1', statusCode: 301 });
+    expect(find('/ru')).toMatchObject({ destination: '/ru/', statusCode: 301 });
+    expect(find('/en/')).toMatchObject({ destination: '/', statusCode: 301 });
+    expect(find('/en/(features|counter-picks|match-analysis|player-comparison|player-stats)')).toMatchObject({ destination: '/$1', statusCode: 301 });
   });
   it('robots.txt allows the site, hides the API and names the sitemap; the sitemap lists both versions', () => {
     const robots = readFileSync('public/robots.txt', 'utf8');
@@ -67,7 +75,9 @@ describe('serving and crawling', () => {
     expect(robots).toContain('Sitemap: https://lastpick.pro/sitemap.xml');
     const map = sitemap();
     expect(map).toContain(`<loc>${URLS.en}</loc>`);
-    expect(map).toContain(`<loc>${URLS.ru.replace('?', '?')}</loc>`);
+    expect(map).toContain(`<loc>${URLS.ru}</loc>`);
+    expect(URLS.ru).toBe('https://lastpick.pro/ru/');
+    expect(map).not.toContain('?lang=');
     for (const slug of SLUGS) for (const lang of ['en', 'ru']) expect(map).toContain(`<loc>${absUrl(slug, lang)}</loc>`);
     expect(map.match(/<loc>/g)).toHaveLength(2 + SLUGS.length * 2);
   });
@@ -103,7 +113,7 @@ describe('public pages about each tool', () => {
       // every internal link of a Russian page stays Russian — except the switch to English
       if (lang === 'ru') for (const m of html.matchAll(/<a [^>]*>/g)) {
         const href = /href="(\/[^"]*)"/.exec(m[0])?.[1];
-        if (href && !m[0].includes('hreflang="en"')) expect(href, `${slug}: ${href}`).toMatch(/lang=ru/);
+        if (href && !m[0].includes('hreflang="en"')) expect(href, `${slug}: ${href}`).toMatch(/^\/ru\//);
       }
     }
   });
@@ -127,7 +137,7 @@ describe('public pages about each tool', () => {
     const v = JSON.parse(readFileSync('vercel.json', 'utf8'));
     const [ru, en] = v.rewrites;
     for (const slug of SLUGS as string[]) { expect(ru.source).toContain(slug); expect(en.source).toContain(slug); }
-    expect(ru).toMatchObject({ has: [{ type: 'query', key: 'lang', value: 'ru' }], destination: '/pages/ru/$1.html' });
+    expect(ru).toMatchObject({ source: expect.stringMatching(/^\/ru\//), destination: '/pages/ru/$1.html' });
     expect(en.destination).toBe('/pages/en/$1.html');
   });
 });

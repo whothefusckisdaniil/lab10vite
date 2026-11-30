@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useI18n } from '../../i18n';
+import { langPath, useI18n } from '../../i18n';
 import type { StringKey } from '../../i18n/strings';
 import type { Hero } from '../../types';
 import type { PersonalReview } from '../../match/review';
@@ -27,7 +27,7 @@ export function TrackFocusButton({ review, accountId, gameMode, matchId, heroByI
   const candidate = goalFromReview(review, { accountId, gameMode, matchId, now: Date.now() });
   if (!candidate) return null;
   const heroName = (id: number) => { const h = heroById?.get(id); return h ? i18n.heroName(h) : `#${id}`; };
-  const profileHref = `/?player=${accountId}${i18n.lang === 'ru' ? '&lang=ru' : ''}`;
+  const profileHref = `${langPath(i18n.lang)}?player=${accountId}`;
 
   if (active && sameFocus(active, candidate)) {
     return (

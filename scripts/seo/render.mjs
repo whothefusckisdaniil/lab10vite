@@ -5,13 +5,14 @@ import { PAGES, SLUGS, UI } from './content.mjs';
 /**
  * Static HTML for the public pages — no app code, nothing to run: crawlers
  * and people get the same text instantly. One file per page and language;
- * vercel.json serves /<slug> (English) and /<slug>?lang=ru (Russian).
+ * vercel.json serves /<slug> (English) and /ru/<slug> (Russian).
  */
 export const SITE = 'https://lastpick.pro';
-export const pageUrl = (slug, lang) => `${slug ? `/${slug}` : '/'}${lang === 'ru' ? '?lang=ru' : ''}`;
+/** Each language has its own path: /ru/… for Russian, the root for English. */
+export const pageUrl = (slug, lang) => `${lang === 'ru' ? '/ru' : ''}/${slug ?? ''}`;
 export const absUrl = (slug, lang) => `${SITE}${pageUrl(slug, lang)}`;
-/** A link to the app, in the page's language (the app's own pages take ?lang=ru too). */
-const appLink = (href, lang) => (lang === 'ru' && !href.includes('lang=') ? `${href}${href.includes('?') ? '&' : '?'}lang=ru` : href);
+/** A link into the app ("/", "/?match", "/?profile"), in the page's language: the app lives at /ru/ for Russian. */
+const appLink = (href, lang) => (lang === 'ru' ? `/ru${href}` : href);
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -39,7 +40,7 @@ export function renderPage(slug, lang, shotsDir) {
   const p = PAGES[slug][lang];
   const ui = UI[lang];
   const other = lang === 'en' ? 'ru' : 'en';
-  const home = lang === 'ru' ? '/?lang=ru' : '/';
+  const home = pageUrl(null, lang);
 
   const ld = [
     { '@context': 'https://schema.org', '@type': 'WebPage', name: p.title, description: p.description, url: absUrl(slug, lang), inLanguage: lang, isPartOf: { '@type': 'WebSite', name: 'LastPick', url: `${SITE}/` } },

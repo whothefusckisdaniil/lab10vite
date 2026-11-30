@@ -103,8 +103,7 @@ export function buildDraftSearch(
   if (state.position !== 'all') params.set('pos', state.position);
   const slug = RANK_SLUGS[state.rank];
   if (slug) params.set('rank', slug);
-  // Russian is kept in the link so a shared draft opens in Russian; English is the default.
-  if (state.lang === 'ru') params.set('lang', 'ru');
+  // the language is the path (/ru/), not a parameter
   // URLSearchParams encodes ',' as %2C; keep the ids human-readable in shared links.
   const qs = params.toString().replace(/%2C/gi, ',');
   return qs ? `?${qs}` : '';

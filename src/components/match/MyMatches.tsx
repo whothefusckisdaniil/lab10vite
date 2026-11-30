@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useI18n } from '../../i18n';
+import { langPath, useI18n } from '../../i18n';
 import type { StringKey } from '../../i18n/strings';
 import type { Hero } from '../../types';
 import { fetchRecent } from '../../player/api';
@@ -48,7 +48,7 @@ export function MyMatches({ heroById, current, onPick }: {
     return (
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-line-2 px-3 py-2.5">
         <p className="min-w-0 flex-1 text-[13px] leading-[18px] text-muted">{t('match.recent.connect')}</p>
-        <a href={`/?profile${i18n.lang === 'ru' ? '&lang=ru' : ''}`} className="btn btn-ghost btn-sm">{t('match.recent.connectBtn')} →</a>
+        <a href={`${langPath(i18n.lang)}?profile`} className="btn btn-ghost btn-sm">{t('match.recent.connectBtn')} →</a>
       </div>
     );
   }
