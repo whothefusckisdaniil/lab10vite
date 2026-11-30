@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { reportError } from '../../analytics/errors';
 
 /**
  * A crash inside the match recap (an unexpected OpenDota response, an old
@@ -17,6 +18,7 @@ export class MatchErrorBoundary extends Component<
 
   componentDidCatch(error: unknown) {
     console.error(error);
+    reportError('boundary', error);
   }
 
   private reset = () => {

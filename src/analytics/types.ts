@@ -63,6 +63,17 @@ export interface EventProps {
     /** The feed's filter at the click (surface 'feed' only). */
     filter?: 'all' | 'mine' | 'teamfight' | 'objective' | 'death' | 'economy';
   };
+  /** A code error in the browser (uncaught, an unhandled rejection, a crash an error boundary caught). Words only: no IDs, links or stack. */
+  app_error: {
+    kind: 'error' | 'rejection' | 'boundary';
+    /** The error's class ("TypeError"). */
+    type: string;
+    /** Bundle file and line ("MatchPage-ab12.js:3"). */
+    where: string;
+    page: 'main' | 'match' | 'profile';
+    /** The message with digits, links and quoted values cut, ≤ 40 characters. */
+    text: string;
+  };
   /** A link copied or a card image saved / shared — only when it succeeded. */
   share_created: {
     surface: ShareSurface;

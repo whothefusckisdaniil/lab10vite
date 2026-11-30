@@ -1,0 +1,34 @@
+name: Uptime
+
+# Every 3 hours (GitHub may start it late): the site answers, the server has its
+# session secret and storage, the address is right, the old address redirects.
+# A failure fails the run — GitHub e-mails the repository owner. For minute-level
+# alerts use an external monitor too (README → Monitoring).
+on:
+  schedule:
+    - cron: '41 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Site and API
+        run: |
+          set -eu
+          fail() { echo "::error::$1"; exit 1; }
+          code=$(curl -sS --max-time 30 -o page.html -w '%{http_code}' https://lastpick.pro/) || fail "lastpick.pro did not answer"
+          [ "$code" = 200 ] || fail "lastpick.pro answered $code"
+          grep -q 'LASTPICK' page.html || fail "the page has no LASTPICK"
+          health=$(curl -sS --max-time 30 https://lastpick.pro/api/health) || fail "/api/health did not answer"
+          echo "$health"
+          echo "$health" | grep -q '"session":true' || fail "SESSION_SECRET missing (Steam sign-in broken)"
+          echo "$health" | grep -q '"storage":true' || fail "storage (Upstash) not reachable"
+          echo "$health" | grep -q '"siteUrl":"https://lastpick.pro"' || fail "site URL is not https://lastpick.pro"
+          loc=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code} %{redirect_url}' 'https://lastpick-pro.vercel.app/?match=1')
+          [ "$loc" = "301 https://lastpick.pro/?match=1" ] || fail "old address redirect: $loc"
+          echo "all good"
