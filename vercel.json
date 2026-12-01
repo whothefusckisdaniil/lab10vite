@@ -82,6 +82,44 @@
   ],
   "rewrites": [
     {
+      "source": "/ru/",
+      "has": [
+        {
+          "type": "query",
+          "key": "match"
+        },
+        {
+          "type": "query",
+          "key": "event"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Discordbot|TelegramBot|Twitterbot|facebookexternalhit|Facebot|WhatsApp|Slackbot|LinkedInBot|vkShare|SkypeUriPreview|redditbot|Embedly|Iframely|Mastodon|Pinterestbot|Viber|Snapchat|Bluesky|Cardyb|SignalBot|Line/|KakaoTalk|Applebot|Google-PageRenderer|Yahoo! Slurp|preview).*"
+        }
+      ],
+      "destination": "/api/moment?lang=ru"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "match"
+        },
+        {
+          "type": "query",
+          "key": "event"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Discordbot|TelegramBot|Twitterbot|facebookexternalhit|Facebot|WhatsApp|Slackbot|LinkedInBot|vkShare|SkypeUriPreview|redditbot|Embedly|Iframely|Mastodon|Pinterestbot|Viber|Snapchat|Bluesky|Cardyb|SignalBot|Line/|KakaoTalk|Applebot|Google-PageRenderer|Yahoo! Slurp|preview).*"
+        }
+      ],
+      "destination": "/api/moment?lang=en"
+    },
+    {
       "source": "/ru/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)",
       "destination": "/pages/ru/$1.html"
     },
@@ -236,5 +274,15 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/moment-image.ts": {
+      "includeFiles": "{api/_fonts/**,node_modules/@resvg/resvg-wasm/index_bg.wasm}",
+      "memory": 1024,
+      "maxDuration": 15
+    },
+    "api/moment.ts": {
+      "maxDuration": 10
+    }
+  }
 }

@@ -78,7 +78,7 @@ export interface I18n {
   number: (n: number) => string;
 }
 
-function makeI18n(lang: Lang, setLang: (l: Lang) => void): I18n {
+export function makeI18n(lang: Lang, setLang: (l: Lang) => void = () => {}): I18n {
   const dict = STRINGS[lang];
   const t: I18n['t'] = (key, vars) => format(dict[key] ?? STRINGS.en[key] ?? key, vars);
   return {
