@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetTracking, setProviders } from './index';
-import { feedbackState, flushPending, giveReason, rateNegative, ratePositive, resetFeedback, type FeedbackTarget } from './feedback';
+import { feedbackState, validFeedback, VARIANTS, flushPending, giveReason, rateNegative, ratePositive, resetFeedback, type FeedbackTarget } from './feedback';
 import type { AnalyticsProvider } from './types';
 
 describe('recommendation feedback', () => {
@@ -51,6 +51,17 @@ describe('recommendation feedback', () => {
     ratePositive({ ...focus, key: '9100000002|3' });
     ratePositive(review);
     expect(calls).toHaveLength(3);
+  });
+
+  it('only known values leave: an unknown type, variant or reason is not sent', () => {
+    ratePositive({ type: 'next_focus', variant: 'Some Player Name', key: 'x' });
+    ratePositive({ type: 'other' as never, variant: 'deaths', key: 'x' });
+    rateNegative(focus); giveReason(focus, 'free text' as never);
+    expect(calls).toEqual([]);
+    expect(validFeedback('next_focus', 'deaths', 'positive', 'unclear')).toBe(false); // a reason only with No
+    expect(validFeedback('player_insight', 'kp', 'negative', 'unclear')).toBe(true);
+    expect(validFeedback('toString', 'x', 'positive')).toBe(false);
+    for (const list of Object.values(VARIANTS)) for (const v of list) expect(v.length).toBeLessThanOrEqual(40);
   });
 
   it('nothing is written to the browser', () => {
