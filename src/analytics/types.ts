@@ -8,6 +8,9 @@
 export type PositionProp = 'all' | '1' | '2' | '3' | '4' | '5';
 /** The site's rank group, lower-case ('all', 'herald_guardian', …, 'divine_immortal'). */
 export type RankProp = string;
+/** Match Review → Your Next Focus · Player vs Player → insights · Match Summary → the personal review. */
+export type RecommendationType = 'next_focus' | 'player_insight' | 'match_review';
+export type FeedbackReason = 'wrong_data' | 'missing_context' | 'unclear' | 'irrelevant' | 'other';
 export type ShareSurface = 'draft' | 'match' | 'profile';
 
 export interface EventProps {
@@ -73,6 +76,19 @@ export interface EventProps {
     page: 'main' | 'match' | 'profile';
     /** The message with digits, links and quoted values cut, ≤ 40 characters. */
     text: string;
+  };
+  /**
+   * A rating of one of the site's conclusions (Was this useful? Yes / No + why).
+   * Once per recommendation in a page session. Words only: never the match,
+   * the player, the heroes or a free-text comment.
+   */
+  recommendation_feedback_submitted: {
+    recommendationType: RecommendationType;
+    /** Which conclusion of that type: the focus metric, the verdict, the insight kind. */
+    variant: string;
+    rating: 'positive' | 'negative';
+    /** Why not (negative only; absent when skipped). */
+    reason?: FeedbackReason;
   };
   /** A link copied or a card image saved / shared — only when it succeeded. */
   share_created: {

@@ -13,7 +13,7 @@ describe('event catalogue', () => {
   it('has exactly the product events', () => {
     expect([...EVENT_NAMES].sort()).toEqual([
       'app_error', 'draft_results_viewed', 'hero_build_viewed', 'key_moment_opened', 'match_analysis_loaded',
-      'my_pool_applied', 'player_profile_loaded', 'share_created',
+      'my_pool_applied', 'player_profile_loaded', 'recommendation_feedback_submitted', 'share_created',
     ]);
   });
 

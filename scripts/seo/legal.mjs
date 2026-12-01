@@ -37,7 +37,7 @@ export const LEGAL = {
         ] },
         { h: 'Anonymous statistics', list: [
           'Visits (Vercel Web Analytics): pages viewed, the referring site, country, and the type of device, browser and operating system. No cookies; visitors are not identified.',
-          'Use of features (PostHog, US): which tools were used — for example “counter picks shown for position 2, five enemies” or “a match analysis opened”. Each event has a random ID that exists only while the page is open and is never stored on your device. No Steam or Dota IDs, match IDs, nicknames or heroes of a particular draft are sent. IP addresses are not stored.',
+          'Use of features (PostHog, US): which tools were used — for example “counter picks shown for position 2, five enemies” or “a match analysis opened”. If you answer “Was this useful?” under a recommendation, the event says which kind of recommendation it was, yes or no, and the reason picked from a list — no text, match or player. Each event has a random ID that exists only while the page is open and is never stored on your device. No Steam or Dota IDs, match IDs, nicknames or heroes of a particular draft are sent. IP addresses are not stored.',
           'Errors: when the site breaks, an anonymous note of the error type, the file and the line, with numbers and links removed from its text.',
         ] },
         { h: 'Server logs', p: ['Our host, Vercel, keeps short-term technical logs of requests (IP address, browser, time, address requested) to run and protect the service, under its own retention rules.'] },
@@ -92,7 +92,7 @@ export const LEGAL = {
         ] },
         { h: 'Анонимная статистика', list: [
           'Посещения (Vercel Web Analytics): просмотренные страницы, сайт, с которого вы пришли, страна, тип устройства, браузера и операционной системы. Без cookies; посетители не идентифицируются.',
-          'Использование функций (PostHog, США): какими инструментами пользовались — например, «показаны контрпики для позиции 2, пять врагов» или «открыт разбор матча». У каждого события случайный ID, который существует, только пока открыта страница, и не сохраняется на устройстве. Steam и Dota ID, ID матчей, ники и герои конкретного драфта не отправляются. IP-адреса не хранятся.',
+          'Использование функций (PostHog, США): какими инструментами пользовались — например, «показаны контрпики для позиции 2, пять врагов» или «открыт разбор матча». Если вы отвечаете «Полезно?» под рекомендацией, событие содержит тип рекомендации, «да» или «нет» и причину из списка — без текста, матча и игрока. У каждого события случайный ID, который существует, только пока открыта страница, и не сохраняется на устройстве. Steam и Dota ID, ID матчей, ники и герои конкретного драфта не отправляются. IP-адреса не хранятся.',
           'Ошибки: если сайт сломался, отправляется анонимная запись о типе ошибки, файле и строке; цифры и ссылки из текста ошибки удаляются.',
         ] },
         { h: 'Журналы сервера', p: ['Наш хостинг, Vercel, хранит краткосрочные технические журналы запросов (IP-адрес, браузер, время, запрошенный адрес), чтобы обеспечивать работу и защиту сервиса, по своим правилам хранения.'] },

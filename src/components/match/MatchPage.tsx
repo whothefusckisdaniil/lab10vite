@@ -726,6 +726,7 @@ export default function MatchPage() {
                         verdict={personal ? performanceVerdict(personal) : undefined}
                         evidence={personal ? evidenceFor(personal, mePlayer.slot, summary.events) : undefined}
                         moments={summary.events} onOpenMoment={(k, rank) => openMoment(k, { surface: 'review', rank })}
+                        feedbackKey={`${model.id}|${mePlayer.slot}`}
                         action={personal?.improve && mePlayer.accountId != null
                           ? <TrackFocusButton review={personal} accountId={mePlayer.accountId} gameMode={model.gameMode} matchId={model.id} heroById={heroById} />
                           : undefined} />

@@ -6,6 +6,7 @@ import type { MatchReview, MetricReading, ReviewMetricId } from '../../match/rev
 import { HeroPortrait } from '../HeroPortrait';
 import type { Evidence, KeyMoment, PerformanceVerdict } from '../../match/summary';
 import { clock } from './momentText';
+import { RecommendationFeedback } from '../RecommendationFeedback';
 
 
 /** "Seen in: 23:39 · 30:54" — the key moments behind a note, each opening its slide. */
@@ -39,9 +40,11 @@ export interface ReviewExtras {
   onOpenMoment?: (k: KeyMoment, rank: number) => void;
   /** Inside the match summary: no outer panel. */
   embedded?: boolean;
+  /** Turns on "Was this useful?" for the review and the focus. Local only (match + player), never sent. */
+  feedbackKey?: string;
 }
 
-export function MatchReviewCard({ state, hero, playerName, action, verdict, evidence, moments = [], onOpenMoment, embedded = false }: { state: ReviewState; hero: Hero | undefined; playerName: string | null; /** Optional extra under the focus (e.g. "track this focus"). */ action?: ReactNode } & ReviewExtras) {
+export function MatchReviewCard({ state, hero, playerName, action, verdict, evidence, moments = [], onOpenMoment, embedded = false, feedbackKey }: { state: ReviewState; hero: Hero | undefined; playerName: string | null; /** Optional extra under the focus (e.g. "track this focus"). */ action?: ReactNode } & ReviewExtras) {
   const i18n = useI18n();
   const { t, plural } = i18n;
   const num = (v: number, d: number) => v.toLocaleString(i18n.lang === 'ru' ? 'ru-RU' : 'en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -103,9 +106,11 @@ export function MatchReviewCard({ state, hero, playerName, action, verdict, evid
               ) : <p className="mt-1 text-[13px] leading-[18px] text-muted">{t('review.noImprove')}</p>}
             </div>
           </div>
+          {feedbackKey && <RecommendationFeedback type="match_review" variant={verdict ?? 'none'} matchKey={feedbackKey} className="mt-2" />}
           <div className="review-block review-focus mt-2">
             <div className="label !text-accent">{t('review.focus')}</div>
             <p className="mt-1 text-[14px] leading-5 text-ink">{t(`review.focus.${r.focus}` as StringKey)}</p>
+            {feedbackKey && <RecommendationFeedback type="next_focus" variant={r.focus} matchKey={feedbackKey} className="mt-2" />}
           </div>
           {action}
           <p className="mt-3 text-[11px] leading-[14px] text-muted">

@@ -10,6 +10,7 @@ import {
 import type { Hero } from '../../types';
 import { HeroPortrait } from '../HeroPortrait';
 import { clock } from './momentText';
+import { RecommendationFeedback } from '../RecommendationFeedback';
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react';
 /** The two players' colours: not team colours — allies can be compared too. */
@@ -206,7 +207,7 @@ function Comparison({ m, a, b, heroOf, hero, pos, posGuessed, events, components
         <section className="panel p-4 sm:p-5" aria-labelledby="pvp-ins">
           <h3 id="pvp-ins" className="label">{t('pvp.insights')}</h3>
           <ul className="mt-2 grid gap-2">
-            {found.map((x, k) => <InsightRow key={k} x={x} names={name} itemName={itemName} moments={(x.momentIds ?? []).flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []))} onOpenMoment={onOpenMoment} />)}
+            {found.map((x, k) => <InsightRow key={k} x={x} names={name} itemName={itemName} moments={(x.momentIds ?? []).flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []))} onOpenMoment={onOpenMoment} feedbackKey={`${m.id}|${a.slot}|${b.slot}|${k}`} />)}
           </ul>
         </section>
       )}
@@ -328,7 +329,7 @@ function ItemRows({ items, until, names, itemName }: { items: { key: string; a: 
   );
 }
 
-function InsightRow({ x, names, itemName, moments, onOpenMoment }: { x: Insight; names: { a: string; b: string }; itemName: (k: string) => string; moments: KeyMoment[]; onOpenMoment: (k: KeyMoment) => void }) {
+function InsightRow({ x, names, itemName, moments, onOpenMoment, feedbackKey }: { x: Insight; names: { a: string; b: string }; itemName: (k: string) => string; moments: KeyMoment[]; onOpenMoment: (k: KeyMoment) => void; feedbackKey: string }) {
   const { t, lang } = useI18n();
   const who = names[x.who];
   const other = names[x.who === 'a' ? 'b' : 'a'];
@@ -348,6 +349,7 @@ function InsightRow({ x, names, itemName, moments, onOpenMoment }: { x: Insight;
           {moments.map((e) => <button key={e.id} type="button" onClick={() => onOpenMoment(e)} className="tnum rounded-md border border-line-2 px-1.5 py-0.5 font-semibold text-accent hover:border-accent">{clock(e.time)}</button>)}
         </p>
       )}
+      <RecommendationFeedback type="player_insight" variant={x.kind} matchKey={feedbackKey} compact className="mt-1.5" />
     </li>
   );
 }
