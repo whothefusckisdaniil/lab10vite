@@ -11,6 +11,9 @@ export type RankProp = string;
 /** Match Review → Your Next Focus · Player vs Player → insights · Match Summary → the personal review. */
 export type RecommendationType = 'next_focus' | 'player_insight' | 'match_review';
 export type FeedbackReason = 'wrong_data' | 'missing_context' | 'unclear' | 'irrelevant' | 'other';
+export type MomentKindProp = 'fight' | 'roshan' | 'push' | 'swing' | 'death';
+/** Where Share was pressed: a Key Moments card, the moment opened in Analysis, the shared moment itself. */
+export interface MomentShareProps { kind: MomentKindProp; surface: 'moments' | 'analysis' | 'shared' }
 export type ShareSurface = 'draft' | 'match' | 'profile';
 
 export interface EventProps {
@@ -60,7 +63,7 @@ export interface EventProps {
   key_moment_opened: {
     kind: 'fight' | 'roshan' | 'push' | 'swing' | 'death';
     /** Where it was opened: the summary's top three, the Key Moments feed, or a review note's timecode. */
-    surface: 'summary' | 'feed' | 'review';
+    surface: 'summary' | 'feed' | 'review' | 'shared';
     /** Its place in the list as shown when clicked (1-based): with the feed's filter and order applied. */
     rank: number;
     /** The feed's filter at the click (surface 'feed' only). */
@@ -76,6 +79,19 @@ export interface EventProps {
     page: 'main' | 'match' | 'profile';
     /** The message with digits, links and quoted values cut, ≤ 40 characters. */
     text: string;
+  };
+  /** The Share window of one key moment opened. */
+  moment_share_opened: MomentShareProps;
+  /** Its link copied (only when the copy worked). */
+  moment_share_link_copied: MomentShareProps;
+  /** Its card (PNG 1200×630) saved. */
+  moment_share_image_downloaded: MomentShareProps;
+  /** Sent through the device's share menu (not when cancelled). */
+  moment_share_native: MomentShareProps;
+  /** A shared moment link opened: found as is, a moment moved a little (nearest), or not there. */
+  shared_moment_opened: {
+    kind: MomentKindProp | 'unknown';
+    status: 'exact' | 'nearest' | 'missing';
   };
   /**
    * A rating of one of the site's conclusions (Was this useful? Yes / No + why).

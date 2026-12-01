@@ -27,7 +27,11 @@ import { MatchReviewCard, type ReviewState } from './MatchReviewCard';
 import { MatchResult, SummaryBlock, TopMoments } from './MatchSummary';
 import { isSectionId, MatchAnalysis, SectionChips, sectionsOf, ShareMenu, type SectionId } from './MatchAnalysis';
 import { evidenceFor, feedOf, getMatchEvents, matchOverview, mineOf, performanceVerdict, topMoments, type KeyMoment } from '../../match/summary';
-import { FEED_UI, KeyMomentsFeed, type FeedUi, type MomentFilter } from './KeyMomentsFeed';
+import { FEED_UI, KeyMomentsFeed, SharedMoment, type FeedUi, type MomentFilter } from './KeyMomentsFeed';
+import { ShareMomentDialog } from './ShareMomentDialog';
+import { momentCard, momentLink } from './momentShare';
+import { findSharedMoment } from '../../match/summary/share';
+import type { MomentShareProps } from '../../analytics/types';
 import { reviewMatch } from '../../match/review';
 import { meForUrl, meOnPop } from './urlState';
 import { defaultPair, opponentOf, shownCheckpoint, type Checkpoint } from '../../match/analyze/compare';
@@ -63,7 +67,8 @@ function readParams() {
   const nav: Nav = {
     tab: view === 'moments' || view === 'analysis' ? view : 'overview',
     section: isSectionId(section) ? section : 'players',
-    event: view === 'analysis' ? p.get('event') : null,
+    // Analysis: the opened moment; Moments: the moment a shared link points at (pinned on top)
+    event: view === 'analysis' || view === 'moments' ? p.get('event') : null,
     cmp: view === 'analysis' && section === 'players' && /^\d?,\d?$/.test(p.get('compare') ?? '') ? p.get('compare') : null,
     at: isCheckpoint(p.get('at')) ?? 10,
   };
@@ -74,7 +79,7 @@ function readParams() {
 function setNavParams(p: URLSearchParams, nav: Nav) {
   if (nav.tab === 'overview') p.delete('view'); else p.set('view', nav.tab);
   if (nav.tab === 'analysis') p.set('section', nav.section); else p.delete('section');
-  if (nav.tab === 'analysis' && nav.event) p.set('event', nav.event); else p.delete('event');
+  if (nav.tab !== 'overview' && nav.event) p.set('event', nav.event); else p.delete('event');
   const cmp = nav.tab === 'analysis' && nav.section === 'players' && nav.cmp != null;
   if (cmp) { p.set('compare', nav.cmp!); p.set('at', String(nav.at)); } else { p.delete('compare'); p.delete('at'); }
 }
@@ -279,13 +284,13 @@ export default function MatchPage() {
     clicks.current += 1;
     setFocus({ time: k.target.time, until: k.followUntil, kind: k.kind, n: clicks.current });
   };
-  const openMoment = (k: KeyMoment, from?: { surface: 'summary' | 'feed' | 'review'; rank: number; filter?: MomentFilter }, push = true) => {
+  const openMoment = (k: KeyMoment, from?: { surface: 'summary' | 'feed' | 'review' | 'shared'; rank: number; filter?: MomentFilter }, push = true) => {
     markMoment(k);
     navigate({ tab: 'analysis', section: k.target.slide, event: k.id }, 'top', true, push);
     if (from) trackEvent('key_moment_opened', { kind: k.kind, surface: from.surface, rank: from.rank, ...(from.filter ? { filter: from.filter } : {}) });
   };
   // a link to a moment (?view=analysis&event=…): open it once its events are known
-  const pendingEvent = useRef(initial.nav.event);
+  const pendingEvent = useRef(initial.nav.tab === 'analysis' ? initial.nav.event : null);
   useEffect(() => {
     const id = pendingEvent.current;
     const k = id && summary?.events.find((e) => e.id === id);
@@ -293,6 +298,18 @@ export default function MatchPage() {
     pendingEvent.current = null;
     openMoment(k, undefined, false); // the address already says so: no extra history entry
   }, [summary]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Match Sharing: the moment a link points at (Moments + event), and the Share window
+  const shared = useMemo(() => (nav.tab === 'moments' && nav.event && summary ? findSharedMoment(summary.events, nav.event) : null), [nav.tab, nav.event, summary]);
+  const arrivedShared = useRef(initial.nav.tab === 'moments' && !!initial.nav.event);
+  useEffect(() => {
+    if (!shared || !arrivedShared.current || !id) return;
+    arrivedShared.current = false;
+    // the visitor came from a shared link: was the moment there? (no match or moment id is sent)
+    trackOnce(`${id}|${nav.event}`, 'shared_moment_opened', { kind: shared.status === 'missing' ? shared.kind ?? 'unknown' : shared.moment.kind, status: shared.status });
+  }, [shared]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [sharing, setSharing] = useState<{ k: KeyMoment; surface: MomentShareProps['surface'] } | null>(null);
+  useEffect(() => setSharing(null), [id]);
 
   // Back / Forward: back to the view the address names (its scroll position, its moment marked)
   const live = useRef({ nav, summary, id });
@@ -633,6 +650,8 @@ export default function MatchPage() {
         const current = sections.find((s) => s.id === section) ?? null;
         /** The link to where the viewer is now: the tab, the section, the opened moment. */
         const viewUrl = nav.tab !== 'overview' ? shareLink(model.id, shareMe, i18n.lang, { ...nav, section }) : null;
+        /** The moment opened in Analysis (from a card or a link). */
+        const openedMoment = nav.tab === 'analysis' && nav.event ? summary?.events.find((e) => e.id === nav.event) ?? null : null;
         const tabCount: Record<Tab, number | null> = { overview: null, moments: summary?.feed.length || null, analysis: sections.length || null };
         return (
           <div className="mt-4">
@@ -653,7 +672,8 @@ export default function MatchPage() {
                   </div>
                   <div className="mt-0.5 truncate text-[12px] text-muted"><b className="tnum font-semibold text-ink">{clock(model.duration)}</b> · {metaLine(ctx).replace(/^[^·]*·\s*/, '')}</div>
                 </div>
-                <ShareMenu compact all={slides} section={nav.tab === 'analysis' ? current?.blocks ?? null : null} matchId={model.id} shareUrl={shareUrl} viewUrl={viewUrl} viewIsMoment={!!nav.event && nav.tab === 'analysis'} />
+                <ShareMenu compact all={slides} section={nav.tab === 'analysis' ? current?.blocks ?? null : null} matchId={model.id} shareUrl={shareUrl} viewUrl={viewUrl} viewIsMoment={!!nav.event && nav.tab === 'analysis'}
+                  onShareMoment={nav.tab === 'analysis' && openedMoment ? () => setSharing({ k: openedMoment, surface: 'analysis' }) : undefined} />
               </div>
 
               <div id="match-who" className="mt-3 scroll-mt-28">
@@ -744,12 +764,20 @@ export default function MatchPage() {
                 </>
               )}
 
+              {nav.tab === 'moments' && summary && shared && (
+                <SharedMoment found={shared} parsed={model.parsed || summary.events.length > 0} heroOf={heroOfSlot}
+                  onOpen={(k) => openMoment(k, { surface: 'shared', rank: 1 })}
+                  onShare={(k) => setSharing({ k, surface: 'shared' })}
+                  onHide={() => navigate({ tab: 'moments' })}
+                  onMatch={() => navigate({ tab: 'overview' }, 'top')} />
+              )}
               {nav.tab === 'moments' && summary && (
                 // unparsed: no events — said so instead of an empty feed
                 model.parsed || summary.events.length > 0 ? (
                   <KeyMomentsFeed feed={summary.feed} events={summary.events} mine={mePlayer ? mineOf(summary.events, mePlayer.slot) : null} parsed={model.parsed}
                     heroOf={heroOfSlot} mySide={mySide} me={mePlayer?.slot ?? null} ui={feedUi} onUi={setFeedUi}
-                    onOpen={(k, rank, filter) => openMoment(k, { surface: 'feed', rank, filter })} onPickMe={toWho} />
+                    onOpen={(k, rank, filter) => openMoment(k, { surface: 'feed', rank, filter })} onPickMe={toWho}
+                    onShare={(k) => setSharing({ k, surface: 'moments' })} highlight={shared && shared.status !== 'missing' ? shared.moment.id : null} />
                 ) : <p className="notice">{t('summary.noMomentsData')}</p>
               )}
 
@@ -766,6 +794,12 @@ export default function MatchPage() {
                   }} />
               )}
             </div>
+            {sharing && (
+              <ShareMomentDialog key={sharing.k.id} moment={sharing.k} surface={sharing.surface} matchId={model.id}
+                url={momentLink(window.location.origin, i18n.lang, model.id, sharing.k.id)}
+                card={momentCard(sharing.k, model, i18n, heroOfSlot, ctx.card)}
+                onClose={() => setSharing(null)} />
+            )}
           </div>
         );
       })()}

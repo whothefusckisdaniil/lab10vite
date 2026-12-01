@@ -88,7 +88,7 @@ export function MatchAnalysis({ sections, current, onPick, players }: {
 type ShareStatus = 'idle' | 'making' | 'copied' | 'failed';
 
 /** Share: the match link, the link to this view / moment, the section's blocks as images, or every card of the match. */
-export function ShareMenu({ all, section, matchId, shareUrl, viewUrl = null, viewIsMoment = false, compact = false }: {
+export function ShareMenu({ all, section, matchId, shareUrl, viewUrl = null, viewIsMoment = false, compact = false, onShareMoment }: {
   all: Slide[]; section: Slide[] | null; matchId: number;
   /** The match (and player, language). */
   shareUrl: string;
@@ -96,6 +96,8 @@ export function ShareMenu({ all, section, matchId, shareUrl, viewUrl = null, vie
   viewUrl?: string | null;
   viewIsMoment?: boolean;
   compact?: boolean;
+  /** The opened moment's Share window (link, card, share menu) — instead of a bare link copy. */
+  onShareMoment?: () => void;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -148,7 +150,9 @@ export function ShareMenu({ all, section, matchId, shareUrl, viewUrl = null, vie
       {open && (
         <div className="menu right-0 !w-[290px]" role="menu">
           <button type="button" role="menuitem" className="menu-item" onClick={() => copyLink(shareUrl)}>{t('recap.link')}</button>
-          {viewUrl && <button type="button" role="menuitem" className="menu-item" onClick={() => copyLink(viewUrl)}>{t(viewIsMoment ? 'share.moment' : 'share.view')}</button>}
+          {onShareMoment
+            ? <button type="button" role="menuitem" className="menu-item !text-accent" onClick={() => { setOpen(false); onShareMoment(); }}>{t('ms.title')}…</button>
+            : viewUrl && <button type="button" role="menuitem" className="menu-item" onClick={() => copyLink(viewUrl)}>{t(viewIsMoment ? 'share.moment' : 'share.view')}</button>}
           {section && section.length > 0 && <button type="button" role="menuitem" className="menu-item" onClick={() => exportCards(section, 'story')}>{t('share.section')} · 1080×1920</button>}
           {section && section.length > 0 && <button type="button" role="menuitem" className="menu-item" onClick={() => exportCards(section, 'post')}>{t('share.section')} · 1200×630</button>}
           <button type="button" role="menuitem" className="menu-item" onClick={() => exportCards(all, 'story')}>{t('recap.shareAll')} · 1080×1920</button>

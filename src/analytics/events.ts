@@ -13,6 +13,11 @@ export const EVENTS: { [E in EventName]: readonly (keyof EventProps[E])[] } = {
   hero_build_viewed: ['position', 'rank'],
   share_created: ['surface', 'kind', 'format'],
   key_moment_opened: ['kind', 'surface', 'rank', 'filter'],
+  moment_share_opened: ['kind', 'surface'],
+  moment_share_link_copied: ['kind', 'surface'],
+  moment_share_image_downloaded: ['kind', 'surface'],
+  moment_share_native: ['kind', 'surface'],
+  shared_moment_opened: ['kind', 'status'],
   recommendation_feedback_submitted: ['recommendationType', 'variant', 'rating', 'reason'],
   app_error: ['kind', 'type', 'where', 'page', 'text'],
 };
