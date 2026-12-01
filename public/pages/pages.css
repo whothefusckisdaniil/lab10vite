@@ -53,3 +53,8 @@ footer a { color: var(--muted); }
   .top .btn .long { display: none; }
   .top .btn .short { display: inline; }
 }
+
+/* legal pages: plain reading text */
+.legal section { max-width: 760px; }
+.legal h2 { font-size: 19px; margin-top: 32px; }
+.legal footer nav, footer nav a { white-space: nowrap; }

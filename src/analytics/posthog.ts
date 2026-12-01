@@ -3,28 +3,27 @@ import type { AnalyticsProvider } from './types';
 /**
  * PostHog over its plain capture API — no SDK, so no autocapture of clicks,
  * no session replay, no cookies. Events are "personless"
- * ($process_person_profile: false): counted by an anonymous random ID that
- * lives only in this browser (enough for funnels and retention), with no
- * person profile behind it.
+ * ($process_person_profile: false) and grouped by a random ID that lives only
+ * in memory, for this page visit: nothing is stored on the device (so no
+ * consent banner is needed under the EU ePrivacy rules), and a return visit
+ * is a new, unconnected ID. Enough for funnels within a visit.
  */
-const AID_KEY = 'lp.aid';
+const OLD_AID_KEY = 'lp.aid';
 
-let sessionAid: string | null = null;
+let pageAid: string | null = null;
 
 function randomId(): string {
   try { return crypto.randomUUID(); } catch { return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`; }
 }
 
-/** The anonymous ID; a per-tab one when storage is blocked. */
+/** The anonymous ID of this page visit (memory only). */
 export function anonymousId(): string {
-  try {
-    let id = localStorage.getItem(AID_KEY);
-    if (!id) { id = randomId(); localStorage.setItem(AID_KEY, id); }
-    return id;
-  } catch {
-    sessionAid ??= randomId();
-    return sessionAid;
+  if (!pageAid) {
+    pageAid = randomId();
+    // an ID kept by an earlier version is removed: nothing of analytics stays on the device
+    try { localStorage.removeItem(OLD_AID_KEY); } catch { /* storage blocked */ }
   }
+  return pageAid;
 }
 
 /** Context sent with every event: coarse, nothing identifying. */

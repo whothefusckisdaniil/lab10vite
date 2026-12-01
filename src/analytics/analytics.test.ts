@@ -103,9 +103,16 @@ describe('PostHog provider', () => {
     });
   });
 
-  it('keeps one anonymous id per browser', () => {
-    const a = anonymousId();
+  it('one anonymous id per page visit, kept in memory only — nothing stored on the device, an old stored id removed', async () => {
+    const store = new Map<string, string>([['lp.aid', 'old-id-from-an-earlier-version']]);
+    const ls = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } };
+    Object.defineProperty(globalThis, 'localStorage', { value: ls, configurable: true });
+    vi.resetModules();
+    const fresh = (await import('./posthog')).anonymousId;
+    const a = fresh();
     expect(a).toMatch(/[0-9a-f-]{20,}/);
-    expect(anonymousId()).toBe(a);
+    expect(fresh()).toBe(a);
+    expect(a).not.toBe('old-id-from-an-earlier-version');
+    expect(store.size).toBe(0);
   });
 });

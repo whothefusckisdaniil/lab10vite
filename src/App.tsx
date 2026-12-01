@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { rankProp, resetOnce, trackOnce } from './analytics';
 import { useDraftData } from './data/useDraftData';
 import { freshness } from './data/dataset';
-import { freshnessText, useI18n } from './i18n';
+import { freshnessText, langPath, useI18n } from './i18n';
 import type { StringKey } from './i18n/strings';
 import { APP_CONFIG, type PositionFilter } from './config';
 import type { CandidateScore, Hero } from './types';
@@ -40,6 +40,8 @@ function pageFromUrl(): Page | null {
     const p = new URLSearchParams(window.location.search);
     if (p.has('match')) return 'match';
     if (p.has('profile') || p.has('player')) return 'profile';
+    // the policy links here: "your data" with the delete button
+    if (p.has('privacy')) return 'privacy';
   } catch { /* sandboxed */ }
   return null;
 }
@@ -248,16 +250,17 @@ export default function App() {
           <section className="panel mx-auto mt-4 max-w-3xl p-6 text-[15px] leading-relaxed text-muted sm:p-8">
             <h2 className="mb-3 font-display text-[20px] font-bold leading-6 text-ink">{t('privacy.title')}</h2>
             <ul className="list-disc space-y-1 pl-5">
-              <li>{t('privacy.noAccount')}</li>
-              <li>{t('privacy.noData')}</li>
-              <li>{t('privacy.noSteam')}</li>
-              <li>{t('privacy.analytics')}</li>
-              <li>{t('privacy.match')}</li>
-              <li>{t('privacy.player')}</li>
-              <li>{t('privacy.steam')}</li>
+              <li>{t('privacy.s.account')}</li>
+              <li>{t('privacy.s.browser')}</li>
+              <li>{t('privacy.s.steam')}</li>
+              <li>{t('privacy.s.analytics')}</li>
             </ul>
             <SteamDataControls />
-            <p className="mt-3">{t('privacy.note')}</p>
+            <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1">
+              <a href={`${langPath(i18n.lang)}privacy`.replace('//', '/')} className="font-semibold text-accent hover:underline">{t('legal.privacy')} →</a>
+              <a href={`${langPath(i18n.lang)}terms`.replace('//', '/')} className="text-accent hover:underline">{t('legal.terms')}</a>
+              <a href={`${langPath(i18n.lang)}contact`.replace('//', '/')} className="text-accent hover:underline">{t('legal.contact')}</a>
+            </p>
           </section>
         )}
 
@@ -496,7 +499,10 @@ export default function App() {
               <button type="button" onClick={() => go('profile')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'profile' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.profile')}</button>
               <button type="button" onClick={() => go('match')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'match' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.match')}</button>
               <button type="button" onClick={() => go('about')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'about' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.about')}</button>
-              <button type="button" onClick={() => go('privacy')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'privacy' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.privacy')}</button>
+              {/* the policies and the contact page are plain pages of their own */}
+              <a href={i18n.lang === 'ru' ? '/ru/privacy' : '/privacy'} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink">{t('nav.privacy')}</a>
+              <a href={i18n.lang === 'ru' ? '/ru/terms' : '/terms'} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink">{t('legal.terms')}</a>
+              <a href={i18n.lang === 'ru' ? '/ru/contact' : '/contact'} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink">{t('legal.contact')}</a>
             </div>
           </div>
           <p className="mt-3">

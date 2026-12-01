@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { PAGES, SLUGS, UI } from './content.mjs';
+import { LEGAL, LEGAL_SLUGS } from './legal.mjs';
 
 /**
  * Static HTML for the public pages — no app code, nothing to run: crawlers
@@ -125,13 +126,79 @@ ${faq}
 <div class="cta"><p>${esc(p.h1)}</p>${cta}</div>
 </main>
 <footer><div class="wrap">
-<nav><a href="${home}">${esc(ui.nav.home)}</a>${SLUGS.map((s) => `<a href="${pageUrl(s, lang)}">${esc(ui.nav[s])}</a>`).join('')}</nav>
+<nav><a href="${home}">${esc(ui.nav.home)}</a>${SLUGS.map((s) => `<a href="${pageUrl(s, lang)}">${esc(ui.nav[s])}</a>`).join('')}${legalLinks(lang)}</nav>
 <p>${esc(ui.footer)}</p>
 </div></footer>
 </body>
 </html>
 `;
 }
+
+/** Footer links to the privacy policy, terms and contact page. */
+export const legalLinks = (lang) => LEGAL_SLUGS.map((s) => `<a href="${pageUrl(s, lang)}">${esc(LEGAL[s][lang].h1)}</a>`).join('');
+
+/** A legal page (privacy, terms, contact): the same frame as the tool pages, text only. */
+export function renderLegal(slug, lang) {
+  const p = LEGAL[slug][lang];
+  const ui = UI[lang];
+  const other = lang === 'en' ? 'ru' : 'en';
+  const home = pageUrl(null, lang);
+  const nav = SLUGS.map((s) => `<a href="${pageUrl(s, lang)}">${esc(ui.short[s])}</a>`).join('');
+  // section texts may hold our own links (mailto, the data page): written by us, not user input
+  const body = p.sections.map((s) => [
+    `<section>`, `<h2>${esc(s.h)}</h2>`,
+    ...(s.p ?? []).map((t) => `<p>${appLinks(t, lang)}</p>`),
+    s.list ? `<ul>${s.list.map((t) => `<li>${appLinks(t, lang)}</li>`).join('')}</ul>` : '',
+    `</section>`,
+  ].filter(Boolean).join('\n')).join('\n');
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>${esc(p.title)}</title>
+<meta name="description" content="${esc(p.description)}" />
+<link rel="canonical" href="${absUrl(slug, lang)}" />
+<link rel="alternate" hreflang="en" href="${absUrl(slug, 'en')}" />
+<link rel="alternate" hreflang="ru" href="${absUrl(slug, 'ru')}" />
+<link rel="alternate" hreflang="x-default" href="${absUrl(slug, 'en')}" />
+<meta name="theme-color" content="#090B0F" />
+<link rel="icon" href="/favicon.ico" sizes="48x48" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="stylesheet" href="/fonts/fonts.css" />
+<link rel="stylesheet" href="/pages/pages.css" />
+<meta property="og:site_name" content="LastPick" />
+<meta property="og:title" content="${esc(p.title)}" />
+<meta property="og:description" content="${esc(p.description)}" />
+<meta property="og:url" content="${absUrl(slug, lang)}" />
+<meta property="og:image" content="${SITE}/og-image.png?v=3" />
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="logo" href="${home}" aria-label="LastPick"><img src="/brand/lastpick-horizontal.svg" alt="LastPick" width="138" height="30" /></a>
+<nav aria-label="LastPick">${nav}</nav>
+<a class="lang" href="${pageUrl(slug, other)}" hreflang="${other}" lang="${other}">${esc(ui.langSwitch)}</a>
+<a class="btn" href="${home}"><span class="long">${esc(ui.open)}</span><span class="short">${esc(ui.openShort)}</span></a>
+</div></header>
+<main class="wrap legal">
+<div class="hero">
+<h1>${esc(p.h1)}</h1>
+<p class="lead">${esc(p.lead)}</p>
+</div>
+${body}
+</main>
+<footer><div class="wrap">
+<nav><a href="${home}">${esc(ui.nav.home)}</a>${SLUGS.map((s) => `<a href="${pageUrl(s, lang)}">${esc(ui.nav[s])}</a>`).join('')}${legalLinks(lang)}</nav>
+<p>${esc(ui.footer)}</p>
+</div></footer>
+</body>
+</html>
+`;
+}
+
+/** Our own links inside legal texts keep the page's language (the data page is the app's ?privacy). */
+const appLinks = (html, lang) => (lang === 'ru' ? html.replace('href="/?privacy"', 'href="/ru/?privacy"') : html);
 
 /** sitemap.xml: the home page and every public page, each with its language versions. */
 export function sitemap() {
@@ -140,12 +207,12 @@ export function sitemap() {
     <xhtml:link rel="alternate" hreflang="en" href="${esc(absUrl(slug, 'en'))}" />
     <xhtml:link rel="alternate" hreflang="ru" href="${esc(absUrl(slug, 'ru'))}" />
     <xhtml:link rel="alternate" hreflang="x-default" href="${esc(absUrl(slug, 'en'))}" />
-    <changefreq>${slug ? 'weekly' : 'daily'}</changefreq>
-    <priority>${slug ? '0.8' : '1.0'}</priority>
+    <changefreq>${!slug ? 'daily' : LEGAL_SLUGS.includes(slug) ? 'monthly' : 'weekly'}</changefreq>
+    <priority>${!slug ? '1.0' : LEGAL_SLUGS.includes(slug) ? '0.3' : '0.8'}</priority>
   </url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${[null, ...SLUGS].map(entry).join('\n')}
+${[null, ...SLUGS, ...LEGAL_SLUGS].map(entry).join('\n')}
 </urlset>
 `;
 }
@@ -173,6 +240,7 @@ export function notFoundPage() {
 <p><a class="btn" href="/">Open LastPick</a></p>
 <p>${SLUGS.map((s) => `<a href="${pageUrl(s, 'en')}">${esc(UI.en.nav[s])}</a>`).join(' · ')}</p>
 <p lang="ru">${SLUGS.map((s) => `<a href="${pageUrl(s, 'ru')}">${esc(UI.ru.nav[s])}</a>`).join(' · ')}</p>
+<p>${legalLinks('en')}</p>
 </div>
 </main>
 </body>

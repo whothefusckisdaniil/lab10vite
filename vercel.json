@@ -26,7 +26,7 @@
       "statusCode": 301
     },
     {
-      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats)",
+      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)",
       "has": [
         {
           "type": "query",
@@ -55,7 +55,7 @@
       "statusCode": 301
     },
     {
-      "source": "/ru/(features|counter-picks|match-analysis|player-comparison|player-stats)/",
+      "source": "/ru/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)/",
       "destination": "/ru/$1",
       "statusCode": 301
     },
@@ -70,23 +70,23 @@
       "statusCode": 301
     },
     {
-      "source": "/en/(features|counter-picks|match-analysis|player-comparison|player-stats)",
+      "source": "/en/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)",
       "destination": "/$1",
       "statusCode": 301
     },
     {
-      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats)/",
+      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)/",
       "destination": "/$1",
       "statusCode": 301
     }
   ],
   "rewrites": [
     {
-      "source": "/ru/(features|counter-picks|match-analysis|player-comparison|player-stats)",
+      "source": "/ru/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)",
       "destination": "/pages/ru/$1.html"
     },
     {
-      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats)",
+      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)",
       "destination": "/pages/en/$1.html"
     },
     {

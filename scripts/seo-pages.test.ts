@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs script
 import { pageFor, SEO, URLS } from './seo-pages.mjs';
 // @ts-expect-error a plain .mjs script
-import { absUrl, notFoundPage, pageUrl, renderPage, sitemap } from './seo/render.mjs';
+import { absUrl, notFoundPage, pageUrl, renderLegal, renderPage, sitemap } from './seo/render.mjs';
+// @ts-expect-error a plain .mjs script
+import { CONTACT, LEGAL, LEGAL_SLUGS } from './seo/legal.mjs';
 // @ts-expect-error a plain .mjs script
 import { PAGES, SLUGS } from './seo/content.mjs';
 
@@ -63,10 +65,10 @@ describe('serving and crawling', () => {
     const r = vercel.redirects as { source: string; has?: { key: string; value: string }[]; destination: string; statusCode: number }[];
     const find = (source: string, lang?: boolean) => r.find((x) => x.source === source && !!x.has?.some((h) => h.key === 'lang') === !!lang);
     expect(find('/', true)).toMatchObject({ destination: '/ru/', statusCode: 301 });
-    expect(find('/(features|counter-picks|match-analysis|player-comparison|player-stats)', true)).toMatchObject({ destination: '/ru/$1', statusCode: 301 });
+    expect(find('/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)', true)).toMatchObject({ destination: '/ru/$1', statusCode: 301 });
     expect(find('/ru')).toMatchObject({ destination: '/ru/', statusCode: 301 });
     expect(find('/en/')).toMatchObject({ destination: '/', statusCode: 301 });
-    expect(find('/en/(features|counter-picks|match-analysis|player-comparison|player-stats)')).toMatchObject({ destination: '/$1', statusCode: 301 });
+    expect(find('/en/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)')).toMatchObject({ destination: '/$1', statusCode: 301 });
   });
   it('robots.txt allows the site, hides the API and names the sitemap; the sitemap lists both versions', () => {
     const robots = readFileSync('public/robots.txt', 'utf8');
@@ -79,7 +81,7 @@ describe('serving and crawling', () => {
     expect(URLS.ru).toBe('https://lastpick.pro/ru/');
     expect(map).not.toContain('?lang=');
     for (const slug of SLUGS) for (const lang of ['en', 'ru']) expect(map).toContain(`<loc>${absUrl(slug, lang)}</loc>`);
-    expect(map.match(/<loc>/g)).toHaveLength(2 + SLUGS.length * 2);
+    expect(map.match(/<loc>/g)).toHaveLength(2 + (SLUGS.length + LEGAL_SLUGS.length) * 2);
   });
 });
 
@@ -163,6 +165,42 @@ describe('previews, icons, 404', () => {
   });
   it('a trailing slash redirects to the page', () => {
     const v = JSON.parse(readFileSync('vercel.json', 'utf8'));
-    expect(v.redirects).toContainEqual({ source: '/(features|counter-picks|match-analysis|player-comparison|player-stats)/', destination: '/$1', statusCode: 301 });
+    expect(v.redirects).toContainEqual({ source: '/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)/', destination: '/$1', statusCode: 301 });
+  });
+});
+
+describe('privacy policy, terms, contact', () => {
+  const pages = (LEGAL_SLUGS as string[]).flatMap((slug) => (['en', 'ru'] as const).map((lang) => ({ slug, lang, html: renderLegal(slug, lang) as string })));
+  it('each: its own title, description and one H1, canonical and hreflang, linked from every page', () => {
+    const titles = new Set<string>();
+    for (const { slug, lang, html } of pages) {
+      expect(html.match(/<h1>/g), `${slug} ${lang}`).toHaveLength(1);
+      expect(html).toContain(`<link rel="canonical" href="${absUrl(slug, lang)}" />`);
+      expect(html).toContain(`hreflang="ru" href="${absUrl(slug, 'ru')}"`);
+      titles.add(LEGAL[slug][lang].title);
+      // reachable from the tool pages' footer
+      expect(renderPage('features', lang, 'public/shots')).toContain(`href="${pageUrl(slug, lang)}"`);
+    }
+    expect(titles.size).toBe(pages.length);
+  });
+  it('the policy says what the code does: the one cookie, browser storage, no analytics storage, deletion and the contact', () => {
+    for (const lang of ['en', 'ru'] as const) {
+      const html = renderLegal('privacy', lang) as string;
+      expect(html).toContain('lp_session');
+      expect(html).toContain('180');
+      expect(html).toContain(`mailto:${CONTACT}`);
+      expect(html).toContain(lang === 'ru' ? 'href="/ru/?privacy"' : 'href="/?privacy"');
+      expect(html).toMatch(lang === 'ru' ? /не связан с Valve/ : /not affiliated with or endorsed by Valve/);
+      for (const who of ['Vercel', 'Upstash', 'PostHog', 'OpenDota', 'Valve']) expect(html).toContain(who);
+    }
+  });
+  it('terms and contact: independence from Valve, the contact address', () => {
+    for (const lang of ['en', 'ru'] as const) {
+      expect(renderLegal('terms', lang)).toMatch(/Valve Corporation/);
+      expect(renderLegal('contact', lang)).toContain(`mailto:${CONTACT}`);
+    }
+  });
+  it('Russian legal pages are in Russian', () => {
+    for (const slug of LEGAL_SLUGS as string[]) for (const k of ['title', 'h1', 'lead'] as const) expect(LEGAL[slug].ru[k]).toMatch(/[а-я]/i);
   });
 });

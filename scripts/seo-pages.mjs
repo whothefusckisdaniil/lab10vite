@@ -11,7 +11,8 @@
  * dist/index.html is removed so the rewrite is never bypassed by the file.
  */
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
-import { notFoundPage, renderPage, sitemap } from './seo/render.mjs';
+import { notFoundPage, renderLegal, renderPage, sitemap } from './seo/render.mjs';
+import { LEGAL_SLUGS } from './seo/legal.mjs';
 import { SLUGS } from './seo/content.mjs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -126,10 +127,11 @@ async function main() {
   for (const lang of ['en', 'ru']) {
     await mkdir(path.join(dist, 'pages', lang), { recursive: true });
     for (const slug of SLUGS) await writeFile(path.join(dist, 'pages', lang, `${slug}.html`), renderPage(slug, lang, shots));
+    for (const slug of LEGAL_SLUGS) await writeFile(path.join(dist, 'pages', lang, `${slug}.html`), renderLegal(slug, lang));
   }
   await writeFile(path.join(dist, 'sitemap.xml'), sitemap());
   await writeFile(path.join(dist, '404.html'), notFoundPage());
-  console.log(`seo pages: dist/en.html, dist/ru.html, ${SLUGS.length * 2} public pages, sitemap.xml`);
+  console.log(`seo pages: dist/en.html, dist/ru.html, ${(SLUGS.length + LEGAL_SLUGS.length) * 2} public pages, sitemap.xml`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main().catch((e) => { console.error(e.message); process.exit(1); });
