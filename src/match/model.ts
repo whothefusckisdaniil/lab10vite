@@ -79,6 +79,8 @@ export interface MatchObjective {
   radiant: boolean;
   /** The hero who did it, when logged: last hit on a building, the Aegis pickup after Roshan (slot). */
   by?: number;
+  /** Buildings: which one, without its owner — tower1_top, melee_rax_mid, tower4, fort. */
+  building?: string;
 }
 
 export interface MatchTeamfight {
@@ -94,6 +96,8 @@ export interface MatchTeamfight {
   players: { deaths: number; kills: number; goldDelta: number; damage: number; buyback: boolean }[];
   /** Who killed whom (slots), from each player's "killed" list; n = times in this fight. */
   kills: { killer: number; victim: number; n: number }[];
+  /** Where each death in it happened (map 0..1, y up), from the replay; empty when not logged. */
+  deathsAt: { slot: number; x: number; y: number }[];
 }
 
 export interface MatchWard {
@@ -116,7 +120,7 @@ export interface PickBan { heroId: number; pick: boolean; radiant: boolean; orde
  * Bump on any change of MatchModel's shape: cached models (localStorage) of an
  * older version are dropped and refetched instead of crashing new code.
  */
-export const MODEL_VERSION = 3;
+export const MODEL_VERSION = 4;
 
 export interface MatchModel {
   id: number;

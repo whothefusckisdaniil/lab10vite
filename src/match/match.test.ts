@@ -111,7 +111,7 @@ describe('story', () => {
   it('swings: biggest 2-minute changes, not overlapping, with events', () => {
     const m = { ...withAdv([0, 0, 0, 500, 8000, 8000, 8000, 8000, 2000, 2000, 2000]),
       objectives: [{ time: 4 * 60, kind: 'roshan' as const, radiant: true }],
-      teamfights: [{ start: 220, end: 250, radiantDeaths: 1, direDeaths: 4, goldSwing: 5000, dead: [], players: [], kills: [] }] };
+      teamfights: [{ start: 220, end: 250, radiantDeaths: 1, direDeaths: 4, goldSwing: 5000, dead: [], players: [], kills: [], deathsAt: [] }] };
     const s = swings(m);
     expect(s).toHaveLength(2);
     expect(s[0].delta).toBeGreaterThan(0);

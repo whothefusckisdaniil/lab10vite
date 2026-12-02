@@ -63,7 +63,7 @@ export interface EventProps {
   key_moment_opened: {
     kind: 'fight' | 'roshan' | 'push' | 'swing' | 'death';
     /** Where it was opened: the summary's top three, the Key Moments feed, or a review note's timecode. */
-    surface: 'summary' | 'feed' | 'review' | 'shared';
+    surface: 'summary' | 'feed' | 'review' | 'shared' | 'map';
     /** Its place in the list as shown when clicked (1-based): with the feed's filter and order applied. */
     rank: number;
     /** The feed's filter at the click (surface 'feed' only). */
@@ -89,6 +89,10 @@ export interface EventProps {
   /** Sent through the device's share menu (not when cancelled). */
   moment_share_native: MomentShareProps;
   /** A shared moment link opened: found as is, a moment moved a little (nearest), or not there. */
+  /** The match map was opened (once per match view). Parsed: the replay places anything on it. */
+  match_map_opened: { parsed: boolean };
+  /** A marker on the match map opened: which kind of event, and from where (the map or its timeline). */
+  match_map_event_opened: { kind: 'fight' | 'kill' | 'obs' | 'sen' | 'building' | 'roshan'; from: 'map' | 'timeline' };
   shared_moment_opened: {
     kind: MomentKindProp | 'unknown';
     status: 'exact' | 'nearest' | 'missing';

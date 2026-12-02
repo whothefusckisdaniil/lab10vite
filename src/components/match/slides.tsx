@@ -11,6 +11,7 @@ import { fightScore, type FightSummary } from '../../match/analyze/fights';
 import type { Laning, LaneResult } from '../../match/analyze/lanes';
 import type { DeathCost, DeathsSummary } from '../../match/analyze/deaths';
 import { inPhase, lifetime, WARD_PHASES, type WardSummary } from '../../match/analyze/wards';
+import { MapBase } from './map/MapBase';
 import { compareToNorm, normAt, type NormCompare, type NormFile } from '../../match/norms';
 import { HeroPortrait } from '../HeroPortrait';
 import { DiamondLoader } from '../Brand';
@@ -1115,25 +1116,6 @@ export function deathsSlide(c: RecapCtx, d: DeathsSummary): Slide {
 /* ---------- vision (ward map) ---------- */
 
 const phaseLabel = (c: RecapCtx, id: string) => (id === 'all' ? c.i18n.t('wards.all') : `${id.replace('-', '–')}′`);
-
-/** Our own schematic of the map (no game art): bases, lanes, river. y is up. */
-function MapBase({ size = 100 }: { size?: number }) {
-  const s = (v: number) => v * size;
-  const P = (pts: [number, number][]) => pts.map(([x, y], k) => `${k ? 'L' : 'M'}${s(x)},${s(1 - y)}`).join('');
-  return (
-    <g>
-      <rect x="0" y="0" width={size} height={size} rx={s(0.03)} fill="var(--color-bg-2)" />
-      <path d={P([[0, 0.62], [0.3, 0.55], [0.5, 0.5], [0.7, 0.45], [1, 0.38]])} stroke="var(--color-ally)" strokeOpacity="0.16" strokeWidth={s(0.07)} fill="none" strokeLinecap="round" />
-      <g stroke="var(--color-line-2)" strokeWidth={s(0.012)} fill="none" strokeLinecap="round">
-        <path d={P([[0.09, 0.2], [0.09, 0.91], [0.8, 0.91]])} />
-        <path d={P([[0.17, 0.17], [0.83, 0.83]])} />
-        <path d={P([[0.2, 0.09], [0.91, 0.09], [0.91, 0.8]])} />
-      </g>
-      <rect x={s(0.02)} y={s(0.78)} width={s(0.2)} height={s(0.2)} rx={s(0.03)} fill="var(--color-pos)" fillOpacity="0.14" stroke="var(--color-pos)" strokeOpacity="0.4" />
-      <rect x={s(0.78)} y={s(0.02)} width={s(0.2)} height={s(0.2)} rx={s(0.03)} fill="var(--color-neg)" fillOpacity="0.14" stroke="var(--color-neg)" strokeOpacity="0.4" />
-    </g>
-  );
-}
 
 function WardMap({ c, wards }: { c: RecapCtx; wards: WardSummary['wards'] }) {
   const { t } = c.i18n;

@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import parsedRaw from '../fixtures/parsed-ranked.json';
+import unparsedRaw from '../fixtures/unparsed-ranked.json';
+import heroesRaw from '../../../public/data/heroes.json';
+import { normalizeMatch, type RawMatch } from '../normalize';
+import { getMatchEvents } from '../summary';
+import { swings, verdict } from '../analyze/story';
+import { positions } from '../analyze/players';
+import { fights } from '../analyze/fights';
+import { laning } from '../analyze/lanes';
+import { deaths } from '../analyze/deaths';
+import type { Hero } from '../../types';
+import { BUILDINGS, LAYOUT_SINCE_PATCH } from './layout';
+import { MAP_LAYERS, RECENT, mapData, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, type MapLayer } from '.';
+
+const heroes = heroesRaw as unknown as Hero[];
+const byId = new Map(heroes.map((h) => [h.id, h]));
+const norm = (raw: RawMatch) => normalizeMatch(raw, (id) => byId.get(id)?.key);
+
+/** The fixture with death positions in its first fight (the anonymised fixture has none): OpenDota's cells. */
+function withPositions(): RawMatch {
+  const raw = structuredClone(parsedRaw) as unknown as RawMatch;
+  const f = raw.teamfights![0];
+  // slots 2, 3 and 9 died in it once each
+  f.players![2].deaths_pos = { 100: { 120: 1 } };
+  f.players![3].deaths_pos = { 104: { 116: 1 } };
+  f.players![9].deaths_pos = { 108: { 124: 1 } };
+  return raw;
+}
+const all = new Set<MapLayer>(MAP_LAYERS);
+
+describe('match map data', () => {
+  const m = norm(withPositions());
+  const d = mapData(m);
+
+  it('reads death positions and building names from OpenDota', () => {
+    expect(m.teamfights[0].deathsAt).toEqual([
+      { slot: 2, x: (100 - 64) / 128, y: (120 - 64) / 128 },
+      { slot: 3, x: (104 - 64) / 128, y: (116 - 64) / 128 },
+      { slot: 9, x: (108 - 64) / 128, y: (124 - 64) / 128 },
+    ]);
+    expect(m.teamfights[1].deathsAt).toEqual([]);
+    const names = m.objectives.filter((o) => o.building).map((o) => o.building);
+    expect(names).toContain('tower1_bot');
+    expect(names).toContain('melee_rax_mid');
+    expect(names).toContain('fort');
+    expect(names.every((n) => !n!.includes('guys'))).toBe(true);
+  });
+
+  it('places a death only where the replay says, at the time of the death log', () => {
+    const placed = d.kills.filter((k) => k.at);
+    expect(placed.map((k) => k.slot).sort()).toEqual([2, 3, 9]);
+    const k2 = placed.find((k) => k.slot === 2)!;
+    expect(k2.at).toEqual({ x: (100 - 64) / 128, y: (120 - 64) / 128 });
+    expect(m.players[2].deathTimes).toContain(k2.time);
+    expect(k2.time).toBeGreaterThanOrEqual(590 - 3);
+    expect(k2.time).toBeLessThanOrEqual(634 + 3);
+    expect(k2.fight).toBe(0);
+    // deaths outside fights: on the timeline, never guessed onto the map
+    expect(d.kills.filter((k) => k.fight == null).every((k) => k.at == null)).toBe(true);
+  });
+
+  it('counts each logged death once', () => {
+    expect(new Set(d.kills.map((k) => k.id)).size).toBe(d.kills.length);
+    for (const p of m.players) {
+      const times = d.kills.filter((k) => k.slot === p.slot).map((k) => k.time);
+      for (const t of p.deathTimes ?? []) expect(times).toContain(t);
+    }
+  });
+
+  it('draws a fight around its deaths, and leaves a fight without positions off the map', () => {
+    const f = d.fights[0];
+    expect(f.at!.x).toBeCloseTo((36 + 40 + 44) / 3 / 128, 6);
+    expect(f.r).toBeGreaterThan(0);
+    expect(d.fights[1].at).toBeNull();
+    expect(f.id).toBe(`fight-${m.teamfights[0].start}`);
+  });
+
+  it('has every building, the fallen ones with their time', () => {
+    expect(d.buildings).toHaveLength(BUILDINGS.length);
+    expect(BUILDINGS).toHaveLength(36);
+    const fallen = d.buildings.filter((b) => b.time != null);
+    expect(fallen).toHaveLength(m.objectives.filter((o) => o.building).length);
+    // the two tier-4 towers share a name: both fall, in two places
+    const t4 = fallen.filter((b) => b.name === 'tower4' && b.radiant);
+    expect(t4).toHaveLength(2);
+    expect(t4[0].at).not.toEqual(t4[1].at);
+    // the owner is the other side from who destroyed it
+    const o = m.objectives.find((x) => x.building === 'tower1_bot')!;
+    expect(fallen.find((b) => b.name === 'tower1_bot' && b.radiant === !o.radiant)?.time).toBe(o.time);
+  });
+
+  it('no building places on a map older than 7.33', () => {
+    const old = mapData({ ...m, patchId: LAYOUT_SINCE_PATCH - 1 });
+    expect(old.buildings.every((b) => b.at == null)).toBe(true);
+    expect(mapView(old, 2000, 'history', all, 'both').buildings).toEqual([]);
+  });
+
+  it('by time: wards standing, recent deaths, buildings as they stand', () => {
+    const t = 900;
+    const v = mapView(d, t, 'time', all, 'both');
+    expect(v.wards.every((w) => w.time <= t && w.end > t)).toBe(true);
+    expect(v.wards.length).toBe(d.wards.filter((w) => w.time <= t && w.end > t).length);
+    expect(v.kills.every((k) => k.time <= t && k.time > t - RECENT)).toBe(true);
+    const fallenLater = d.buildings.find((b) => b.time != null && b.time > t)!;
+    expect(v.buildings.find((b) => b.id === fallenLater.id)?.time).toBeNull();
+    const fight = d.fights[0];
+    expect(mapView(d, fight.time + 5, 'time', all, 'both').fights.map((f) => f.id)).toContain(fight.id);
+    expect(mapView(d, fight.end + RECENT + 1, 'time', all, 'both').fights.map((f) => f.id)).not.toContain(fight.id);
+  });
+
+  it('whole match: everything at once; layers and sides filter', () => {
+    const h = mapView(d, 0, 'history', all, 'both');
+    expect(h.wards).toHaveLength(d.wards.length);
+    expect(h.kills).toHaveLength(3);
+    expect(mapView(d, 0, 'history', new Set<MapLayer>(['sen']), 'both').wards.every((w) => w.kind === 'sen')).toBe(true);
+    expect(mapView(d, 0, 'history', new Set<MapLayer>(['obs']), 'both').kills).toEqual([]);
+    const rad = mapView(d, 0, 'history', all, 'radiant');
+    expect(rad.wards.every((w) => w.radiant)).toBe(true);
+    expect(rad.buildings.every((b) => b.radiant)).toBe(true);
+  });
+
+  it('timeline: stops at fights, buildings, Roshan and deaths outside fights; prev / next', () => {
+    const marks = timelineMarks(d, all, 'both');
+    expect(marks.some((x) => x.kind === 'roshan')).toBe(d.roshans.length > 0);
+    expect(marks.every((x, i) => i === 0 || (x.time ?? 0) >= (marks[i - 1].time ?? 0))).toBe(true);
+    const list = stops(marks);
+    // a fight stops at its last death, so all of its deaths are on the map
+    const f = d.fights[0];
+    expect(list).toContain(f.peak);
+    expect(f.peak).toBe(Math.max(...d.kills.filter((k) => k.fight === 0).map((k) => k.time)));
+    expect(mapView(d, f.peak, 'time', all, 'both').kills.map((k) => k.slot).sort()).toEqual([2, 3, 9]);
+    expect(nextStop(list, f.peak)).toBe(list[list.indexOf(f.peak) + 1] ?? null);
+    expect(prevStop(list, f.peak)).toBe(list[list.indexOf(f.peak) - 1] ?? null);
+    expect(nextStop(list, d.to)).toBeNull();
+    expect(timelineMarks(d, new Set<MapLayer>(['roshan']), 'both').every((x) => x.kind === 'roshan')).toBe(true);
+  });
+
+  it('links map events to the key moments the feed has', () => {
+    const moments = getMatchEvents({ m, verdict: verdict(m), swings: swings(m), fights: fights(m), laning: laning(m), deaths: deaths(m), pos: positions(m).bySlot });
+    const fightMoment = moments.find((k) => k.kind === 'fight')!;
+    const f = d.fights.find((x) => x.time === fightMoment.time)!;
+    expect(momentOf(f, moments, d)?.id).toBe(fightMoment.id);
+    const rosh = moments.find((k) => k.kind === 'roshan');
+    if (rosh) expect(momentOf(d.roshans.find((r) => r.time === rosh.time)!, moments, d)?.id).toBe(rosh.id);
+    expect(momentOf(d.wards[0], moments, d)).toBeNull();
+  });
+
+  it('an unparsed match puts nothing on the map', () => {
+    const u = mapData(norm(unparsedRaw as unknown as RawMatch));
+    expect(u.placed).toBe(false);
+    expect(u.wards).toEqual([]);
+    expect(u.kills.every((k) => k.at == null)).toBe(true);
+  });
+});

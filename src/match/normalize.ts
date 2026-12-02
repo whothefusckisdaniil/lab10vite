@@ -45,7 +45,7 @@ export interface RawMatch {
   radiant_gold_adv?: number[] | null;
   radiant_xp_adv?: number[] | null;
   objectives?: { time: number; type: string; key?: string | number; team?: number; slot?: number; player_slot?: number; unit?: string }[] | null;
-  teamfights?: { start: number; end: number; players?: { deaths?: number; gold_delta?: number; damage?: number; buybacks?: number; killed?: Record<string, number> }[] }[] | null;
+  teamfights?: { start: number; end: number; players?: { deaths?: number; gold_delta?: number; damage?: number; buybacks?: number; killed?: Record<string, number>; deaths_pos?: Record<string, Record<string, number>> | null }[] }[] | null;
 }
 
 const n = (v: Num) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -96,7 +96,9 @@ function objective(o: NonNullable<RawMatch['objectives']>[number]): MatchObjecti
     if (!kind) return null;
     // the last hit is that hero's only when they are on the side that gained it (a deny of their own building is not)
     const by = slotOf(o);
-    return by != null && o.unit?.startsWith('npc_dota_hero_') && radiantSlot(by) === radiant ? { time: o.time, kind, radiant, by } : { time: o.time, kind, radiant };
+    // which building: its name without the owner (tower1_top, melee_rax_mid, tower4, fort)
+    const building = o.key.replace(/^npc_dota_(good|bad)guys_/, '');
+    return by != null && o.unit?.startsWith('npc_dota_hero_') && radiantSlot(by) === radiant ? { time: o.time, kind, radiant, by, building } : { time: o.time, kind, radiant, building };
   }
   return null;
 }
@@ -208,7 +210,12 @@ export function normalizeMatch(raw: RawMatch, heroKeyOf: (heroId: number) => str
       const victim = slotByKey.get(key);
       return victim != null && victim !== killer && n(v) > 0 ? [{ killer, victim, n: n(v) }] : [];
     }));
-    return [{ start: tf.start, end: tf.end, radiantDeaths, direDeaths, goldSwing, dead, players: fighters, kills }];
+    // where each death in it happened: OpenDota's map cells (exact, from the replay), counted per cell
+    const deathsAt = ps.flatMap((x, slot) => Object.entries(x.deaths_pos ?? {}).flatMap(([cx, col]) => Object.entries(col ?? {}).flatMap(([cy, k]) => {
+      const px = Number(cx), py = Number(cy);
+      return Number.isFinite(px) && Number.isFinite(py) ? Array.from({ length: Math.max(0, Math.min(10, n(k))) }, () => ({ slot, x: toMap(px), y: toMap(py) })) : [];
+    })));
+    return [{ start: tf.start, end: tf.end, radiantDeaths, direDeaths, goldSwing, dead, players: fighters, kills, deathsAt }];
   });
 
   // wards: placement logs matched to their "left" logs by entity handle

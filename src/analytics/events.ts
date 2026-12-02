@@ -18,6 +18,8 @@ export const EVENTS: { [E in EventName]: readonly (keyof EventProps[E])[] } = {
   moment_share_image_downloaded: ['kind', 'surface'],
   moment_share_native: ['kind', 'surface'],
   shared_moment_opened: ['kind', 'status'],
+  match_map_opened: ['parsed'],
+  match_map_event_opened: ['kind', 'from'],
   recommendation_feedback_submitted: ['recommendationType', 'variant', 'rating', 'reason'],
   app_error: ['kind', 'type', 'where', 'page', 'text'],
 };

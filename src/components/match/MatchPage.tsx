@@ -36,6 +36,7 @@ import { reviewMatch } from '../../match/review';
 import { meForUrl, meOnPop } from './urlState';
 import { defaultPair, opponentOf, shownCheckpoint, type Checkpoint } from '../../match/analyze/compare';
 import { PlayerCompare, type CompareState } from './PlayerCompare';
+import { MatchMapSection } from './map/MatchMapSection';
 import { TrackFocusButton } from '../goals/TrackFocusButton';
 import { loadHeroGames, type HeroGame } from '../../player/api';
 import { trackEvent, trackOnce } from '../../analytics';
@@ -284,7 +285,7 @@ export default function MatchPage() {
     clicks.current += 1;
     setFocus({ time: k.target.time, until: k.followUntil, kind: k.kind, n: clicks.current });
   };
-  const openMoment = (k: KeyMoment, from?: { surface: 'summary' | 'feed' | 'review' | 'shared'; rank: number; filter?: MomentFilter }, push = true) => {
+  const openMoment = (k: KeyMoment, from?: { surface: 'summary' | 'feed' | 'review' | 'shared' | 'map'; rank: number; filter?: MomentFilter }, push = true) => {
     markMoment(k);
     navigate({ tab: 'analysis', section: k.target.slide, event: k.id }, 'top', true, push);
     if (from) trackEvent('key_moment_opened', { kind: k.kind, surface: from.surface, rank: from.rank, ...(from.filter ? { filter: from.filter } : {}) });
@@ -761,6 +762,8 @@ export default function MatchPage() {
                   <TopMoments m={model} moments={summary.moments} heroOf={heroOfSlot} mySide={mySide} me={mePlayer?.slot ?? null}
                     feedCount={summary.feed.length} onOpenMoment={(k, rank) => openMoment(k, { surface: 'summary', rank })}
                     onAll={() => navigate({ tab: 'moments' })} />
+                  <MatchMapSection m={model} moments={summary.events} heroOf={heroOfSlot} me={mePlayer?.slot ?? null}
+                    onOpenMoment={(k) => openMoment(k, { surface: 'map', rank: 0 })} />
                 </>
               )}
 

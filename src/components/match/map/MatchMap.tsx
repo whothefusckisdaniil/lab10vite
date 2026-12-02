@@ -1,0 +1,537 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useI18n } from '../../../i18n';
+import type { StringKey } from '../../../i18n/strings';
+import { trackEvent } from '../../../analytics';
+import type { MatchModel } from '../../../match/model';
+import type { KeyMoment } from '../../../match/summary';
+import type { Hero } from '../../../types';
+import {
+  MAP_LAYERS, RECENT, mapData, mapView, momentOf, nextStop, prevStop, stops, timelineMarks,
+  type MapBuilding, type MapEvent, type MapLayer, type MapMode, type MapPoint, type TimelineMark,
+} from '../../../match/map';
+import { HeroPortrait, localPortraitUrl } from '../../HeroPortrait';
+import { clock } from '../momentText';
+import { MapBase } from './MapBase';
+
+type Side = 'both' | 'radiant' | 'dire';
+const S = 100;
+/** Game seconds per real second at 1×. */
+const RATE = 20;
+const SPEEDS = [1, 2, 4] as const;
+const MAX_ZOOM = 5;
+
+const teamColor = (radiant: boolean) => (radiant ? 'var(--color-pos)' : 'var(--color-neg)');
+const px = (p: MapPoint) => ({ x: p.x * S, y: (1 - p.y) * S });
+
+/**
+ * Interactive Match Map: the match's events on a schematic map, with a
+ * timeline to scrub or play. Loaded on demand (MatchMapSection).
+ */
+export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
+  m: MatchModel;
+  moments: KeyMoment[];
+  heroOf: (slot: number) => Hero | undefined;
+  me: number | null;
+  onOpenMoment: (k: KeyMoment) => void;
+}) {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const d = useMemo(() => mapData(m), [m]);
+  const [layers, setLayers] = useState<Set<MapLayer>>(() => new Set(MAP_LAYERS));
+  const [side, setSide] = useState<Side>('both');
+  const [mode, setMode] = useState<MapMode>('time');
+  const marks = useMemo(() => timelineMarks(d, layers, side), [d, layers, side]);
+  const stopList = useMemo(() => stops(marks), [marks]);
+  const [time, setTime] = useState(() => stops(timelineMarks(d, new Set(MAP_LAYERS), 'both'))[0] ?? 0);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
+  const [sel, setSel] = useState<string | null>(null);
+  const view = useMemo(() => mapView(d, time, mode, layers, side), [d, time, mode, layers, side]);
+
+  const byId = useMemo(() => {
+    const all: MapEvent[] = [...d.kills, ...d.fights, ...d.wards, ...d.buildings, ...d.roshans];
+    return new Map(all.map((e) => [e.id, e]));
+  }, [d]);
+  const selected = sel ? byId.get(sel) ?? null : null;
+
+  // playback: the timeline runs RATE × speed game seconds a second, and stops at the end
+  const endRef = useRef(d.to);
+  endRef.current = d.to;
+  useEffect(() => {
+    if (!playing) return;
+    let last = performance.now();
+    let raf = requestAnimationFrame(function step(now) {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      setTime((x) => Math.min(endRef.current, x + dt * RATE * speed));
+      raf = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [playing, speed]);
+  useEffect(() => { if (playing && time >= d.to) setPlaying(false); }, [playing, time, d.to]);
+
+  const goTo = (x: number) => { setMode('time'); setTime(Math.max(d.from, Math.min(d.to, x))); };
+  const open = (e: MapEvent, from: 'map' | 'timeline') => {
+    setSel(e.id);
+    trackEvent('match_map_event_opened', { kind: e.kind, from });
+    if (from === 'timeline' && e.time != null) { setPlaying(false); goTo(e.kind === 'fight' ? e.peak : e.time); }
+  };
+  const toggle = (l: MapLayer) => setLayers((s) => { const n = new Set(s); if (n.has(l)) n.delete(l); else n.add(l); return n; });
+  const team = (radiant: boolean) => t(radiant ? 'match.radiant' : 'match.dire');
+  const heroLabel = (slot: number) => { const h = heroOf(slot); return h ? i18n.heroName(h) : `#${m.players[slot]?.heroId ?? '?'}`; };
+
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('mm.layers')}>
+          {MAP_LAYERS.map((l) => (
+            <button key={l} type="button" aria-pressed={layers.has(l)} onClick={() => toggle(l)}
+              className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border px-2 text-[12px] font-semibold sm:min-h-[32px] sm:px-2.5 transition-colors ${layers.has(l) ? 'border-accent/70 bg-accent/10 text-ink' : 'border-line-2 text-muted hover:text-ink'}`}>
+              <LayerGlyph l={l} />{t(`mm.layer.${l}` as StringKey)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="seg seg-sm" role="radiogroup" aria-label={t('mm.side')}>
+          {(['both', 'radiant', 'dire'] as const).map((x) => (
+            <button key={x} type="button" role="radio" aria-checked={side === x} onClick={() => setSide(x)} className={`seg-btn ${side === x ? 'is-active' : ''}`}>
+              {x === 'both' ? t('mm.side.both') : team(x === 'radiant')}
+            </button>
+          ))}
+        </div>
+        <div className="seg seg-sm" role="radiogroup" aria-label={t('mm.mode')}>
+          {(['time', 'history'] as const).map((x) => (
+            <button key={x} type="button" role="radio" aria-checked={mode === x} onClick={() => { setMode(x); if (x === 'history') setPlaying(false); }} className={`seg-btn ${mode === x ? 'is-active' : ''}`}>
+              {t(`mm.mode.${x}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="min-w-0">
+          <ZoomableMap label={t('mm.map', { t: clock(mode === 'history' ? d.to : time) })} zoomIn={t('mm.zoomIn')} zoomOut={t('mm.zoomOut')} reset={t('mm.reset')}>
+            {(k) => (
+              <>
+                <MapBase size={S} />
+                {view.buildings.map((b) => <BuildingMark key={b.id} b={b} k={k} now={mode === 'history' ? d.to : time} history={mode === 'history'} selected={sel === b.id}
+                  title={`${buildingName(b, t)} · ${team(b.radiant)}${b.time != null ? ` · ${clock(b.time)}` : ''}`} onOpen={() => open(b, 'map')} />)}
+                {view.wards.map((w) => {
+                  const p = px(w.at);
+                  const r = 1.5 / Math.sqrt(k);
+                  return (
+                    <g key={w.id} className="cursor-pointer" onClick={() => open(w, 'map')} opacity={mode === 'history' && w.killedBy != null ? 0.55 : 1}>
+                      <title>{`${t(w.kind === 'obs' ? 'mm.k.obs' : 'mm.k.sen')} · ${heroLabel(w.slot)} · ${clock(w.time)}`}</title>
+                      <circle cx={p.x} cy={p.y} r={r * 1.9} fill="transparent" />
+                      <path d={`M${p.x - r * 1.25},${p.y}Q${p.x},${p.y - r * 1.15} ${p.x + r * 1.25},${p.y}Q${p.x},${p.y + r * 1.15} ${p.x - r * 1.25},${p.y}Z`}
+                        fill={w.kind === 'obs' ? teamColor(w.radiant) : 'var(--color-bg-2)'} stroke={sel === w.id ? 'var(--color-accent)' : teamColor(w.radiant)} strokeWidth={0.32 / Math.sqrt(k)} />
+                      <circle cx={p.x} cy={p.y} r={r * 0.42} fill={w.kind === 'obs' ? 'var(--color-bg)' : 'var(--color-ally)'} />
+                      {me === w.slot && <circle cx={p.x} cy={p.y} r={r * 1.7} fill="none" stroke="var(--color-accent)" strokeWidth={0.25 / Math.sqrt(k)} />}
+                    </g>
+                  );
+                })}
+                {view.fights.map((f) => {
+                  const p = px(f.at!);
+                  const color = f.winner ? teamColor(f.winner === 'radiant') : 'var(--color-muted)';
+                  const a = f.winner === 'dire' ? f.radiantDeaths : f.direDeaths;
+                  const b = f.winner === 'dire' ? f.direDeaths : f.radiantDeaths;
+                  return (
+                    <g key={f.id} className="cursor-pointer" onClick={() => open(f, 'map')}>
+                      <title>{`${t('mm.k.fight')} · ${clock(f.time)} · ${a}:${b}`}</title>
+                      <circle cx={p.x} cy={p.y} r={f.r * S} fill={color} fillOpacity="0.08" stroke={sel === f.id ? 'var(--color-accent)' : color} strokeWidth={0.45 / Math.sqrt(k)} strokeDasharray={`${1.4 / k} ${1 / k}`} />
+                      <g transform={`translate(${p.x},${p.y - f.r * S}) scale(${1 / Math.sqrt(k)})`}>
+                        <rect x="-4" y="-2.3" width="8" height="4.6" rx="2.3" fill="var(--color-bg)" stroke={color} strokeWidth="0.35" />
+                        <text x="0" y="1.15" textAnchor="middle" fontSize="3.1" fontWeight="700" fill="var(--color-ink)">{a}:{b}</text>
+                      </g>
+                    </g>
+                  );
+                })}
+                {view.kills.map((x) => {
+                  const p = px(x.at!);
+                  const h = heroOf(x.slot);
+                  const r = 2.3 / Math.sqrt(k);
+                  const age = mode === 'history' ? 0 : Math.max(0, time - x.time) / RECENT;
+                  return (
+                    <g key={x.id} className="cursor-pointer" onClick={() => open(x, 'map')} opacity={1 - age * 0.55}>
+                      <title>{`${t('mm.kill.title', { hero: heroLabel(x.slot) })} · ${clock(x.time)}`}</title>
+                      <circle cx={p.x} cy={p.y} r={r + 0.5 / Math.sqrt(k)} fill={sel === x.id ? 'var(--color-accent)' : teamColor(x.radiant)} />
+                      {h ? <image href={localPortraitUrl(h)} x={p.x - r} y={p.y - r} width={r * 2} height={r * 2} preserveAspectRatio="xMidYMid slice" clipPath="url(#mm-round)" />
+                        : <circle cx={p.x} cy={p.y} r={r} fill="var(--color-surface-2)" />}
+                      <g transform={`translate(${p.x + r * 0.8},${p.y + r * 0.8}) scale(${1 / Math.sqrt(k)})`}>
+                        <circle r="1.25" fill="var(--color-neg)" stroke="var(--color-bg)" strokeWidth="0.3" />
+                        <path d="M-0.55,-0.55L0.55,0.55M0.55,-0.55L-0.55,0.55" stroke="var(--color-bg)" strokeWidth="0.38" strokeLinecap="round" />
+                      </g>
+                    </g>
+                  );
+                })}
+                <defs><clipPath id="mm-round" clipPathUnits="objectBoundingBox"><circle cx="0.5" cy="0.5" r="0.5" /></clipPath></defs>
+              </>
+            )}
+          </ZoomableMap>
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted" aria-hidden="true">
+            <span className="text-pos">■ {team(true)}</span><span className="text-neg">■ {team(false)}</span>
+            <span>{t('mm.legend.dead')}</span><span>⊠ {t('mm.legend.fallen')}</span>
+          </div>
+          {view.kills.length + view.fights.length + view.wards.length === 0 && !layers.has('buildings') && (
+            <p className="mt-2 text-[12px] text-muted">{t('mm.empty')}</p>
+          )}
+          <div className="mt-3 grid gap-2">
+          <Timeline d={d} marks={marks} time={time} mode={mode} sel={sel} team={team}
+            onScrub={(x) => { setPlaying(false); goTo(x); }} onOpen={(e) => open(e, 'timeline')} />
+          <div className="flex flex-wrap items-center gap-2">
+            <IconButton label={t('mm.prev')} disabled={prevStop(stopList, time) == null} onClick={() => { const x = prevStop(stopList, time); if (x != null) { setPlaying(false); goTo(x); } }}>
+              <path d="M6 5v14M19 5 9 12l10 7z" />
+            </IconButton>
+            <IconButton label={playing ? t('mm.pause') : t('mm.play')} accent onClick={() => {
+              if (playing) { setPlaying(false); return; }
+              if (mode === 'history') setMode('time');
+              if (time >= d.to) setTime(d.from);
+              setPlaying(true);
+            }}>
+              {playing ? <path d="M8 5v14M16 5v14" /> : <path d="M7 4.5v15l12-7.5z" />}
+            </IconButton>
+            <IconButton label={t('mm.next')} disabled={nextStop(stopList, time) == null} onClick={() => { const x = nextStop(stopList, time); if (x != null) { setPlaying(false); goTo(x); } }}>
+              <path d="M18 5v14M5 5l10 7-10 7z" />
+            </IconButton>
+            <button type="button" onClick={() => setSpeed((s) => SPEEDS[(SPEEDS.indexOf(s) + 1) % SPEEDS.length])} aria-label={`${t('mm.speed')}: ${speed}×`}
+              className="tnum min-h-[36px] min-w-[44px] rounded-lg border border-line-2 px-2 text-[13px] font-semibold text-ink hover:border-accent">{speed}×</button>
+            <span className="tnum ml-auto text-[13px] text-muted" aria-live="off"><span className="font-semibold text-ink">{clock(mode === 'history' ? d.to : time)}</span> / {clock(d.to)}</span>
+          </div>
+          </div>
+        </div>
+        <div className="min-w-0">
+          {selected
+            ? <EventCard e={selected} d={d} m={m} moment={momentOf(selected, moments, d)} heroOf={heroOf} heroLabel={heroLabel} team={team}
+                onClose={() => setSel(null)} onJump={(x) => { setPlaying(false); goTo(x); }} onOpenMoment={onOpenMoment} />
+            : <StatusPanel d={d} time={mode === 'history' ? d.to : time} team={team} heroLabel={heroLabel} />}
+        </div>
+      </div>
+
+      <p className="text-[11px] leading-[15px] text-muted">{t('mm.note')}</p>
+    </div>
+  );
+}
+
+function IconButton({ label, onClick, disabled = false, accent = false, children }: { label: string; onClick: () => void; disabled?: boolean; accent?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label}
+      className={`grid h-9 w-9 place-items-center rounded-lg border transition-colors disabled:opacity-40 ${accent ? 'border-accent bg-accent text-bg hover:brightness-110' : 'border-line-2 text-ink hover:border-accent'}`}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill={accent ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+    </button>
+  );
+}
+
+function LayerGlyph({ l }: { l: MapLayer }) {
+  const common = { width: 12, height: 12, viewBox: '0 0 12 12', 'aria-hidden': true } as const;
+  switch (l) {
+    case 'kills': return <svg {...common}><circle cx="6" cy="6" r="4.5" fill="var(--color-neg)" /><path d="M4.2 4.2l3.6 3.6M7.8 4.2 4.2 7.8" stroke="var(--color-bg)" strokeWidth="1.3" strokeLinecap="round" /></svg>;
+    case 'fights': return <svg {...common}><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="2 1.4" /></svg>;
+    case 'obs': return <svg {...common}><path d="M1 6Q6 1.5 11 6Q6 10.5 1 6Z" fill="currentColor" /><circle cx="6" cy="6" r="1.4" fill="var(--color-bg)" /></svg>;
+    case 'sen': return <svg {...common}><path d="M1 6Q6 1.5 11 6Q6 10.5 1 6Z" fill="none" stroke="currentColor" strokeWidth="1.1" /><circle cx="6" cy="6" r="1.4" fill="var(--color-ally)" /></svg>;
+    case 'buildings': return <svg {...common}><rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor" /></svg>;
+    case 'roshan': return <svg {...common}><path d="M6 1.5 10.5 6 6 10.5 1.5 6Z" fill="none" stroke="var(--color-accent)" strokeWidth="1.3" /></svg>;
+  }
+}
+
+function buildingName(b: MapBuilding, t: ReturnType<typeof useI18n>['t']): string {
+  const lane = (n: string) => t(`mm.lane.${n.split('_').pop()}` as StringKey);
+  if (b.type === 'ancient') return t('mm.b.fort');
+  if (b.name === 'tower4') return t('mm.b.tower4');
+  if (b.type === 'tower') return t('mm.b.tower', { tier: b.name.slice(5, 6), lane: lane(b.name) });
+  return t(b.name.startsWith('melee') ? 'mm.b.melee' : 'mm.b.range', { lane: lane(b.name) });
+}
+
+function BuildingMark({ b, k, now, history, selected, title, onOpen }: { b: MapBuilding; k: number; now: number; history: boolean; selected: boolean; title: string; onOpen: () => void }) {
+  const p = px(b.at!);
+  const fallen = b.time != null;
+  const fresh = fallen && !history && now - b.time! <= RECENT;
+  const z = 1 / Math.sqrt(k);
+  const [w, h] = b.type === 'ancient' ? [3.4, 3.4] : b.type === 'tower' ? [1.9, 1.9] : [2.2, 1.3];
+  const color = teamColor(b.radiant);
+  return (
+    <g className="cursor-pointer" onClick={onOpen} transform={`translate(${p.x},${p.y}) scale(${z})`}>
+      <title>{title}</title>
+      <circle r="2.6" fill="transparent" />
+      {fresh && <circle r="3.2" fill="none" stroke="var(--color-accent)" strokeWidth="0.45" />}
+      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="0.35" transform={b.type === 'ancient' ? 'rotate(45)' : undefined}
+        fill={fallen ? 'var(--color-bg-2)' : color} fillOpacity={fallen ? 1 : 0.8}
+        stroke={selected ? 'var(--color-accent)' : fallen ? 'var(--color-muted)' : 'var(--color-bg)'} strokeWidth={selected ? 0.5 : 0.3} />
+      {fallen && <path d={`M${-w / 2.6},${-h / 2.6}L${w / 2.6},${h / 2.6}M${w / 2.6},${-h / 2.6}L${-w / 2.6},${h / 2.6}`} stroke="var(--color-muted)" strokeWidth="0.3" />}
+    </g>
+  );
+}
+
+/** The map with wheel / pinch zoom, drag to pan when zoomed, and buttons for both. Children get the zoom. */
+function ZoomableMap({ label, zoomIn, zoomOut, reset, children }: { label: string; zoomIn: string; zoomOut: string; reset: string; children: (k: number) => ReactNode }) {
+  const [v, setV] = useState({ k: 1, x: 0, y: 0 });
+  const ref = useRef<SVGSVGElement>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const moved = useRef(0);
+  const pinch = useRef<{ dist: number } | null>(null);
+
+  const clamp = (k: number, x: number, y: number) => {
+    const kk = Math.max(1, Math.min(MAX_ZOOM, k));
+    const w = S / kk;
+    return { k: kk, x: Math.max(0, Math.min(S - w, x)), y: Math.max(0, Math.min(S - w, y)) };
+  };
+  /** Zoom by `f` keeping the map point under (cx, cy) (screen px) in place. */
+  const zoomAt = useCallback((f: number, cx?: number, cy?: number) => {
+    setV((o) => {
+      const r = ref.current?.getBoundingClientRect();
+      const w = S / o.k;
+      const fx = r && cx != null ? (cx - r.left) / r.width : 0.5;
+      const fy = r && cy != null ? (cy - r.top) / r.height : 0.5;
+      const k = Math.max(1, Math.min(MAX_ZOOM, o.k * f));
+      const w2 = S / k;
+      return clamp(k, o.x + fx * w - fx * w2, o.y + fy * w - fy * w2);
+    });
+  }, []);
+
+  // the wheel zooms the map (a passive listener cannot stop the page from scrolling)
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoomAt]);
+
+  const down = (e: React.PointerEvent) => {
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    moved.current = 0;
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      pinch.current = { dist: Math.hypot(a.x - b.x, a.y - b.y) };
+    }
+  };
+  const move = (e: React.PointerEvent) => {
+    const prev = pointers.current.get(e.pointerId);
+    if (!prev) return;
+    const now = { x: e.clientX, y: e.clientY };
+    pointers.current.set(e.pointerId, now);
+    if (pointers.current.size === 2 && pinch.current) {
+      const [a, b] = [...pointers.current.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch.current.dist > 0) zoomAt(dist / pinch.current.dist, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      pinch.current.dist = dist;
+      moved.current += 10;
+      return;
+    }
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const dx = now.x - prev.x, dy = now.y - prev.y;
+    moved.current += Math.abs(dx) + Math.abs(dy);
+    if (moved.current > 4 && e.pointerType === 'mouse' && !ref.current?.hasPointerCapture(e.pointerId)) ref.current?.setPointerCapture(e.pointerId);
+    setV((o) => (o.k === 1 ? o : clamp(o.k, o.x - (dx / r.width) * (S / o.k), o.y - (dy / r.height) * (S / o.k))));
+  };
+  const up = (e: React.PointerEvent) => {
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size < 2) pinch.current = null;
+  };
+
+  const w = S / v.k;
+  return (
+    <div className="relative mx-auto w-full max-w-[620px]">
+      <svg ref={ref} viewBox={`${v.x} ${v.y} ${w} ${w}`} className="block aspect-square w-full select-none rounded-[14px] border border-line"
+        style={{ touchAction: v.k > 1 ? 'none' : 'pan-y', cursor: v.k > 1 ? 'grab' : undefined }} role="img" aria-label={label}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}
+        onClickCapture={(e) => { if (moved.current > 6) { e.stopPropagation(); moved.current = 0; } }}>
+        {children(v.k)}
+      </svg>
+      <div className="absolute right-2 top-2 grid gap-1">
+        <MapButton label={zoomIn} onClick={() => zoomAt(1.6)} disabled={v.k >= MAX_ZOOM}><path d="M12 6v12M6 12h12" /></MapButton>
+        <MapButton label={zoomOut} onClick={() => zoomAt(1 / 1.6)} disabled={v.k <= 1}><path d="M6 12h12" /></MapButton>
+        {v.k > 1 && <MapButton label={reset} onClick={() => setV({ k: 1, x: 0, y: 0 })}><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" /></MapButton>}
+      </div>
+    </div>
+  );
+}
+
+function MapButton({ label, onClick, disabled = false, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label}
+      className="grid h-8 w-8 place-items-center rounded-lg border border-line-2 bg-bg/85 text-ink backdrop-blur transition-colors hover:border-accent disabled:opacity-40">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+    </button>
+  );
+}
+
+function Timeline({ d, marks, time, mode, sel, team, onScrub, onOpen }: {
+  d: ReturnType<typeof mapData>;
+  marks: TimelineMark[];
+  time: number;
+  mode: MapMode;
+  sel: string | null;
+  team: (radiant: boolean) => string;
+  onScrub: (t: number) => void;
+  onOpen: (e: MapEvent) => void;
+}) {
+  const { t } = useI18n();
+  const span = Math.max(1, d.to - d.from);
+  const pct = (x: number) => `${((x - d.from) / span) * 100}%`;
+  const fights = marks.filter((x) => x.kind === 'fight');
+  const kills = marks.filter((x) => x.kind === 'kill');
+  const objs = marks.filter((x) => x.kind === 'building' || x.kind === 'roshan');
+  const minutes = Array.from({ length: Math.floor(d.to / 600) }, (_, i) => (i + 1) * 600);
+  return (
+    <div>
+      <div className="relative h-[46px] rounded-lg border border-line bg-bg-2">
+        {minutes.map((x) => (
+          <div key={x} className="pointer-events-none absolute bottom-0 top-0 border-l border-line/70" style={{ left: pct(x) }}>
+            <span className="tnum absolute -top-0.5 left-1 text-[9px] text-muted/80">{x / 60}′</span>
+          </div>
+        ))}
+        {fights.map((f) => (
+          <button key={f.id} type="button" onClick={() => onOpen(f)} aria-label={`${t('mm.k.fight')} ${clock(f.time)}`} title={`${t('mm.k.fight')} · ${clock(f.time)}`}
+            className={`absolute top-[11px] h-[10px] rounded-sm ${sel === f.id ? 'ring-2 ring-accent' : ''}`}
+            style={{ left: pct(f.time), width: `max(6px, ${((f.end - f.time) / span) * 100}%)`, background: f.winner ? teamColor(f.winner === 'radiant') : 'var(--color-muted)', opacity: 0.75 }} />
+        ))}
+        {kills.map((x) => (
+          <span key={x.id} aria-hidden="true" className="pointer-events-none absolute h-[5px] w-[5px] -translate-x-1/2 rounded-full"
+            style={{ left: pct(x.time), top: x.radiant ? 25 : 31, background: teamColor(x.radiant), opacity: x.at ? 0.95 : 0.45 }} />
+        ))}
+        {objs.map((o) => {
+          const label = o.kind === 'roshan' ? `${t('mm.k.roshan')} · ${team(o.radiant)} · ${clock(o.time)}` : `${t('mm.k.building')} · ${team(o.radiant)} · ${clock(o.time ?? 0)}`;
+          return (
+            <button key={o.id} type="button" onClick={() => onOpen(o)} aria-label={label} title={label}
+              className="absolute bottom-[1px] grid h-[11px] w-[11px] -translate-x-1/2 place-items-center" style={{ left: pct(o.time ?? 0) }}>
+              {o.kind === 'roshan'
+                ? <span className={`block h-[8px] w-[8px] rotate-45 border-[1.5px] ${sel === o.id ? 'border-ink' : 'border-accent'}`} style={{ background: teamColor(o.radiant) }} />
+                // a building: the colour of the side that lost it
+                : <span className={`block h-[6px] w-[6px] rounded-[1px] ${sel === o.id ? 'ring-2 ring-accent' : ''}`} style={{ background: teamColor(o.radiant) }} />}
+            </button>
+          );
+        })}
+        {mode === 'time' && <div className="pointer-events-none absolute bottom-0 top-0 w-[2px] -translate-x-1/2 bg-accent" style={{ left: pct(time) }} />}
+      </div>
+      <input type="range" className="mm-range mt-1 w-full" min={d.from} max={d.to} step={1} value={Math.round(mode === 'history' ? d.to : time)}
+        aria-label={t('mm.time')} aria-valuetext={clock(time)} onChange={(e) => onScrub(Number(e.target.value))} />
+    </div>
+  );
+}
+
+function StatusPanel({ d, time, team, heroLabel }: { d: ReturnType<typeof mapData>; time: number; team: (radiant: boolean) => string; heroLabel: (slot: number) => string }) {
+  const { t } = useI18n();
+  // kills of a side = deaths of the other
+  const kills = (radiant: boolean) => d.kills.filter((k) => k.time <= time && k.radiant !== radiant).length;
+  const lost = (radiant: boolean) => d.buildings.filter((b) => b.time != null && b.time <= time && b.radiant !== radiant).length;
+  const wards = (radiant: boolean) => d.wards.filter((w) => w.radiant === radiant && w.time <= time && w.end > time).length;
+  const rosh = [...d.roshans].reverse().find((r) => r.time <= time);
+  const Row = ({ label, a, b }: { label: string; a: number; b: number }) => (
+    <div className="flex items-center justify-between gap-2 text-[13px]">
+      <span className="text-muted">{label}</span>
+      <span className="tnum font-semibold"><span className="text-pos">{a}</span><span className="text-muted"> : </span><span className="text-neg">{b}</span></span>
+    </div>
+  );
+  return (
+    <div className="panel-2 grid gap-2 p-3">
+      <div className="label">{t('mm.at', { t: clock(time) })}</div>
+      <div className="flex justify-between text-[11px] font-semibold"><span className="text-pos">{team(true)}</span><span className="text-neg">{team(false)}</span></div>
+      <Row label={t('mm.st.kills')} a={kills(true)} b={kills(false)} />
+      <Row label={t('mm.st.buildings')} a={lost(true)} b={lost(false)} />
+      <Row label={t('mm.st.wards')} a={wards(true)} b={wards(false)} />
+      <div className="flex items-center justify-between gap-2 text-[13px]">
+        <span className="text-muted">{t('mm.st.rosh')}</span>
+        <span className="text-right text-ink">{rosh ? `${team(rosh.radiant)} · ${clock(rosh.time)}${rosh.by != null ? ` · ${heroLabel(rosh.by)}` : ''}` : <span className="text-muted">{t('mm.st.roshNone')}</span>}</span>
+      </div>
+      <p className="mt-1 text-[11px] leading-[15px] text-muted">{t('mm.hint')}</p>
+    </div>
+  );
+}
+
+function EventCard({ e, d, m, moment, heroOf, heroLabel, team, onClose, onJump, onOpenMoment }: {
+  e: MapEvent;
+  d: ReturnType<typeof mapData>;
+  m: MatchModel;
+  moment: KeyMoment | null;
+  heroOf: (slot: number) => Hero | undefined;
+  heroLabel: (slot: number) => string;
+  team: (radiant: boolean) => string;
+  onClose: () => void;
+  onJump: (t: number) => void;
+  onOpenMoment: (k: KeyMoment) => void;
+}) {
+  const { t } = useI18n();
+  const Faces = ({ slots }: { slots: number[] }) => (
+    <div className="flex flex-wrap gap-1">
+      {slots.map((s) => { const h = heroOf(s); return h ? <span key={s} className={`overflow-hidden rounded-md border-2 ${m.players[s]?.radiant ? 'border-pos/60' : 'border-neg/60'}`} title={heroLabel(s)}><HeroPortrait hero={h} size={30} /></span> : null; })}
+    </div>
+  );
+  let kind = '', title = '', lines: ReactNode[] = [];
+  const time = e.time;
+  // a fight: to its last death, when all of it is on the map
+  const jump = e.kind === 'fight' ? e.peak : time;
+  switch (e.kind) {
+    case 'fight': {
+      kind = t('mm.k.fight');
+      const a = e.winner === 'dire' ? e.radiantDeaths : e.direDeaths;
+      const b = e.winner === 'dire' ? e.direDeaths : e.radiantDeaths;
+      title = e.winner ? t('mm.fight.win', { team: team(e.winner === 'radiant'), a, b }) : t('mm.fight.even', { a, b });
+      lines = [
+        <span key="w" className="tnum">{clock(e.time)}–{clock(e.end)}</span>,
+        e.dead.length ? <div key="d"><div className="label mb-1">{t('mm.fight.dead')}</div><Faces slots={e.dead} /></div> : null,
+        <span key="n" className="text-[11px]">{e.at ? t('mm.fight.area') : t('mm.fight.noPlace')}</span>,
+      ];
+      break;
+    }
+    case 'kill': {
+      kind = t('mm.k.kill');
+      title = t('mm.kill.title', { hero: heroLabel(e.slot) });
+      const f = e.fight != null ? d.fights[e.fight] : null;
+      lines = [
+        <Faces key="v" slots={[e.slot]} />,
+        e.killers.length ? <span key="k">{t('mm.kill.by', { list: e.killers.map(heroLabel).join(', ') })}</span> : null,
+        f ? <span key="f">{t('mm.kill.inFight', { t: clock(f.time) })}</span> : null,
+        !e.at ? <span key="p" className="text-[11px]">{t('mm.kill.noPlace')}</span> : null,
+      ];
+      break;
+    }
+    case 'obs': case 'sen': {
+      kind = t(e.kind === 'obs' ? 'mm.k.obs' : 'mm.k.sen');
+      title = `${heroLabel(e.slot)} · ${team(e.radiant)}`;
+      lines = [
+        <Faces key="h" slots={[e.slot]} />,
+        <span key="p">{t('mm.ward.placed', { t: clock(e.time) })} · {t('mm.ward.lived', { t: clock(e.end - e.time) })}</span>,
+        e.killedBy != null ? <span key="k">{t('mm.ward.killed', { hero: heroLabel(e.killedBy) })}</span> : null,
+      ];
+      break;
+    }
+    case 'building': {
+      kind = t('mm.k.building');
+      title = `${buildingName(e, t)} · ${team(e.radiant)}`;
+      lines = [
+        <span key="f">{e.time != null ? t('mm.b.fell', { t: clock(e.time) }) : t('mm.b.stood')}</span>,
+        e.by != null ? <span key="b">{t('mm.b.by', { hero: heroLabel(e.by) })}</span> : null,
+      ];
+      break;
+    }
+    case 'roshan': {
+      kind = t('mm.k.roshan');
+      title = t('mm.rosh.took', { team: team(e.radiant) });
+      lines = [
+        e.by != null ? <span key="a">{t('mm.rosh.aegis', { hero: heroLabel(e.by) })}</span> : null,
+        <span key="w" className="text-[11px]">{t('mm.rosh.where')}</span>,
+      ];
+      break;
+    }
+  }
+  return (
+    <div className="panel-2 grid gap-2 p-3" role="region" aria-label={kind}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="label">{kind}{time != null ? ` · ${clock(time)}` : ''}</div>
+          <div className="mt-0.5 text-[14px] font-semibold leading-5 text-ink">{title}</div>
+        </div>
+        <button type="button" onClick={onClose} aria-label={t('mm.close')} className="grid h-7 w-7 flex-none place-items-center rounded-md text-muted hover:text-ink">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      <div className="grid gap-1.5 text-[12px] leading-4 text-muted">{lines.filter(Boolean)}</div>
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        {moment && <button type="button" onClick={() => onOpenMoment(moment)} className="btn btn-accent btn-sm">{t('mm.open')}</button>}
+        {jump != null && <button type="button" onClick={() => onJump(jump)} className="btn btn-ghost btn-sm">{t('mm.jump', { t: clock(jump) })}</button>}
+      </div>
+    </div>
+  );
+}

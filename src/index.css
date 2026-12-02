@@ -1129,3 +1129,6 @@ body {
 html { scrollbar-gutter: stable; }
 /* the page fills the screen from the start: the footer is below the fold while the content loads */
 .page-in { min-height: calc(100vh - 64px); display: flow-root; } /* flow-root: a child's top margin never moves the whole page */
+
+/* Interactive Match Map: the timeline scrubber */
+.mm-range { accent-color: var(--color-accent); height: 24px; cursor: pointer; }
