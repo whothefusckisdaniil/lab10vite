@@ -16,9 +16,9 @@ For the data sources' terms in detail see [`data-sources.md`](data-sources.md).
 | The names "Dota 2", "Steam", hero and item names | Valve (trademarks) | Nominative use to describe what the tool is about, with the disclaimer | ✅ with the disclaimer |
 | Matchup statistics, hero builds | Aggregated from STRATZ | STRATZ API; attribution "Powered by STRATZ" shown in the footer | ✅ for a free site; ask STRATZ before monetizing (data-sources.md) |
 | Matches, players | OpenDota (from Valve's API) | OpenDota public API; attribution in the footer | ✅ |
-| Game minimap under the match map (`public/maps/minimap-*.webp`, 7.33 / 7.38 / 7.40 layouts) | Valve | Fan use of game content, as the portraits; copied from OpenDota's web repo by `scripts/fetch-minimaps.mjs` (the same images OpenDota draws its ward maps on) | ⚠️ tolerated, no written licence |
+| Game minimap under the match map (`public/maps/minimap-*.webp`: 7.33 / 7.38 from OpenDota's ward-map images, 7.41 / 7.42 the game's own minimap as published by Liquipedia) | Valve | Fan use of game content, as the portraits; fetched and cut to the replay's square by `scripts/fetch-minimaps.mjs`. Liquipedia states Valve allowed *it* to use Dota 2 images — that permission is Liquipedia's, not ours | ⚠️ tolerated, no written licence |
 | Match map schematic (`src/components/match/map/MapBase.tsx`) | LastPick | Own drawing: lanes, river and bases, no game art — the fallback before 7.33 or when the minimap fails to load | ✅ |
-| Building positions on the match map (`src/match/map/layout.ts`) | OpenDota (code) | MIT licence; source and licence named in the file | ✅ |
+| Building positions on the match map (`src/match/map/buildings.json`) | Game data | Facts read from parsed replays through the STRATZ API (`scripts/fetch-buildings.mjs`); "Powered by STRATZ" is in the footer | ✅ |
 | Screenshots on the public pages (`public/shots`) | LastPick (its own interface) | Own work; players' names, avatars and IDs replaced | ✅ |
 | Open Graph cards (`public/og`, `og-image.png`) | LastPick | Own work (they include hero portraits — Valve content, as above) | ⚠️ as above |
 | Steam avatars in profiles | Their users / Valve | Shown live from Steam's CDN for the profile the user looks up (as Steam itself does); not stored | ✅ |

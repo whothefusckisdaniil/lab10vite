@@ -10,7 +10,7 @@ import { fights } from '../analyze/fights';
 import { laning } from '../analyze/lanes';
 import { deaths } from '../analyze/deaths';
 import type { Hero } from '../../types';
-import { BUILDINGS, LAYOUT_SINCE_PATCH, MINIMAP_BOX, MINIMAPS, minimapFor } from './layout';
+import { BUILDINGS, LAYOUT_SINCE_PATCH, MINIMAPS, buildingsFor, minimapFor } from './layout';
 import { ATTACK_REACH, MAP_LAYERS, MAP_UNITS, RECENT, TRAIL_GAP, TRAIL_RECENT, WARD_CAST, heroTrack, laningHeat, trailAt, involves, fightAreas, mapData, visionShare, wardRadius, type MapData, type MapWard, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, type MapLayer } from '.';
 
 const heroes = heroesRaw as unknown as Hero[];
@@ -264,20 +264,39 @@ describe('match map data', () => {
     expect(TRAIL_GAP).toBe(120);
   });
 
+  it('buildings stand where the replay of their patch put them', () => {
+    // 7.42 moved the mid tier-1 and tier-2 towers away from the Radiant base; 7.41's layout before it
+    const at = (patch: number, name: string, radiant: boolean) => buildingsFor(patch).find((b) => b.name === name && b.radiant === radiant)!;
+    expect(at(61, 'tower1_mid', true)).toMatchObject({ x: (118 - 64) / 128, y: (118 - 64) / 128 });
+    expect(at(60, 'tower1_mid', true)).toMatchObject({ x: (114 - 64) / 128, y: (116 - 64) / 128 });
+    expect(at(52, 'tower1_mid', true)).toEqual(at(60, 'tower1_mid', true));
+    expect(at(61, 'tower1_top', true)).toEqual(at(60, 'tower1_top', true));
+    for (const p of [52, 61]) {
+      const list = buildingsFor(p);
+      expect(list).toHaveLength(36);
+      expect(list.filter((b) => b.radiant)).toHaveLength(18);
+      // each Ancient sits inside its own base corner
+      const fort = (r: boolean) => list.find((b) => b.name === 'fort' && b.radiant === r)!;
+      expect(fort(true).x + fort(true).y).toBeLessThan(0.4);
+      expect(fort(false).x + fort(false).y).toBeGreaterThan(1.6);
+    }
+    expect(buildingsFor(51)).toEqual([]);
+    expect(BUILDINGS).toEqual(buildingsFor(61));
+  });
+
   it('the game minimap of the match\'s patch, the schematic before 7.33', async () => {
-    expect(minimapFor(61)).toBe('minimap-740.webp');
-    expect(minimapFor(59)).toBe('minimap-740.webp');
+    expect(minimapFor(61)).toBe('minimap-742.webp');
+    expect(minimapFor(60)).toBe('minimap-741.webp');
+    expect(minimapFor(59)).toBe('minimap-741.webp');
     expect(minimapFor(58)).toBe('minimap-738.webp');
     expect(minimapFor(57)).toBe('minimap-738.webp');
     expect(minimapFor(56)).toBe('minimap-733.webp');
     expect(minimapFor(52)).toBe('minimap-733.webp');
     expect(minimapFor(51)).toBeNull();
-    expect(minimapFor(null)).toBe('minimap-740.webp');
+    expect(minimapFor(null)).toBe('minimap-742.webp');
     // each one is in public/maps (scripts/fetch-minimaps.mjs)
     const fs = (await import('node:fs' as string)) as { existsSync: (p: string) => boolean };
     for (const x of MINIMAPS) expect(fs.existsSync(`public/maps/${x.file}`)).toBe(true);
-    // OpenDota's cells 64..191 inside our 64..192
-    expect(MINIMAP_BOX.size).toBeCloseTo(127 / 128, 9);
   });
 
   it('an unparsed match puts nothing on the map', () => {

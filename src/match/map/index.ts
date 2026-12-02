@@ -1,7 +1,7 @@
 import type { MatchModel } from '../model';
 import type { KeyMoment } from '../summary';
 import { lifetime } from '../analyze/wards';
-import { BUILDINGS, hasLayout, type BuildingType } from './layout';
+import { buildingsFor, hasLayout, type BuildingType } from './layout';
 
 /**
  * Interactive Match Map: the match's events where and when they happened.
@@ -225,7 +225,8 @@ export function mapData(m: MatchModel): MapData {
   }
   const layout = hasLayout(m.patchId);
   const seen = new Map<string, number>();
-  const buildings: MapBuilding[] = BUILDINGS.map((b) => {
+  // the match's own map; before 7.33 the buildings are listed (for the timeline) but not placed
+  const buildings: MapBuilding[] = buildingsFor(layout ? m.patchId : null).map((b) => {
     const key = `${b.radiant ? 'good' : 'bad'}:${b.name}`;
     const i = seen.get(key) ?? 0;
     seen.set(key, i + 1);
