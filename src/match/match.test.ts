@@ -18,7 +18,7 @@ import { fetchMatch, MatchError, pollDelay, POLL_LIMIT_MS } from './api';
 import { fights, fightScore } from './analyze/fights';
 import { laning } from './analyze/lanes';
 import { deaths, DEATHS } from './analyze/deaths';
-import { inPhase, lifetime, OBSERVER_LIFE, wardSummary, WARD_PHASES } from './analyze/wards';
+import { inPhase, lifetime, OBSERVER_LIFE, SENTRY_LIFE, wardSummary, WARD_PHASES } from './analyze/wards';
 import { compareToNorm, normAt, type NormFile } from './norms';
 import normsDivine from '../../public/builds/norms/DIVINE_IMMORTAL.json';
 
@@ -417,6 +417,8 @@ describe('wards', () => {
     expect(lifetime({ ...base, time: 100, end: 160 }, 3000)).toBe(60);
     expect(lifetime({ ...base, time: 100, end: null }, 3000)).toBe(OBSERVER_LIFE);
     expect(lifetime({ ...base, time: 2900, end: null }, 3000)).toBe(100);
+    // a sentry without a "left" log: its 7 minutes, not the rest of the match
+    expect(lifetime({ ...base, kind: 'sen', time: 100, end: null }, 3000)).toBe(SENTRY_LIFE);
   });
   it('phases cover each ward exactly once (besides "all")', () => {
     for (const x of w.wards) expect(WARD_PHASES.slice(1).filter((p) => inPhase(x, p))).toHaveLength(1);

@@ -1,7 +1,8 @@
 import type { MatchModel, MatchWard } from '../model';
 
-/** Observer ward lifetime when nothing destroys it (seconds). */
+/** Ward lifetimes when nothing destroys them (seconds; dotaconstants: ward_observer / ward_sentry `lifetime`). */
 export const OBSERVER_LIFE = 360;
+export const SENTRY_LIFE = 420;
 
 export interface TeamVision { obs: number; sen: number; /** Enemy wards this side destroyed. */ dewards: number; /** Seconds, observers only; null without any. */ obsLife: number | null }
 
@@ -14,7 +15,7 @@ export interface WardSummary {
 }
 
 export function lifetime(w: MatchWard, duration: number): number {
-  const end = w.end ?? Math.min(duration, w.time + (w.kind === 'obs' ? OBSERVER_LIFE : Infinity));
+  const end = w.end ?? Math.min(duration, w.time + (w.kind === 'obs' ? OBSERVER_LIFE : SENTRY_LIFE));
   return Math.max(0, end - w.time);
 }
 

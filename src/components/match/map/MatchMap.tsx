@@ -6,7 +6,7 @@ import type { MatchModel } from '../../../match/model';
 import type { KeyMoment } from '../../../match/summary';
 import type { Hero } from '../../../types';
 import {
-  MAP_LAYERS, RECENT, mapData, mapView, momentOf, nextStop, prevStop, stops, timelineMarks,
+  MAP_LAYERS, RECENT, mapData, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, visionShare, wardRadius,
   type MapBuilding, type MapEvent, type MapLayer, type MapMode, type MapPoint, type TimelineMark,
 } from '../../../match/map';
 import { HeroPortrait, localPortraitUrl } from '../../HeroPortrait';
@@ -144,6 +144,16 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
             {(k) => (
               <>
                 <MapBase size={S} />
+                {layers.has('vision') && view.wards.map((w) => {
+                  const p = px(w.at);
+                  const on = sel === w.id;
+                  // observers: what they see; sentries: their true sight (dashed). Faint when the whole match is shown at once
+                  return w.kind === 'obs'
+                    ? <circle key={`v-${w.id}`} cx={p.x} cy={p.y} r={wardRadius('obs') * S} fill={teamColor(w.radiant)} fillOpacity={on ? 0.2 : mode === 'history' ? 0.035 : 0.09}
+                        stroke={teamColor(w.radiant)} strokeOpacity={on ? 0.9 : mode === 'history' ? 0.12 : 0.35} strokeWidth={0.25 / Math.sqrt(k)} pointerEvents="none" />
+                    : <circle key={`v-${w.id}`} cx={p.x} cy={p.y} r={wardRadius('sen') * S} fill="var(--color-ally)" fillOpacity={on ? 0.1 : 0}
+                        stroke="var(--color-ally)" strokeOpacity={on ? 0.9 : mode === 'history' ? 0.15 : 0.45} strokeWidth={0.25 / Math.sqrt(k)} strokeDasharray={`${0.9 / k} ${0.7 / k}`} pointerEvents="none" />;
+                })}
                 {view.buildings.map((b) => <BuildingMark key={b.id} b={b} k={k} now={mode === 'history' ? d.to : time} history={mode === 'history'} selected={sel === b.id}
                   title={`${buildingName(b, t)} · ${team(b.radiant)}${b.time != null ? ` · ${clock(b.time)}` : ''}`} onOpen={() => open(b, 'map')} />)}
                 {view.wards.map((w) => {
@@ -201,11 +211,13 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted" aria-hidden="true">
             <span className="text-pos">■ {team(true)}</span><span className="text-neg">■ {team(false)}</span>
             <span>{t('mm.legend.dead')}</span><span>⊠ {t('mm.legend.fallen')}</span>
+            {layers.has('vision') && <span>◯ {t('mm.legend.vision')}</span>}
           </div>
           {view.kills.length + view.fights.length + view.wards.length === 0 && !layers.has('buildings') && (
             <p className="mt-2 text-[12px] text-muted">{t('mm.empty')}</p>
           )}
           <div className="mt-3 grid gap-2">
+          {layers.has('vision') && <VisionStrip d={d} time={time} mode={mode} team={team} />}
           <Timeline d={d} marks={marks} time={time} mode={mode} sel={sel} team={team}
             onScrub={(x) => { setPlaying(false); goTo(x); }} onOpen={(e) => open(e, 'timeline')} />
           <div className="flex flex-wrap items-center gap-2">
@@ -231,7 +243,7 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
         </div>
         <div className="min-w-0">
           {selected
-            ? <EventCard e={selected} d={d} m={m} moment={momentOf(selected, moments, d)} heroOf={heroOf} heroLabel={heroLabel} team={team}
+            ? <EventCard e={selected} d={d} m={m} now={mode === 'history' ? d.to : time} moment={momentOf(selected, moments, d)} heroOf={heroOf} heroLabel={heroLabel} team={team}
                 onClose={() => setSel(null)} onJump={(x) => { setPlaying(false); goTo(x); }} onOpenMoment={onOpenMoment} />
             : player != null
               ? <PlayerPanel d={d} m={m} slot={player} hero={heroOf(player)} name={heroLabel(player)} time={mode === 'history' ? d.to : time} />
@@ -259,6 +271,7 @@ function LayerGlyph({ l }: { l: MapLayer }) {
     case 'kills': return <svg {...common}><circle cx="6" cy="6" r="4.5" fill="var(--color-neg)" /><path d="M4.2 4.2l3.6 3.6M7.8 4.2 4.2 7.8" stroke="var(--color-bg)" strokeWidth="1.3" strokeLinecap="round" /></svg>;
     case 'fights': return <svg {...common}><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="2 1.4" /></svg>;
     case 'obs': return <svg {...common}><path d="M1 6Q6 1.5 11 6Q6 10.5 1 6Z" fill="currentColor" /><circle cx="6" cy="6" r="1.4" fill="var(--color-bg)" /></svg>;
+    case 'vision': return <svg {...common}><circle cx="6" cy="6" r="4.6" fill="var(--color-pos)" fillOpacity="0.25" stroke="var(--color-pos)" strokeWidth="1" /><circle cx="6" cy="6" r="1.3" fill="currentColor" /></svg>;
     case 'sen': return <svg {...common}><path d="M1 6Q6 1.5 11 6Q6 10.5 1 6Z" fill="none" stroke="currentColor" strokeWidth="1.1" /><circle cx="6" cy="6" r="1.4" fill="var(--color-ally)" /></svg>;
     case 'buildings': return <svg {...common}><rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor" /></svg>;
     case 'roshan': return <svg {...common}><path d="M6 1.5 10.5 6 6 10.5 1.5 6Z" fill="none" stroke="var(--color-accent)" strokeWidth="1.3" /></svg>;
@@ -442,6 +455,45 @@ function Timeline({ d, marks, time, mode, sel, team, onScrub, onOpen }: {
   );
 }
 
+/**
+ * How much of the map each side's observers saw over the match (every 30 s):
+ * Radiant up, Dire down, one scale for both (up to the match's peak). The cursor is the map's time.
+ */
+function VisionStrip({ d, time, mode, team }: { d: ReturnType<typeof mapData>; time: number; mode: MapMode; team: (radiant: boolean) => string }) {
+  const { t } = useI18n();
+  const STEP = 30;
+  const series = useMemo(() => {
+    const ts: number[] = [];
+    for (let x = Math.max(0, d.from); x <= d.to; x += STEP) ts.push(x);
+    return ts.map((x) => ({ t: x, r: visionShare(d, x, true, 40), d: visionShare(d, x, false, 40) }));
+  }, [d]);
+  const span = Math.max(1, d.to - d.from);
+  const X = (x: number) => ((x - d.from) / span) * 1000;
+  const MAX = Math.max(0.05, ...series.map((p) => Math.max(p.r, p.d)));
+  const H = 18;
+  const area = (k: 'r' | 'd') => {
+    const s = k === 'r' ? -1 : 1;
+    const pts = series.map((p) => `${X(p.t).toFixed(1)},${(H + s * Math.min(1, p[k] / MAX) * H).toFixed(1)}`);
+    return series.length ? `M${X(series[0].t).toFixed(1)},${H}L${pts.join('L')}L${X(series[series.length - 1].t).toFixed(1)},${H}Z` : '';
+  };
+  const peak = (k: 'r' | 'd') => Math.round(Math.max(0, ...series.map((p) => p[k])) * 100);
+  return (
+    <div>
+      <div className="mb-0.5 flex items-baseline justify-between gap-2 text-[10px] leading-3 text-muted">
+        <span>{t('mm.vision.strip')}</span>
+        <span className="tnum"><span className="text-pos">{t('mm.vision.peak', { team: team(true), n: peak('r') })}</span> · <span className="text-neg">{t('mm.vision.peak', { team: team(false), n: peak('d') })}</span></span>
+      </div>
+      <svg viewBox={`0 0 1000 ${H * 2}`} preserveAspectRatio="none" className="block h-[30px] w-full rounded-md border border-line bg-bg-2" role="img"
+        aria-label={t('mm.vision.stripLabel', { a: peak('r'), b: peak('d') })}>
+        <path d={area('r')} fill="var(--color-pos)" fillOpacity="0.45" />
+        <path d={area('d')} fill="var(--color-neg)" fillOpacity="0.45" />
+        <line x1="0" x2="1000" y1={H} y2={H} stroke="var(--color-line-2)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+        {mode === 'time' && <line x1={X(time)} x2={X(time)} y1="0" y2={H * 2} stroke="var(--color-accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+      </svg>
+    </div>
+  );
+}
+
 function StatusPanel({ d, time, team, heroLabel }: { d: ReturnType<typeof mapData>; time: number; team: (radiant: boolean) => string; heroLabel: (slot: number) => string }) {
   const { t } = useI18n();
   // kills of a side = deaths of the other
@@ -449,7 +501,8 @@ function StatusPanel({ d, time, team, heroLabel }: { d: ReturnType<typeof mapDat
   const lost = (radiant: boolean) => d.buildings.filter((b) => b.time != null && b.time <= time && b.radiant !== radiant).length;
   const wards = (radiant: boolean) => d.wards.filter((w) => w.radiant === radiant && w.time <= time && w.end > time).length;
   const rosh = [...d.roshans].reverse().find((r) => r.time <= time);
-  const Row = ({ label, a, b }: { label: string; a: number; b: number }) => (
+  const share = (radiant: boolean) => `${Math.round(visionShare(d, time, radiant) * 100)}%`;
+  const Row = ({ label, a, b }: { label: string; a: number | string; b: number | string }) => (
     <div className="flex items-center justify-between gap-2 text-[13px]">
       <span className="text-muted">{label}</span>
       <span className="tnum font-semibold"><span className="text-pos">{a}</span><span className="text-muted"> : </span><span className="text-neg">{b}</span></span>
@@ -462,6 +515,7 @@ function StatusPanel({ d, time, team, heroLabel }: { d: ReturnType<typeof mapDat
       <Row label={t('mm.st.kills')} a={kills(true)} b={kills(false)} />
       <Row label={t('mm.st.buildings')} a={lost(true)} b={lost(false)} />
       <Row label={t('mm.st.wards')} a={wards(true)} b={wards(false)} />
+      <Row label={t('mm.st.vision')} a={share(true)} b={share(false)} />
       <div className="flex items-center justify-between gap-2 text-[13px]">
         <span className="text-muted">{t('mm.st.rosh')}</span>
         <span className="text-right text-ink">{rosh ? `${team(rosh.radiant)} · ${clock(rosh.time)}${rosh.by != null ? ` · ${heroLabel(rosh.by)}` : ''}` : <span className="text-muted">{t('mm.st.roshNone')}</span>}</span>
@@ -499,8 +553,10 @@ function PlayerPanel({ d, m, slot, hero, name, time }: { d: ReturnType<typeof ma
   );
 }
 
-function EventCard({ e, d, m, moment, heroOf, heroLabel, team, onClose, onJump, onOpenMoment }: {
+function EventCard({ e, d, m, now, moment, heroOf, heroLabel, team, onClose, onJump, onOpenMoment }: {
   e: MapEvent;
+  /** The map's time (the end of the match in the whole-match view). */
+  now: number;
   d: ReturnType<typeof mapData>;
   m: MatchModel;
   moment: KeyMoment | null;
@@ -552,6 +608,8 @@ function EventCard({ e, d, m, moment, heroOf, heroLabel, team, onClose, onJump, 
       lines = [
         <Faces key="h" slots={[e.slot]} />,
         <span key="p">{t('mm.ward.placed', { t: clock(e.time) })} · {t('mm.ward.lived', { t: clock(e.end - e.time) })}</span>,
+        now >= e.time && now < e.end ? <span key="l" className="text-ink">{t('mm.ward.left', { at: clock(now), t: clock(e.end - now) })}</span> : null,
+        <span key="r" className="text-[11px]">{t(e.kind === 'obs' ? 'mm.ward.range' : 'mm.ward.trueSight', { r: e.kind === 'obs' ? 1600 : 1050 })}</span>,
         e.killedBy != null ? <span key="k">{t('mm.ward.killed', { hero: heroLabel(e.killedBy) })}</span> : null,
       ];
       break;

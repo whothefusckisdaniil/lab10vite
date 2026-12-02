@@ -11,7 +11,7 @@ import { laning } from '../analyze/lanes';
 import { deaths } from '../analyze/deaths';
 import type { Hero } from '../../types';
 import { BUILDINGS, LAYOUT_SINCE_PATCH } from './layout';
-import { MAP_LAYERS, RECENT, involves, mapData, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, type MapLayer } from '.';
+import { MAP_LAYERS, MAP_UNITS, RECENT, involves, mapData, visionShare, wardRadius, type MapData, type MapWard, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, type MapLayer } from '.';
 
 const heroes = heroesRaw as unknown as Hero[];
 const byId = new Map(heroes.map((h) => [h.id, h]));
@@ -170,6 +170,32 @@ describe('match map data', () => {
     // who was in a fight: died, killed, dealt damage or bought back
     const f = m.teamfights[0];
     expect(d.fights[0].involved).toEqual(f.players.flatMap((x, i) => (x.deaths || x.kills || x.damage || x.buyback ? [i] : [])));
+  });
+
+  it('ward ranges: observer sight 1600, sentry true sight 1050 game units', () => {
+    expect(MAP_UNITS).toBe(16384);
+    expect(wardRadius('obs')).toBeCloseTo(1600 / 16384, 9);
+    expect(wardRadius('sen')).toBeCloseTo(1050 / 16384, 9);
+  });
+
+  it('vision share: the map under a side\'s standing observers, overlaps counted once', () => {
+    const ward = (x: number, y: number, time = 0, end = 360, kind: 'obs' | 'sen' = 'obs', radiant = true): MapWard =>
+      ({ kind, id: `${x}-${y}-${time}-${kind}`, time, end, slot: 0, radiant, killedBy: null, at: { x, y } });
+    const data = (wards: MapWard[]): MapData => ({ ...d, wards });
+    const circle = Math.PI * wardRadius('obs') ** 2;
+    expect(visionShare(data([]), 100, true)).toBe(0);
+    expect(visionShare(data([ward(0.5, 0.5)]), 100, true, 200)).toBeCloseTo(circle, 2);
+    // the same spot twice: still one circle
+    expect(visionShare(data([ward(0.5, 0.5), ward(0.5, 0.5)]), 100, true, 200)).toBeCloseTo(circle, 2);
+    // gone, not yet placed, a sentry, the other side: nothing
+    expect(visionShare(data([ward(0.5, 0.5)]), 400, true)).toBe(0);
+    expect(visionShare(data([ward(0.5, 0.5, 200)]), 100, true)).toBe(0);
+    expect(visionShare(data([ward(0.5, 0.5, 0, 360, 'sen')]), 100, true)).toBe(0);
+    expect(visionShare(data([ward(0.5, 0.5)]), 100, false)).toBe(0);
+    // the real fixture: some vision at 10:00, never more than the whole map
+    const v = visionShare(d, 600, true);
+    expect(v).toBeGreaterThanOrEqual(0);
+    expect(v).toBeLessThanOrEqual(1);
   });
 
   it('an unparsed match puts nothing on the map', () => {

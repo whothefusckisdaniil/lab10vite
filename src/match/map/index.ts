@@ -86,8 +86,37 @@ export interface MapRoshan {
 }
 
 export type MapEvent = MapKill | MapFight | MapWard | MapBuilding | MapRoshan;
-export type MapLayer = 'kills' | 'fights' | 'obs' | 'sen' | 'buildings' | 'roshan';
-export const MAP_LAYERS: MapLayer[] = ['kills', 'fights', 'obs', 'sen', 'buildings', 'roshan'];
+export type MapLayer = 'kills' | 'fights' | 'obs' | 'sen' | 'vision' | 'buildings' | 'roshan';
+export const MAP_LAYERS: MapLayer[] = ['kills', 'fights', 'obs', 'sen', 'vision', 'buildings', 'roshan'];
+
+/**
+ * Ward reach (game units; dotaconstants: ward_observer `vision_range_tooltip`,
+ * ward_sentry `true_sight_range`) on the map: 0..1 spans OpenDota's cells
+ * 64..192, 128 game units a cell — 16 384 units. A plain circle: trees and
+ * high ground that block a ward's sight in the game are not in the data.
+ */
+export const WARD_RANGE = { obs: 1600, sen: 1050 } as const;
+export const MAP_UNITS = 128 * 128;
+export const wardRadius = (kind: 'obs' | 'sen') => WARD_RANGE[kind] / MAP_UNITS;
+
+/**
+ * Share of the map (0..1) one side's observers see at `t`: points of a
+ * `grid`×`grid` net inside any of its standing observers' circles.
+ */
+export function visionShare(d: MapData, t: number, radiant: boolean, grid = 64): number {
+  const r = wardRadius('obs');
+  const up = d.wards.filter((w) => w.kind === 'obs' && w.radiant === radiant && w.time <= t && w.end > t);
+  if (!up.length) return 0;
+  let seen = 0;
+  for (let i = 0; i < grid; i++) {
+    const x = (i + 0.5) / grid;
+    for (let j = 0; j < grid; j++) {
+      const y = (j + 0.5) / grid;
+      if (up.some((w) => (w.at.x - x) ** 2 + (w.at.y - y) ** 2 <= r * r)) seen++;
+    }
+  }
+  return seen / (grid * grid);
+}
 
 export interface MapData {
   /** Timeline range (s): from the first ward before the horn (or 0) to the end. */
