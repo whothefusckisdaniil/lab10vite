@@ -55,6 +55,11 @@ export interface MatchPlayer {
   deadSeconds: number | null;
   /** Parsed only: when the player died (seconds). */
   deathTimes: number[] | null;
+  /**
+   * Parsed only: where the hero was from the pre-game to 10:00 — OpenDota samples the position
+   * every second (lane_pos), map 0..1 with the seconds spent in each cell. Not timed.
+   */
+  lanePos?: { x: number; y: number; n: number }[] | null;
   /** Parsed only: when the player killed an enemy hero (seconds, from their kills log). */
   killTimes: number[] | null;
   /** When the player bought back (seconds); null = no buyback log (not "no buybacks"). */
@@ -120,7 +125,7 @@ export interface PickBan { heroId: number; pick: boolean; radiant: boolean; orde
  * Bump on any change of MatchModel's shape: cached models (localStorage) of an
  * older version are dropped and refetched instead of crashing new code.
  */
-export const MODEL_VERSION = 4;
+export const MODEL_VERSION = 5;
 
 export interface MatchModel {
   id: number;

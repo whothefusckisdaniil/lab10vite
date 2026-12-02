@@ -301,3 +301,53 @@ export function momentOf(e: MapEvent, moments: KeyMoment[], d: MapData): KeyMome
     default: return null;
   }
 }
+
+/**
+ * A hero's trail: OpenDota has no timed path for a hero, only moments that
+ * pin them down — so the trail is those, nothing in between.
+ *  - death: where they died in a teamfight (the replay's position);
+ *  - ward: they placed it — within its cast range (500) of it;
+ *  - deward: they destroyed an enemy ward — within their attack range of it;
+ *  - building: they last-hit it — within their attack range of it.
+ * `near` is how far from the point they may have stood (map units, 0 = exact).
+ */
+export type TrackKind = 'death' | 'ward' | 'deward' | 'building';
+export interface TrackPoint { time: number; at: MapPoint; kind: TrackKind; near: number }
+
+/** Cast range of a ward; the longest usual attack range (a hero who last-hits a building or a ward stands within it). */
+export const WARD_CAST = 500;
+export const ATTACK_REACH = 700;
+
+export function heroTrack(d: MapData, slot: number): TrackPoint[] {
+  const cast = WARD_CAST / MAP_UNITS, reach = ATTACK_REACH / MAP_UNITS;
+  return [
+    ...d.kills.filter((k) => k.slot === slot && k.at).map((k) => ({ time: k.time, at: k.at!, kind: 'death' as const, near: 0 })),
+    ...d.wards.filter((w) => w.slot === slot).map((w) => ({ time: w.time, at: w.at, kind: 'ward' as const, near: cast })),
+    ...d.wards.filter((w) => w.killedBy === slot).map((w) => ({ time: w.end, at: w.at, kind: 'deward' as const, near: reach })),
+    ...d.buildings.filter((b) => b.by === slot && b.at && b.time != null).map((b) => ({ time: b.time!, at: b.at!, kind: 'building' as const, near: reach })),
+  ].sort((a, b) => a.time - b.time);
+}
+
+/** Points of a trail joined by a line only when close in time: a long gap is not a path. */
+export const TRAIL_GAP = 120;
+
+/** By time, the trail of the last TRAIL_RECENT seconds (and the last known point, however old). */
+export const TRAIL_RECENT = 300;
+
+/**
+ * By time: the recent trail and the last point known at `t`, joined where close in time.
+ * Whole match: every point, no lines (a match's worth of lines is a tangle, not a path).
+ */
+export function trailAt(track: TrackPoint[], t: number, mode: MapMode): { points: TrackPoint[]; last: TrackPoint | null; lines: boolean } {
+  if (mode === 'history') return { points: track, last: null, lines: false };
+  const known = track.filter((p) => p.time <= t);
+  const last = known[known.length - 1] ?? null;
+  return { points: known.filter((p) => p.time > t - TRAIL_RECENT || p === last), last, lines: true };
+}
+
+/** The laning heatmap: cells with their share of the busiest cell (0..1]. */
+export function laningHeat(lanePos: { x: number; y: number; n: number }[] | null | undefined): { x: number; y: number; w: number }[] {
+  if (!lanePos?.length) return [];
+  const max = Math.max(...lanePos.map((c) => c.n));
+  return lanePos.map((c) => ({ x: c.x, y: c.y, w: c.n / max }));
+}

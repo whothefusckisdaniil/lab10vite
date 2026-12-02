@@ -11,7 +11,7 @@ import { laning } from '../analyze/lanes';
 import { deaths } from '../analyze/deaths';
 import type { Hero } from '../../types';
 import { BUILDINGS, LAYOUT_SINCE_PATCH } from './layout';
-import { MAP_LAYERS, MAP_UNITS, RECENT, involves, mapData, visionShare, wardRadius, type MapData, type MapWard, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, type MapLayer } from '.';
+import { ATTACK_REACH, MAP_LAYERS, MAP_UNITS, RECENT, TRAIL_GAP, TRAIL_RECENT, WARD_CAST, heroTrack, laningHeat, trailAt, involves, mapData, visionShare, wardRadius, type MapData, type MapWard, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, type MapLayer } from '.';
 
 const heroes = heroesRaw as unknown as Hero[];
 const byId = new Map(heroes.map((h) => [h.id, h]));
@@ -196,6 +196,56 @@ describe('match map data', () => {
     const v = visionShare(d, 600, true);
     expect(v).toBeGreaterThanOrEqual(0);
     expect(v).toBeLessThanOrEqual(1);
+  });
+
+  it('reads the laning positions (lane_pos) as map cells with seconds', () => {
+    const raw = withPositions();
+    raw.players![0].lane_pos = { 80: { 90: 30, 91: 10 }, 100: { 70: 5 } };
+    const p = norm(raw).players.find((x) => x.slot === 0)!;
+    expect(p.lanePos).toEqual([
+      { x: 16 / 128, y: 26 / 128, n: 30 }, { x: 16 / 128, y: 27 / 128, n: 10 }, { x: 36 / 128, y: 6 / 128, n: 5 },
+    ]);
+    expect(laningHeat(p.lanePos).map((c) => c.w)).toEqual([1, 10 / 30, 5 / 30]);
+    expect(laningHeat(null)).toEqual([]);
+    expect(norm(unparsedRaw as unknown as RawMatch).players.every((x) => x.lanePos == null)).toBe(true);
+  });
+
+  it('a hero\'s trail: only the moments that pin them down, each with how near', () => {
+    for (const slot of [2, 3, 9]) {
+      const tr = heroTrack(d, slot);
+      expect(tr.every((p, i) => i === 0 || p.time >= tr[i - 1].time)).toBe(true);
+      // their death in the first fight: exact
+      const death = tr.find((p) => p.kind === 'death')!;
+      expect(death.near).toBe(0);
+      expect(death.at).toEqual(d.kills.find((k) => k.slot === slot && k.at)!.at);
+    }
+    const all = m.players.flatMap((p) => heroTrack(d, p.slot));
+    // every ward placed is on its owner's trail, within the cast range
+    expect(all.filter((p) => p.kind === 'ward')).toHaveLength(d.wards.length);
+    expect(all.filter((p) => p.kind === 'ward').every((p) => p.near === WARD_CAST / MAP_UNITS)).toBe(true);
+    expect(all.filter((p) => p.kind === 'deward')).toHaveLength(d.wards.filter((w) => w.killedBy != null).length);
+    expect(all.filter((p) => p.kind === 'building')).toHaveLength(d.buildings.filter((b) => b.by != null).length);
+    expect(all.filter((p) => p.kind !== 'death').every((p) => p.near > 0 && p.near <= ATTACK_REACH / MAP_UNITS)).toBe(true);
+    // deaths outside fights have no place: not on any trail
+    expect(all.filter((p) => p.kind === 'death')).toHaveLength(d.kills.filter((k) => k.at).length);
+  });
+
+  it('the trail by time: points so far and the last one; the whole match: all, no "last"', () => {
+    const slot = m.players.map((p) => p.slot).sort((a, b) => heroTrack(d, b).length - heroTrack(d, a).length)[0];
+    const tr = heroTrack(d, slot);
+    expect(tr.length).toBeGreaterThan(2);
+    const t = tr[2].time;
+    const x = trailAt(tr, t, 'time');
+    expect(x.points.every((p) => p.time <= t && (p.time > t - TRAIL_RECENT || p === x.last))).toBe(true);
+    expect(x.last).toBe(tr.filter((p) => p.time <= t).pop());
+    expect(x.lines).toBe(true);
+    // long after the last point: only that point is left, still the last known place
+    const late = trailAt(tr, tr[tr.length - 1].time + TRAIL_RECENT + 60, 'time');
+    expect(late.points).toEqual([tr[tr.length - 1]]);
+    expect(late.last).toBe(tr[tr.length - 1]);
+    expect(trailAt(tr, tr[0].time - 1, 'time')).toEqual({ points: [], last: null, lines: true });
+    expect(trailAt(tr, 0, 'history')).toEqual({ points: tr, last: null, lines: false });
+    expect(TRAIL_GAP).toBe(120);
   });
 
   it('an unparsed match puts nothing on the map', () => {

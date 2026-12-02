@@ -17,6 +17,7 @@ interface RawPlayer {
   aghanims_scepter?: Num; aghanims_shard?: Num;
   leaver_status?: Num; abandons?: Num;
   lane_role?: Num; is_roaming?: boolean | null;
+  lane_pos?: Record<string, Record<string, number>> | null;
   purchase_log?: { time: number; key: string }[] | null;
   gold_t?: number[] | null; lh_t?: number[] | null; xp_t?: number[] | null; dn_t?: number[] | null;
   lane_efficiency?: Num; life_state_dead?: Num;
@@ -168,6 +169,10 @@ export function normalizeMatch(raw: RawMatch, heroKeyOf: (heroId: number) => str
       laneEff: parsed ? opt(p.lane_efficiency) : null,
       deadSeconds: parsed ? opt(p.life_state_dead) : null,
       deathTimes: parsed && key ? (deathsByKey.get(key) ?? []).sort((x, y) => x - y) : null,
+      lanePos: parsed && p.lane_pos ? Object.entries(p.lane_pos).flatMap(([cx, col]) => Object.entries(col ?? {}).flatMap(([cy, k]) => {
+        const x = Number(cx), y = Number(cy);
+        return Number.isFinite(x) && Number.isFinite(y) && n(k) > 0 ? [{ x: toMap(x), y: toMap(y), n: n(k) }] : [];
+      })) : null,
       killTimes: parsed ? (p.kills_log ?? []).filter((k) => k.key?.startsWith('npc_dota_hero_') && typeof k.time === 'number').map((k) => k.time).sort((x, y) => x - y) : null,
       // an empty log means "none" only in a parsed replay: OpenDota sends [] for unparsed matches too
       buybackTimes: parsed && Array.isArray(p.buyback_log) ? p.buyback_log.map((x) => x.time).filter((t) => typeof t === 'number') : null,

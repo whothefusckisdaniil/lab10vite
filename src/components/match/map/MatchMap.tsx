@@ -6,8 +6,8 @@ import type { MatchModel } from '../../../match/model';
 import type { KeyMoment } from '../../../match/summary';
 import type { Hero } from '../../../types';
 import {
-  MAP_LAYERS, RECENT, mapData, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, visionShare, wardRadius,
-  type MapBuilding, type MapEvent, type MapLayer, type MapMode, type MapPoint, type TimelineMark,
+  MAP_LAYERS, RECENT, TRAIL_GAP, TRAIL_RECENT, heroTrack, laningHeat, trailAt, mapData, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, visionShare, wardRadius,
+  type MapBuilding, type MapEvent, type TrackPoint, type MapLayer, type MapMode, type MapPoint, type TimelineMark,
 } from '../../../match/map';
 import { HeroPortrait, localPortraitUrl } from '../../HeroPortrait';
 import { clock } from '../momentText';
@@ -42,12 +42,18 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
   const [mode, setMode] = useState<MapMode>('time');
   // a player or a side: picking one clears the other
   const [player, setPlayer] = useState<number | null>(null);
+  // the chosen hero's trail: on by default once a hero is picked
+  const [showTrack, setShowTrack] = useState(true);
   const marks = useMemo(() => timelineMarks(d, layers, side, player), [d, layers, side, player]);
   const stopList = useMemo(() => stops(marks), [marks]);
   const [time, setTime] = useState(() => stops(timelineMarks(d, new Set(MAP_LAYERS), 'both'))[0] ?? 0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
   const [sel, setSel] = useState<string | null>(null);
+  const track = useMemo(() => (player == null ? [] : heroTrack(d, player)), [d, player]);
+  const heat = useMemo(() => (player == null ? [] : laningHeat(m.players[player]?.lanePos)), [m, player]);
+  const trail = trailAt(track, time, mode);
+  const tracking = player != null && showTrack;
   const view = useMemo(() => mapView(d, time, mode, layers, side, player), [d, time, mode, layers, side, player]);
 
   const byId = useMemo(() => {
@@ -136,6 +142,13 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
             })}
           </span>
         ))}
+        {player != null && (
+          <button type="button" aria-pressed={showTrack} onClick={() => setShowTrack((x) => !x)}
+            className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${showTrack ? 'border-accent/70 bg-accent/10 text-ink' : 'border-line-2 text-muted hover:text-ink'}`}>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 10 4.5 6 7.5 7.5 10.5 2" fill="none" stroke="var(--color-accent)" strokeWidth="1.4" strokeDasharray="2 1.3" strokeLinecap="round" /><circle cx="10.5" cy="2" r="1.4" fill="var(--color-accent)" /></svg>
+            {t('mm.track')}
+          </button>
+        )}
       </div>
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_260px]">
@@ -154,6 +167,10 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
                     : <circle key={`v-${w.id}`} cx={p.x} cy={p.y} r={wardRadius('sen') * S} fill="var(--color-ally)" fillOpacity={on ? 0.1 : 0}
                         stroke="var(--color-ally)" strokeOpacity={on ? 0.9 : mode === 'history' ? 0.15 : 0.45} strokeWidth={0.25 / Math.sqrt(k)} strokeDasharray={`${0.9 / k} ${0.7 / k}`} pointerEvents="none" />;
                 })}
+                {tracking && (mode === 'history' || time <= 600) && heat.map((c, i) => (
+                  // where the hero spent the laning stage (one cell = 128 game units)
+                  <rect key={`h-${i}`} x={c.x * S - S / 256} y={(1 - c.y) * S - S / 256} width={S / 128} height={S / 128} fill="var(--color-accent)" fillOpacity={0.12 + 0.55 * c.w} pointerEvents="none" />
+                ))}
                 {view.buildings.map((b) => <BuildingMark key={b.id} b={b} k={k} now={mode === 'history' ? d.to : time} history={mode === 'history'} selected={sel === b.id}
                   title={`${buildingName(b, t)} · ${team(b.radiant)}${b.time != null ? ` · ${clock(b.time)}` : ''}`} onOpen={() => open(b, 'map')} />)}
                 {view.wards.map((w) => {
@@ -204,6 +221,7 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
                     </g>
                   );
                 })}
+                {tracking && <Trail points={trail.points} last={trail.last} lines={trail.lines} now={time} k={k} t={t} />}
                 <defs><clipPath id="mm-round" clipPathUnits="objectBoundingBox"><circle cx="0.5" cy="0.5" r="0.5" /></clipPath></defs>
               </>
             )}
@@ -246,7 +264,8 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
             ? <EventCard e={selected} d={d} m={m} now={mode === 'history' ? d.to : time} moment={momentOf(selected, moments, d)} heroOf={heroOf} heroLabel={heroLabel} team={team}
                 onClose={() => setSel(null)} onJump={(x) => { setPlaying(false); goTo(x); }} onOpenMoment={onOpenMoment} />
             : player != null
-              ? <PlayerPanel d={d} m={m} slot={player} hero={heroOf(player)} name={heroLabel(player)} time={mode === 'history' ? d.to : time} />
+              ? <PlayerPanel d={d} m={m} slot={player} hero={heroOf(player)} name={heroLabel(player)} time={mode === 'history' ? d.to : time}
+                  track={showTrack ? { points: track.length, last: trail.last, heat: heat.length > 0, all: mode === 'history' } : null} />
               : <StatusPanel d={d} time={mode === 'history' ? d.to : time} team={team} heroLabel={heroLabel} />}
         </div>
       </div>
@@ -525,8 +544,44 @@ function StatusPanel({ d, time, team, heroLabel }: { d: ReturnType<typeof mapDat
   );
 }
 
+/**
+ * The chosen hero's known places: a dot per point (exact for a death, a dashed
+ * ring of how far they may have stood otherwise), joined by a dashed line only
+ * when two points are close in time. The last one known by now is ringed.
+ */
+function Trail({ points, last, lines, now, k, t }: { points: TrackPoint[]; last: TrackPoint | null; lines: boolean; now: number; k: number; t: ReturnType<typeof useI18n>['t'] }) {
+  const z = 1 / Math.sqrt(k);
+  const segs = lines ? points.slice(1).flatMap((p, i) => (p.time - points[i].time <= TRAIL_GAP ? [[points[i], p] as const] : [])) : [];
+  // by time, older points fade
+  const fade = (p: TrackPoint) => (!lines || p === last ? 1 : Math.max(0.35, 1 - (now - p.time) / TRAIL_RECENT));
+  return (
+    <g pointerEvents="none">
+      {segs.map(([a, b], i) => {
+        const A = px(a.at), B = px(b.at);
+        return <line key={`s-${i}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke="var(--color-accent)" strokeOpacity="0.8" strokeWidth={0.45 * z} strokeDasharray={`${1.2 / k} ${0.9 / k}`} strokeLinecap="round" />;
+      })}
+      {points.map((p, i) => {
+        const P = px(p.at);
+        const isLast = last === p;
+        return (
+          <g key={`p-${i}`} opacity={fade(p)}>
+            <title>{`${clock(p.time)} · ${t(`mm.track.kind.${p.kind}` as StringKey)}`}</title>
+            {p.near > 0 && <circle cx={P.x} cy={P.y} r={p.near * S} fill="none" stroke="var(--color-accent)" strokeOpacity="0.35" strokeWidth={0.2 * z} strokeDasharray={`${0.6 / k} ${0.6 / k}`} />}
+            <circle cx={P.x} cy={P.y} r={(isLast ? 1.1 : 0.75) * z} fill={p.kind === 'death' ? 'var(--color-neg)' : 'var(--color-accent)'} stroke="var(--color-bg)" strokeWidth={0.25 * z} />
+            {isLast && <circle cx={P.x} cy={P.y} r={2.1 * z} fill="none" stroke="var(--color-accent)" strokeWidth={0.4 * z} />}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 /** The chosen player by this time: their kills and deaths, wards placed and enemy wards destroyed. */
-function PlayerPanel({ d, m, slot, hero, name, time }: { d: ReturnType<typeof mapData>; m: MatchModel; slot: number; hero: Hero | undefined; name: string; time: number }) {
+function PlayerPanel({ d, m, slot, hero, name, time, track }: {
+  d: ReturnType<typeof mapData>; m: MatchModel; slot: number; hero: Hero | undefined; name: string; time: number;
+  /** The trail's summary, when it is shown. */
+  track: { points: number; last: TrackPoint | null; heat: boolean; all: boolean } | null;
+}) {
   const { t } = useI18n();
   const p = m.players[slot];
   const upTo = (list: number[] | null | undefined) => (list ?? []).filter((x) => x <= time).length;
@@ -548,7 +603,16 @@ function PlayerPanel({ d, m, slot, hero, name, time }: { d: ReturnType<typeof ma
           <span className="text-muted">{label}</span><span className="tnum font-semibold text-ink">{v}</span>
         </div>
       ))}
-      <p className="mt-1 text-[11px] leading-[15px] text-muted">{t('mm.player.hint')}</p>
+      {track && (
+        <div className="mt-1 grid gap-1 border-t border-line pt-2 text-[12px] leading-4">
+          <div className="label">{t('mm.track')}</div>
+          <span className="text-ink">{track.all ? t('mm.track.all')
+            : track.last ? t('mm.track.last', { what: t(`mm.track.kind.${track.last.kind}` as StringKey), at: clock(track.last.time), ago: clock(time - track.last.time) })
+              : t('mm.track.none')}</span>
+          <span className="text-muted">{t('mm.track.count', { n: track.points })}{track.heat ? ` · ${t('mm.track.heat')}` : ''}</span>
+        </div>
+      )}
+      <p className="mt-1 text-[11px] leading-[15px] text-muted">{track ? t('mm.track.note') : t('mm.player.hint')}</p>
     </div>
   );
 }
