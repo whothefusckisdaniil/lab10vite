@@ -240,17 +240,7 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
               </>
             )}
           </ZoomableMap>
-          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted" aria-hidden="true">
-            <span className="text-pos">■ {team(true)}</span><span className="text-neg">■ {team(false)}</span>
-            <span>{t('mm.legend.dead')}</span><span>⊠ {t('mm.legend.fallen')}</span>
-            {layers.has('vision') && <span>◯ {t('mm.legend.vision')}</span>}
-            {ctlOn && <span>▦ {t('mm.legend.control')}</span>}
-          </div>
-          {view.kills.length + view.fights.length + view.wards.length === 0 && !layers.has('buildings') && (
-            <p className="mt-2 text-[12px] text-muted">{t('mm.empty')}</p>
-          )}
-          <div className="mt-3 grid gap-2">
-          {layers.has('vision') && <VisionStrip d={d} time={time} mode={mode} team={team} />}
+          <div className="mx-auto mt-2 grid w-full gap-2" style={{ maxWidth: 'min(620px, max(300px, calc(100svh - 330px)))' }}>
           <Timeline d={d} marks={marks} time={time} mode={mode} sel={sel} team={team}
             onScrub={(x) => { setPlaying(false); goTo(x); }} onOpen={(e) => open(e, 'timeline')} />
           <div className="flex flex-wrap items-center gap-2">
@@ -272,6 +262,16 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
               className="tnum min-h-[36px] min-w-[44px] rounded-lg border border-line-2 px-2 text-[13px] font-semibold text-ink hover:border-accent">{speed}×</button>
             <span className="tnum ml-auto text-[13px] text-muted" aria-live="off"><span className="font-semibold text-ink">{clock(mode === 'history' ? d.to : time)}</span> / {clock(d.to)}</span>
           </div>
+          {layers.has('vision') && <VisionStrip d={d} time={time} mode={mode} team={team} />}
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted" aria-hidden="true">
+            <span className="text-pos">■ {team(true)}</span><span className="text-neg">■ {team(false)}</span>
+            <span>{t('mm.legend.dead')}</span><span>⊠ {t('mm.legend.fallen')}</span>
+            {layers.has('vision') && <span>◯ {t('mm.legend.vision')}</span>}
+            {ctlOn && <span>▦ {t('mm.legend.control')}</span>}
+          </div>
+          {view.kills.length + view.fights.length + view.wards.length === 0 && !layers.has('buildings') && (
+            <p className="mt-2 text-[12px] text-muted">{t('mm.empty')}</p>
+          )}
           </div>
         </div>
         <div className="min-w-0">
@@ -411,7 +411,7 @@ function ZoomableMap({ label, zoomIn, zoomOut, reset, children }: { label: strin
 
   const w = S / v.k;
   return (
-    <div className="relative mx-auto w-full max-w-[620px]">
+    <div className="relative mx-auto w-full" style={{ maxWidth: 'min(620px, max(300px, calc(100svh - 330px)))' }}>
       <svg ref={ref} viewBox={`${v.x} ${v.y} ${w} ${w}`} className="block aspect-square w-full select-none rounded-[14px] border border-line"
         style={{ touchAction: v.k > 1 ? 'none' : 'pan-y', cursor: v.k > 1 ? 'grab' : undefined }} role="img" aria-label={label}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}
