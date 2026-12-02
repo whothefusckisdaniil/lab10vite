@@ -40,13 +40,15 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
   const [layers, setLayers] = useState<Set<MapLayer>>(() => new Set(MAP_LAYERS));
   const [side, setSide] = useState<Side>('both');
   const [mode, setMode] = useState<MapMode>('time');
-  const marks = useMemo(() => timelineMarks(d, layers, side), [d, layers, side]);
+  // a player or a side: picking one clears the other
+  const [player, setPlayer] = useState<number | null>(null);
+  const marks = useMemo(() => timelineMarks(d, layers, side, player), [d, layers, side, player]);
   const stopList = useMemo(() => stops(marks), [marks]);
   const [time, setTime] = useState(() => stops(timelineMarks(d, new Set(MAP_LAYERS), 'both'))[0] ?? 0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
   const [sel, setSel] = useState<string | null>(null);
-  const view = useMemo(() => mapView(d, time, mode, layers, side), [d, time, mode, layers, side]);
+  const view = useMemo(() => mapView(d, time, mode, layers, side, player), [d, time, mode, layers, side, player]);
 
   const byId = useMemo(() => {
     const all: MapEvent[] = [...d.kills, ...d.fights, ...d.wards, ...d.buildings, ...d.roshans];
@@ -76,6 +78,11 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
     trackEvent('match_map_event_opened', { kind: e.kind, from });
     if (from === 'timeline' && e.time != null) { setPlaying(false); goTo(e.kind === 'fight' ? e.peak : e.time); }
   };
+  const pick = (slot: number | null) => {
+    setPlayer(slot);
+    setSel(null);
+    if (slot != null) { setSide('both'); trackEvent('match_map_player_picked', { own: slot === me }); }
+  };
   const toggle = (l: MapLayer) => setLayers((s) => { const n = new Set(s); if (n.has(l)) n.delete(l); else n.add(l); return n; });
   const team = (radiant: boolean) => t(radiant ? 'match.radiant' : 'match.dire');
   const heroLabel = (slot: number) => { const h = heroOf(slot); return h ? i18n.heroName(h) : `#${m.players[slot]?.heroId ?? '?'}`; };
@@ -95,7 +102,7 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
       <div className="flex flex-wrap items-center gap-2">
         <div className="seg seg-sm" role="radiogroup" aria-label={t('mm.side')}>
           {(['both', 'radiant', 'dire'] as const).map((x) => (
-            <button key={x} type="button" role="radio" aria-checked={side === x} onClick={() => setSide(x)} className={`seg-btn ${side === x ? 'is-active' : ''}`}>
+            <button key={x} type="button" role="radio" aria-checked={side === x && player == null} onClick={() => { setSide(x); setPlayer(null); }} className={`seg-btn ${side === x && player == null ? 'is-active' : ''}`}>
               {x === 'both' ? t('mm.side.both') : team(x === 'radiant')}
             </button>
           ))}
@@ -107,6 +114,28 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={t('mm.player')}>
+        <span className="mr-0.5 text-[12px] font-semibold text-muted">{t('mm.player')}</span>
+        <button type="button" role="radio" aria-checked={player == null} onClick={() => pick(null)}
+          className={`min-h-[32px] rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${player == null ? 'border-accent bg-accent/10 text-ink' : 'border-line-2 text-muted hover:text-ink'}`}>{t('mm.player.all')}</button>
+        {[true, false].map((radiant) => (
+          <span key={String(radiant)} className="flex gap-1">
+            {m.players.filter((p) => p.radiant === radiant).map((p) => {
+              const h = heroOf(p.slot);
+              const on = player === p.slot;
+              return (
+                <button key={p.slot} type="button" role="radio" aria-checked={on} onClick={() => pick(on ? null : p.slot)}
+                  aria-label={t('mm.player.pick', { hero: heroLabel(p.slot) })} title={`${heroLabel(p.slot)}${me === p.slot ? ` · ${t('match.you')}` : ''}`}
+                  className={`relative h-8 w-8 overflow-hidden rounded-lg border-2 transition-[opacity,border-color] ${on ? 'border-accent' : radiant ? 'border-pos/40' : 'border-neg/40'} ${player != null && !on ? 'opacity-45 hover:opacity-100' : ''}`}>
+                  {h ? <HeroPortrait hero={h} fill /> : <span className="text-[10px] text-muted">#{p.heroId}</span>}
+                  {me === p.slot && <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full border border-bg bg-accent" aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </span>
+        ))}
       </div>
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_260px]">
@@ -204,7 +233,9 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
           {selected
             ? <EventCard e={selected} d={d} m={m} moment={momentOf(selected, moments, d)} heroOf={heroOf} heroLabel={heroLabel} team={team}
                 onClose={() => setSel(null)} onJump={(x) => { setPlaying(false); goTo(x); }} onOpenMoment={onOpenMoment} />
-            : <StatusPanel d={d} time={mode === 'history' ? d.to : time} team={team} heroLabel={heroLabel} />}
+            : player != null
+              ? <PlayerPanel d={d} m={m} slot={player} hero={heroOf(player)} name={heroLabel(player)} time={mode === 'history' ? d.to : time} />
+              : <StatusPanel d={d} time={mode === 'history' ? d.to : time} team={team} heroLabel={heroLabel} />}
         </div>
       </div>
 
@@ -436,6 +467,34 @@ function StatusPanel({ d, time, team, heroLabel }: { d: ReturnType<typeof mapDat
         <span className="text-right text-ink">{rosh ? `${team(rosh.radiant)} · ${clock(rosh.time)}${rosh.by != null ? ` · ${heroLabel(rosh.by)}` : ''}` : <span className="text-muted">{t('mm.st.roshNone')}</span>}</span>
       </div>
       <p className="mt-1 text-[11px] leading-[15px] text-muted">{t('mm.hint')}</p>
+    </div>
+  );
+}
+
+/** The chosen player by this time: their kills and deaths, wards placed and enemy wards destroyed. */
+function PlayerPanel({ d, m, slot, hero, name, time }: { d: ReturnType<typeof mapData>; m: MatchModel; slot: number; hero: Hero | undefined; name: string; time: number }) {
+  const { t } = useI18n();
+  const p = m.players[slot];
+  const upTo = (list: number[] | null | undefined) => (list ?? []).filter((x) => x <= time).length;
+  const rows: [string, number][] = [
+    [t('mm.st.kills'), upTo(p?.killTimes)],
+    [t('mm.st.deaths'), upTo(p?.deathTimes)],
+    [t('mm.st.placed'), d.wards.filter((w) => w.slot === slot && w.time <= time).length],
+    [t('mm.st.dewarded'), d.wards.filter((w) => w.killedBy === slot && w.end <= time).length],
+  ];
+  return (
+    <div className="panel-2 grid gap-2 p-3">
+      <div className="label">{t('mm.at', { t: clock(time) })}</div>
+      <div className="flex items-center gap-2">
+        {hero && <span className={`overflow-hidden rounded-md border-2 ${p?.radiant ? 'border-pos/60' : 'border-neg/60'}`}><HeroPortrait hero={hero} size={30} /></span>}
+        <span className="min-w-0 truncate text-[14px] font-semibold text-ink">{name}</span>
+      </div>
+      {rows.map(([label, v]) => (
+        <div key={label} className="flex items-center justify-between gap-2 text-[13px]">
+          <span className="text-muted">{label}</span><span className="tnum font-semibold text-ink">{v}</span>
+        </div>
+      ))}
+      <p className="mt-1 text-[11px] leading-[15px] text-muted">{t('mm.player.hint')}</p>
     </div>
   );
 }

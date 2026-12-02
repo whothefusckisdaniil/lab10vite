@@ -11,7 +11,7 @@ import { laning } from '../analyze/lanes';
 import { deaths } from '../analyze/deaths';
 import type { Hero } from '../../types';
 import { BUILDINGS, LAYOUT_SINCE_PATCH } from './layout';
-import { MAP_LAYERS, RECENT, mapData, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, type MapLayer } from '.';
+import { MAP_LAYERS, RECENT, involves, mapData, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, type MapLayer } from '.';
 
 const heroes = heroesRaw as unknown as Hero[];
 const byId = new Map(heroes.map((h) => [h.id, h]));
@@ -144,6 +144,32 @@ describe('match map data', () => {
     const rosh = moments.find((k) => k.kind === 'roshan');
     if (rosh) expect(momentOf(d.roshans.find((r) => r.time === rosh.time)!, moments, d)?.id).toBe(rosh.id);
     expect(momentOf(d.wards[0], moments, d)).toBeNull();
+  });
+
+  it('a death outside fights names its killer only when one enemy logged a kill that second', () => {
+    for (const k of d.kills.filter((x) => x.fight == null)) {
+      const by = m.players.filter((q) => q.radiant !== k.radiant && q.killTimes?.includes(k.time)).map((q) => q.slot);
+      expect(k.killers).toEqual(by.length === 1 ? by : []);
+    }
+    expect(d.kills.some((k) => k.fight == null && k.killers.length === 1)).toBe(true);
+  });
+
+  it('a player: only their events, on the map and the timeline', () => {
+    const slot = 2;
+    const h = mapView(d, 0, 'history', all, 'both', slot);
+    expect(h.kills.every((k) => k.slot === slot || k.killers.includes(slot))).toBe(true);
+    expect(h.kills.map((k) => k.slot)).toContain(slot);
+    expect(h.wards.every((w) => w.slot === slot || w.killedBy === slot)).toBe(true);
+    expect(h.fights.every((f) => f.involved.includes(slot))).toBe(true);
+    // buildings are the map's state: all of them stay
+    expect(h.buildings).toHaveLength(mapView(d, 0, 'history', all, 'both').buildings.length);
+    const marks = timelineMarks(d, all, 'both', slot);
+    expect(marks.length).toBeGreaterThan(0);
+    expect(marks.every((e) => involves(e, slot))).toBe(true);
+    expect(marks.filter((e) => e.kind === 'kill' && e.slot === slot)).toHaveLength(d.kills.filter((k) => k.slot === slot).length);
+    // who was in a fight: died, killed, dealt damage or bought back
+    const f = m.teamfights[0];
+    expect(d.fights[0].involved).toEqual(f.players.flatMap((x, i) => (x.deaths || x.kills || x.damage || x.buyback ? [i] : [])));
   });
 
   it('an unparsed match puts nothing on the map', () => {

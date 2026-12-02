@@ -20,6 +20,7 @@ export const EVENTS: { [E in EventName]: readonly (keyof EventProps[E])[] } = {
   shared_moment_opened: ['kind', 'status'],
   match_map_opened: ['parsed'],
   match_map_event_opened: ['kind', 'from'],
+  match_map_player_picked: ['own'],
   recommendation_feedback_submitted: ['recommendationType', 'variant', 'rating', 'reason'],
   app_error: ['kind', 'type', 'where', 'page', 'text'],
 };

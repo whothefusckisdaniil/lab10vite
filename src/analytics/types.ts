@@ -92,6 +92,8 @@ export interface EventProps {
   /** The match map was opened (once per match view). Parsed: the replay places anything on it. */
   match_map_opened: { parsed: boolean };
   /** A marker on the match map opened: which kind of event, and from where (the map or its timeline). */
+  /** A player picked on the match map: own = the player the viewer chose as themselves. */
+  match_map_player_picked: { own: boolean };
   match_map_event_opened: { kind: 'fight' | 'kill' | 'obs' | 'sen' | 'building' | 'roshan'; from: 'map' | 'timeline' };
   shared_moment_opened: {
     kind: MomentKindProp | 'unknown';

@@ -42,6 +42,8 @@ export interface MapFight {
   /** The side with fewer deaths; null for an even trade. */
   winner: 'radiant' | 'dire' | null;
   dead: number[];
+  /** Who took part: died, killed, dealt damage or bought back in it. */
+  involved: number[];
   /** Middle of its deaths and a radius that takes them all in; null when no death was placed. */
   at: MapPoint | null;
   r: number;
@@ -140,13 +142,16 @@ export function mapData(m: MatchModel): MapData {
     return {
       kind: 'fight', id: `fight-${f.start}`, time: f.start, end: f.end, peak: own.length ? Math.max(...own) : f.end, radiantDeaths: f.radiantDeaths, direDeaths: f.direDeaths,
       winner: f.radiantDeaths === f.direDeaths ? null : f.radiantDeaths < f.direDeaths ? 'radiant' : 'dire', dead: f.dead, at, r,
+      involved: f.players.flatMap((x, slot) => (x.deaths > 0 || x.kills > 0 || x.damage > 0 || x.buyback ? [slot] : [])),
     };
   });
 
-  // deaths outside the teamfights: when, not where
+  // deaths outside the teamfights: when, not where. The killer: the one enemy whose kill log has
+  // that very second (two enemies with a kill in the same second: not said)
   m.players.forEach((p) => (p.deathTimes ?? []).forEach((t, k) => {
     if (used[p.slot].has(k)) return;
-    kills.push({ kind: 'kill', id: `kill-${t}-${p.slot}-o`, time: t, slot: p.slot, radiant: p.radiant, killers: [], fight: null, at: null });
+    const by = m.players.filter((q) => q.radiant !== p.radiant && q.killTimes?.includes(t)).map((q) => q.slot);
+    kills.push({ kind: 'kill', id: `kill-${t}-${p.slot}-o`, time: t, slot: p.slot, radiant: p.radiant, killers: by.length === 1 ? by : [], fight: null, at: null });
   }));
   kills.sort((a, b) => a.time - b.time || a.slot - b.slot);
 
@@ -194,20 +199,36 @@ export interface MapView {
   buildings: MapBuilding[];
 }
 
+/** Only what this player took part in; null = everyone. */
+export type MapPlayer = number | null;
+
+/** The player's part in an event: died or killed, was in the fight, placed or destroyed the ward, last-hit the building, took the Aegis. */
+export function involves(e: MapEvent, slot: number): boolean {
+  switch (e.kind) {
+    case 'kill': return e.slot === slot || e.killers.includes(slot);
+    case 'fight': return e.involved.includes(slot);
+    case 'obs': case 'sen': return e.slot === slot || e.killedBy === slot;
+    case 'building': case 'roshan': return e.by === slot;
+  }
+}
+
 /**
  * What the map shows. By time: wards standing at `t`, deaths and fights of
  * the last RECENT seconds, every building as it stands at `t`. History: all
- * of it at once (buildings as they ended).
+ * of it at once (buildings as they ended). With a player: only their events —
+ * the buildings stay (they are the map's state), only the timeline narrows to
+ * the ones they last-hit.
  */
-export function mapView(d: MapData, t: number, mode: MapMode, layers: ReadonlySet<MapLayer>, side: 'both' | 'radiant' | 'dire'): MapView {
+export function mapView(d: MapData, t: number, mode: MapMode, layers: ReadonlySet<MapLayer>, side: 'both' | 'radiant' | 'dire', player: MapPlayer = null): MapView {
   const sideOk = (radiant: boolean) => side === 'both' || radiant === (side === 'radiant');
+  const mine = (e: MapEvent) => player == null || involves(e, player);
   const at = mode === 'history' ? d.to : t;
   const recent = (time: number, end = time) => mode === 'history' || (time <= t && end > t - RECENT);
   return {
     // a death belongs to the side that lost the hero; a fight's deaths stay as long as the fight does
-    kills: layers.has('kills') ? d.kills.filter((k) => k.at && sideOk(k.radiant) && recent(k.time, k.fight != null ? d.fights[k.fight].end : k.time)) : [],
-    fights: layers.has('fights') ? d.fights.filter((f) => f.at && (side === 'both' || f.winner === side) && recent(f.time, f.end)) : [],
-    wards: d.wards.filter((w) => layers.has(w.kind) && sideOk(w.radiant) && (mode === 'history' || (w.time <= t && w.end > t))),
+    kills: layers.has('kills') ? d.kills.filter((k) => k.at && sideOk(k.radiant) && mine(k) && recent(k.time, k.fight != null ? d.fights[k.fight].end : k.time)) : [],
+    fights: layers.has('fights') ? d.fights.filter((f) => f.at && (side === 'both' || f.winner === side) && mine(f) && recent(f.time, f.end)) : [],
+    wards: d.wards.filter((w) => layers.has(w.kind) && sideOk(w.radiant) && mine(w) && (mode === 'history' || (w.time <= t && w.end > t))),
     buildings: layers.has('buildings') ? d.buildings.filter((b) => b.at && sideOk(b.radiant)).map((b) => (b.time != null && b.time > at ? { ...b, time: null } : b)) : [],
   };
 }
@@ -215,15 +236,16 @@ export function mapView(d: MapData, t: number, mode: MapMode, layers: ReadonlySe
 /** Timeline marks: what happened when (wards left out — there are too many to read as marks). */
 export type TimelineMark = MapKill | MapFight | MapBuilding | MapRoshan;
 
-export function timelineMarks(d: MapData, layers: ReadonlySet<MapLayer>, side: 'both' | 'radiant' | 'dire'): TimelineMark[] {
+export function timelineMarks(d: MapData, layers: ReadonlySet<MapLayer>, side: 'both' | 'radiant' | 'dire', player: MapPlayer = null): TimelineMark[] {
   const ok = (radiant: boolean) => side === 'both' || radiant === (side === 'radiant');
+  const mine = (e: MapEvent) => player == null || involves(e, player);
   return [
     ...(layers.has('fights') ? d.fights.filter((f) => side === 'both' || f.winner === side) : []),
     ...(layers.has('kills') ? d.kills.filter((k) => ok(k.radiant)) : []),
     ...(layers.has('buildings') ? d.buildings.filter((b) => b.time != null && ok(b.radiant)) : []),
     // Roshan: the side that took him
     ...(layers.has('roshan') ? d.roshans.filter((r) => ok(r.radiant)) : []),
-  ].sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
+  ].filter(mine).sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
 }
 
 /**
