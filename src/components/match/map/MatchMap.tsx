@@ -196,15 +196,21 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
                   );
                 })}
                 {view.fights.map((f) => {
-                  const p = px(f.at!);
                   const color = f.winner ? teamColor(f.winner === 'radiant') : 'var(--color-muted)';
                   const a = f.winner === 'dire' ? f.radiantDeaths : f.direDeaths;
                   const b = f.winner === 'dire' ? f.direDeaths : f.radiantDeaths;
+                  // one circle per place the fight ran in; the score on the biggest, a join line between them
+                  const centres = f.areas.map((ar) => px(ar.at));
                   return (
                     <g key={f.id} className="cursor-pointer" onClick={() => open(f, 'map')}>
                       <title>{`${t('mm.k.fight')} · ${clock(f.time)} · ${a}:${b}`}</title>
-                      <circle cx={p.x} cy={p.y} r={f.r * S} fill={color} fillOpacity="0.08" stroke={sel === f.id ? 'var(--color-accent)' : color} strokeWidth={0.45 / Math.sqrt(k)} strokeDasharray={`${1.4 / k} ${1 / k}`} />
-                      <g transform={`translate(${p.x},${p.y - f.r * S}) scale(${1 / Math.sqrt(k)})`}>
+                      {centres.slice(1).map((c, i) => (
+                        <line key={`j-${i}`} x1={centres[0].x} y1={centres[0].y} x2={c.x} y2={c.y} stroke={color} strokeOpacity="0.35" strokeWidth={0.3 / Math.sqrt(k)} strokeDasharray={`${0.6 / k} ${1.2 / k}`} pointerEvents="none" />
+                      ))}
+                      {f.areas.map((ar, i) => (
+                        <circle key={i} cx={centres[i].x} cy={centres[i].y} r={ar.r * S} fill={color} fillOpacity="0.08" stroke={sel === f.id ? 'var(--color-accent)' : color} strokeWidth={0.45 / Math.sqrt(k)} strokeDasharray={`${1.4 / k} ${1 / k}`} />
+                      ))}
+                      <g transform={`translate(${centres[0].x},${centres[0].y - f.areas[0].r * S}) scale(${1 / Math.sqrt(k)})`}>
                         <rect x="-4" y="-2.3" width="8" height="4.6" rx="2.3" fill="var(--color-bg)" stroke={color} strokeWidth="0.35" />
                         <text x="0" y="1.15" textAnchor="middle" fontSize="3.1" fontWeight="700" fill="var(--color-ink)">{a}:{b}</text>
                       </g>
@@ -723,7 +729,7 @@ function EventCard({ e, d, m, now, moment, heroOf, heroLabel, team, onClose, onJ
       lines = [
         <span key="w" className="tnum">{clock(e.time)}–{clock(e.end)}</span>,
         e.dead.length ? <div key="d"><div className="label mb-1">{t('mm.fight.dead')}</div><Faces slots={e.dead} /></div> : null,
-        <span key="n" className="text-[11px]">{e.at ? t('mm.fight.area') : t('mm.fight.noPlace')}</span>,
+        <span key="n" className="text-[11px]">{e.areas.length > 1 ? t('mm.fight.areas', { n: e.areas.length }) : e.at ? t('mm.fight.area') : t('mm.fight.noPlace')}</span>,
       ];
       break;
     }

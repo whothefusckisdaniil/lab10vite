@@ -44,10 +44,17 @@ export interface MapFight {
   dead: number[];
   /** Who took part: died, killed, dealt damage or bought back in it. */
   involved: number[];
-  /** Middle of its deaths and a radius that takes them all in; null when no death was placed. */
+  /**
+   * Where it was: one circle per group of deaths close together (a fight can
+   * run in two lanes at once), biggest group first. Empty when no death was placed.
+   */
+  areas: FightArea[];
+  /** The biggest group's middle (null when no death was placed). */
   at: MapPoint | null;
   r: number;
 }
+
+export interface FightArea { at: MapPoint; r: number; deaths: number }
 
 export interface MapWard {
   kind: 'obs' | 'sen';
@@ -136,12 +143,28 @@ export interface MapData {
 
 const MIN_R = 0.035;
 
-function area(points: MapPoint[]): { at: MapPoint | null; r: number } {
-  if (!points.length) return { at: null, r: 0 };
+/** Deaths further apart than this (map units, ~2 900 game units) are separate places of one fight. */
+export const FIGHT_SPLIT = 0.18;
+
+function area(points: MapPoint[]): FightArea {
   const x = points.reduce((s, p) => s + p.x, 0) / points.length;
   const y = points.reduce((s, p) => s + p.y, 0) / points.length;
   const r = Math.max(MIN_R, ...points.map((p) => Math.hypot(p.x - x, p.y - y) + 0.02));
-  return { at: { x, y }, r };
+  return { at: { x, y }, r, deaths: points.length };
+}
+
+/** Groups of deaths: a death joins a group when it is within FIGHT_SPLIT of any death in it. */
+export function fightAreas(points: MapPoint[]): FightArea[] {
+  const group = points.map((_, i) => i);
+  const root = (i: number): number => (group[i] === i ? i : (group[i] = root(group[i])));
+  for (let i = 0; i < points.length; i++) {
+    for (let j = i + 1; j < points.length; j++) {
+      if (Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y) <= FIGHT_SPLIT) group[root(i)] = root(j);
+    }
+  }
+  const by = new Map<number, MapPoint[]>();
+  points.forEach((p, i) => by.set(root(i), [...(by.get(root(i)) ?? []), p]));
+  return [...by.values()].map(area).sort((a, b) => b.deaths - a.deaths);
 }
 
 export function mapData(m: MatchModel): MapData {
@@ -168,11 +191,12 @@ export function mapData(m: MatchModel): MapData {
         });
       }
     }
-    const { at, r } = area(f.deathsAt);
+    const areas = fightAreas(f.deathsAt);
+    const at = areas[0]?.at ?? null, r = areas[0]?.r ?? 0;
     const own = kills.filter((k) => k.fight === fi).map((k) => k.time);
     return {
       kind: 'fight', id: `fight-${f.start}`, time: f.start, end: f.end, peak: own.length ? Math.max(...own) : f.end, radiantDeaths: f.radiantDeaths, direDeaths: f.direDeaths,
-      winner: f.radiantDeaths === f.direDeaths ? null : f.radiantDeaths < f.direDeaths ? 'radiant' : 'dire', dead: f.dead, at, r,
+      winner: f.radiantDeaths === f.direDeaths ? null : f.radiantDeaths < f.direDeaths ? 'radiant' : 'dire', dead: f.dead, areas, at, r,
       involved: f.players.flatMap((x, slot) => (x.deaths > 0 || x.kills > 0 || x.damage > 0 || x.buyback ? [slot] : [])),
     };
   });

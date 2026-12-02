@@ -11,7 +11,7 @@ import { laning } from '../analyze/lanes';
 import { deaths } from '../analyze/deaths';
 import type { Hero } from '../../types';
 import { BUILDINGS, LAYOUT_SINCE_PATCH } from './layout';
-import { ATTACK_REACH, MAP_LAYERS, MAP_UNITS, RECENT, TRAIL_GAP, TRAIL_RECENT, WARD_CAST, heroTrack, laningHeat, trailAt, involves, mapData, visionShare, wardRadius, type MapData, type MapWard, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, type MapLayer } from '.';
+import { ATTACK_REACH, MAP_LAYERS, MAP_UNITS, RECENT, TRAIL_GAP, TRAIL_RECENT, WARD_CAST, heroTrack, laningHeat, trailAt, involves, fightAreas, mapData, visionShare, wardRadius, type MapData, type MapWard, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, type MapLayer } from '.';
 
 const heroes = heroesRaw as unknown as Hero[];
 const byId = new Map(heroes.map((h) => [h.id, h]));
@@ -74,6 +74,22 @@ describe('match map data', () => {
     expect(f.r).toBeGreaterThan(0);
     expect(d.fights[1].at).toBeNull();
     expect(f.id).toBe(`fight-${m.teamfights[0].start}`);
+  });
+
+  it('a fight in two lanes at once: a circle for each place, not one over the whole map', () => {
+    // two deaths top-left, two bottom-right
+    const areas = fightAreas([{ x: 0.12, y: 0.8 }, { x: 0.15, y: 0.83 }, { x: 0.85, y: 0.15 }, { x: 0.82, y: 0.12 }, { x: 0.86, y: 0.17 }]);
+    expect(areas).toHaveLength(2);
+    expect(areas.map((a) => a.deaths)).toEqual([3, 2]);
+    expect(areas.every((a) => a.r < 0.15)).toBe(true);
+    expect(areas[0].at.x).toBeGreaterThan(0.8);
+    // close deaths: one place; a chain of near deaths stays one place too
+    expect(fightAreas([{ x: 0.5, y: 0.5 }, { x: 0.55, y: 0.5 }])).toHaveLength(1);
+    expect(fightAreas([{ x: 0.3, y: 0.5 }, { x: 0.45, y: 0.5 }, { x: 0.6, y: 0.5 }])).toHaveLength(1);
+    expect(fightAreas([])).toEqual([]);
+    // the fixture's first fight: its deaths are close, one circle
+    expect(d.fights[0].areas).toHaveLength(1);
+    expect(d.fights[0].at).toEqual(d.fights[0].areas[0].at);
   });
 
   it('has every building, the fallen ones with their time', () => {
