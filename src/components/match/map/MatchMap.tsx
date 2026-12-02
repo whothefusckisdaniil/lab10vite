@@ -11,7 +11,7 @@ import {
 } from '../../../match/map';
 import { HeroPortrait, localPortraitUrl } from '../../HeroPortrait';
 import { clock } from '../momentText';
-import { MapBase } from './MapBase';
+import { MapBackdrop } from './MapBase';
 import { CONTROL_WINDOW, controlGrid, controlHeat, controlShare, observerCells, type ControlGrid } from '../../../match/map/control';
 
 type Side = 'both' | 'radiant' | 'dire';
@@ -167,7 +167,7 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
             ) : null}>
             {(k) => (
               <>
-                <MapBase size={S} />
+                <MapBackdrop patchId={m.patchId} size={S} />
                 {control && <ControlLayer g={control} history={mode === 'history'} />}
                 {layers.has('vision') && view.wards.map((w) => {
                   const p = px(w.at);

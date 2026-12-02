@@ -11,7 +11,7 @@ import { fightScore, type FightSummary } from '../../match/analyze/fights';
 import type { Laning, LaneResult } from '../../match/analyze/lanes';
 import type { DeathCost, DeathsSummary } from '../../match/analyze/deaths';
 import { inPhase, lifetime, WARD_PHASES, type WardSummary } from '../../match/analyze/wards';
-import { MapBase } from './map/MapBase';
+import { MapBackdrop } from './map/MapBase';
 import { compareToNorm, normAt, type NormCompare, type NormFile } from '../../match/norms';
 import { HeroPortrait } from '../HeroPortrait';
 import { DiamondLoader } from '../Brand';
@@ -1122,7 +1122,7 @@ function WardMap({ c, wards }: { c: RecapCtx; wards: WardSummary['wards'] }) {
   const S = 100;
   return (
     <svg viewBox={`0 0 ${S} ${S}`} className="block aspect-square w-full max-w-[460px]" role="img" aria-label={t('slide.wards')}>
-      <MapBase size={S} />
+      <MapBackdrop patchId={c.m.patchId} size={S} />
       {wards.map((w, k) => {
         const cx = w.x * S, cy = (1 - w.y) * S;
         const color = w.radiant ? 'var(--color-pos)' : 'var(--color-neg)';

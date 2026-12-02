@@ -1,3 +1,26 @@
+import { useState } from 'react';
+import { MINIMAP_BOX, minimapFor } from '../../../match/map/layout';
+
+/**
+ * The map under the data: the game's minimap of the match's patch, a little
+ * darkened so the markers read; our schematic when there is no image for the
+ * patch (before 7.33) or it fails to load.
+ */
+export function MapBackdrop({ patchId, size = 100 }: { patchId: number | null; size?: number }) {
+  const file = minimapFor(patchId);
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!file || failed === file) return <MapBase size={size} />;
+  const b = MINIMAP_BOX;
+  return (
+    <g aria-hidden="true">
+      <rect x="0" y="0" width={size} height={size} fill="#0B0E12" />
+      <image href={`${import.meta.env.BASE_URL}maps/${file}`} x={b.x * size} y={b.y * size} width={b.size * size} height={b.size * size}
+        preserveAspectRatio="none" style={{ filter: 'saturate(0.85) brightness(0.8)' }} onError={() => setFailed(file)} />
+      <rect x="0" y="0" width={size} height={size} fill="#05070A" fillOpacity="0.22" />
+    </g>
+  );
+}
+
 /**
  * Our own schematic of the Dota 2 map (no game art): the three lanes drawn
  * through the towers' real places (src/match/map/layout.ts), the river, both

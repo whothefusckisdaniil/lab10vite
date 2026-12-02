@@ -10,7 +10,7 @@ import { fights } from '../analyze/fights';
 import { laning } from '../analyze/lanes';
 import { deaths } from '../analyze/deaths';
 import type { Hero } from '../../types';
-import { BUILDINGS, LAYOUT_SINCE_PATCH } from './layout';
+import { BUILDINGS, LAYOUT_SINCE_PATCH, MINIMAP_BOX, MINIMAPS, minimapFor } from './layout';
 import { ATTACK_REACH, MAP_LAYERS, MAP_UNITS, RECENT, TRAIL_GAP, TRAIL_RECENT, WARD_CAST, heroTrack, laningHeat, trailAt, involves, fightAreas, mapData, visionShare, wardRadius, type MapData, type MapWard, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, type MapLayer } from '.';
 
 const heroes = heroesRaw as unknown as Hero[];
@@ -262,6 +262,22 @@ describe('match map data', () => {
     expect(trailAt(tr, tr[0].time - 1, 'time')).toEqual({ points: [], last: null, lines: true });
     expect(trailAt(tr, 0, 'history')).toEqual({ points: tr, last: null, lines: false });
     expect(TRAIL_GAP).toBe(120);
+  });
+
+  it('the game minimap of the match\'s patch, the schematic before 7.33', async () => {
+    expect(minimapFor(61)).toBe('minimap-740.webp');
+    expect(minimapFor(59)).toBe('minimap-740.webp');
+    expect(minimapFor(58)).toBe('minimap-738.webp');
+    expect(minimapFor(57)).toBe('minimap-738.webp');
+    expect(minimapFor(56)).toBe('minimap-733.webp');
+    expect(minimapFor(52)).toBe('minimap-733.webp');
+    expect(minimapFor(51)).toBeNull();
+    expect(minimapFor(null)).toBe('minimap-740.webp');
+    // each one is in public/maps (scripts/fetch-minimaps.mjs)
+    const fs = (await import('node:fs' as string)) as { existsSync: (p: string) => boolean };
+    for (const x of MINIMAPS) expect(fs.existsSync(`public/maps/${x.file}`)).toBe(true);
+    // OpenDota's cells 64..191 inside our 64..192
+    expect(MINIMAP_BOX.size).toBeCloseTo(127 / 128, 9);
   });
 
   it('an unparsed match puts nothing on the map', () => {

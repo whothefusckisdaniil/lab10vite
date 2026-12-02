@@ -16,7 +16,8 @@ For the data sources' terms in detail see [`data-sources.md`](data-sources.md).
 | The names "Dota 2", "Steam", hero and item names | Valve (trademarks) | Nominative use to describe what the tool is about, with the disclaimer | ✅ with the disclaimer |
 | Matchup statistics, hero builds | Aggregated from STRATZ | STRATZ API; attribution "Powered by STRATZ" shown in the footer | ✅ for a free site; ask STRATZ before monetizing (data-sources.md) |
 | Matches, players | OpenDota (from Valve's API) | OpenDota public API; attribution in the footer | ✅ |
-| Match map schematic (`src/components/match/map/MapBase.tsx`) | LastPick | Own drawing: lanes, river and bases, no game art | ✅ |
+| Game minimap under the match map (`public/maps/minimap-*.webp`, 7.33 / 7.38 / 7.40 layouts) | Valve | Fan use of game content, as the portraits; copied from OpenDota's web repo by `scripts/fetch-minimaps.mjs` (the same images OpenDota draws its ward maps on) | ⚠️ tolerated, no written licence |
+| Match map schematic (`src/components/match/map/MapBase.tsx`) | LastPick | Own drawing: lanes, river and bases, no game art — the fallback before 7.33 or when the minimap fails to load | ✅ |
 | Building positions on the match map (`src/match/map/layout.ts`) | OpenDota (code) | MIT licence; source and licence named in the file | ✅ |
 | Screenshots on the public pages (`public/shots`) | LastPick (its own interface) | Own work; players' names, avatars and IDs replaced | ✅ |
 | Open Graph cards (`public/og`, `og-image.png`) | LastPick | Own work (they include hero portraits — Valve content, as above) | ⚠️ as above |
@@ -36,7 +37,8 @@ For the data sources' terms in detail see [`data-sources.md`](data-sources.md).
   terms and consider asking Valve.
 - **If Valve or anyone asks to remove something**: take it down promptly (contact@lastpick.pro is the
   address on the Contact page) — portraits can be replaced by hero names in one place
-  (`src/components/HeroPortrait.tsx`).
+  (`src/components/HeroPortrait.tsx`); the minimap by deleting `public/maps/` (the match map falls back
+  to its own schematic).
 
 ## Disclaimers on the site
 

@@ -48,3 +48,24 @@ export const BUILDINGS: BuildingSpot[] = ([[true, RADIANT], [false, DIRE]] as co
 
 /** The map's layout applies to this match: patch 7.33 or later (unknown patch: assume the current map). */
 export const hasLayout = (patchId: number | null) => patchId == null || patchId >= LAYOUT_SINCE_PATCH;
+
+/**
+ * The game's minimap for a match (public/maps/minimap-<patch>.webp, from
+ * scripts/fetch-minimaps.mjs): the latest layout at or before its patch
+ * (OpenDota patch ids: 52 = 7.33, 57 = 7.38, 59 = 7.40). Before 7.33: none —
+ * the schematic. An unknown patch: the current map.
+ */
+export const MINIMAPS: { since: number; file: string }[] = [
+  { since: 59, file: 'minimap-740.webp' },
+  { since: 57, file: 'minimap-738.webp' },
+  { since: 52, file: 'minimap-733.webp' },
+];
+export const minimapFor = (patchId: number | null): string | null =>
+  patchId == null ? MINIMAPS[0].file : MINIMAPS.find((x) => patchId >= x.since)?.file ?? null;
+
+/**
+ * Where the minimap image sits in map units (0..1, y down on screen): OpenDota
+ * draws it over cells 64..191 (127 a side, y flipped at 191), our 0..1 spans
+ * cells 64..192 — so it is 127/128 of the map wide, 1/128 down from the top.
+ */
+export const MINIMAP_BOX = { x: 0, y: 1 / 128, size: 127 / 128 } as const;
