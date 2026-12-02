@@ -1132,3 +1132,15 @@ html { scrollbar-gutter: stable; }
 
 /* Interactive Match Map: the timeline scrubber */
 .mm-range { accent-color: var(--color-accent); height: 24px; cursor: pointer; }
+
+/* Interactive Match Map: a death comes onto the map, a kill-feed row slides in */
+@keyframes mm-pop { 0% { transform: scale(0.2); opacity: 0; } 60% { transform: scale(1.22); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes mm-burst { 0% { transform: scale(0.6); opacity: 0.95; } 100% { transform: scale(2.4); opacity: 0; } }
+@keyframes mm-feed-in { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+.mm-pop { transform-box: fill-box; transform-origin: center; animation: mm-pop 380ms cubic-bezier(0.2, 0.8, 0.3, 1.2) both; }
+.mm-burst { transform-box: fill-box; transform-origin: center; animation: mm-burst 650ms ease-out forwards; pointer-events: none; }
+.mm-feed-row { animation: mm-feed-in 260ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .mm-pop, .mm-feed-row { animation: none; }
+  .mm-burst { display: none; }
+}

@@ -7,7 +7,7 @@ import type { KeyMoment } from '../../../match/summary';
 import type { Hero } from '../../../types';
 import {
   DEFAULT_LAYERS, MAP_LAYERS, RECENT, TRAIL_GAP, TRAIL_RECENT, heroTrack, laningHeat, trailAt, mapData, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, visionShare, wardRadius,
-  type MapBuilding, type MapEvent, type TrackPoint, type MapLayer, type MapMode, type MapPoint, type TimelineMark,
+  type MapBuilding, type MapEvent, type MapKill, type TrackPoint, type MapLayer, type MapMode, type MapPoint, type TimelineMark,
 } from '../../../match/map';
 import { HeroPortrait, localPortraitUrl } from '../../HeroPortrait';
 import { clock } from '../momentText';
@@ -160,7 +160,11 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
-          <ZoomableMap label={t('mm.map', { t: clock(mode === 'history' ? d.to : time) })} zoomIn={t('mm.zoomIn')} zoomOut={t('mm.zoomOut')} reset={t('mm.reset')}>
+          <ZoomableMap label={t('mm.map', { t: clock(mode === 'history' ? d.to : time) })} zoomIn={t('mm.zoomIn')} zoomOut={t('mm.zoomOut')} reset={t('mm.reset')}
+            overlay={mode === 'time' && layers.has('kills') ? (
+              <KillFeed kills={marks.filter((x): x is MapKill => x.kind === 'kill' && x.time <= time && x.time > time - Math.max(RECENT, 3 * RATE * (playing ? speed : 1)))}
+                heroOf={heroOf} heroLabel={heroLabel} onOpen={(x) => open(x, 'map')} sel={sel} />
+            ) : null}>
             {(k) => (
               <>
                 <MapBase size={S} />
@@ -224,13 +228,17 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
                   const age = mode === 'history' ? 0 : Math.max(0, time - x.time) / RECENT;
                   return (
                     <g key={x.id} className="cursor-pointer" onClick={() => open(x, 'map')} opacity={1 - age * 0.55}>
-                      <title>{`${t('mm.kill.title', { hero: heroLabel(x.slot) })} · ${clock(x.time)}`}</title>
+                      <title>{`${x.killers.length ? t('mm.kill.feed', { killer: x.killers.map(heroLabel).join(' + '), hero: heroLabel(x.slot) }) : t('mm.kill.title', { hero: heroLabel(x.slot) })} · ${clock(x.time)}`}</title>
+                      {/* appears with a short burst (once, when it comes onto the map) */}
+                      {mode === 'time' && <circle className="mm-burst" cx={p.x} cy={p.y} r={r * 1.4} fill="none" stroke="var(--color-neg)" strokeWidth={0.5 / Math.sqrt(k)} />}
+                      <g className={mode === 'time' ? 'mm-pop' : undefined}>
                       <circle cx={p.x} cy={p.y} r={r + 0.5 / Math.sqrt(k)} fill={sel === x.id ? 'var(--color-accent)' : teamColor(x.radiant)} />
                       {h ? <image href={localPortraitUrl(h)} x={p.x - r} y={p.y - r} width={r * 2} height={r * 2} preserveAspectRatio="xMidYMid slice" clipPath="url(#mm-round)" />
                         : <circle cx={p.x} cy={p.y} r={r} fill="var(--color-surface-2)" />}
                       <g transform={`translate(${p.x + r * 0.8},${p.y + r * 0.8}) scale(${1 / Math.sqrt(k)})`}>
                         <circle r="1.25" fill="var(--color-neg)" stroke="var(--color-bg)" strokeWidth="0.3" />
                         <path d="M-0.55,-0.55L0.55,0.55M0.55,-0.55L-0.55,0.55" stroke="var(--color-bg)" strokeWidth="0.38" strokeLinecap="round" />
+                      </g>
                       </g>
                     </g>
                   );
@@ -342,7 +350,7 @@ function BuildingMark({ b, k, now, history, selected, title, onOpen }: { b: MapB
 }
 
 /** The map with wheel / pinch zoom, drag to pan when zoomed, and buttons for both. Children get the zoom. */
-function ZoomableMap({ label, zoomIn, zoomOut, reset, children }: { label: string; zoomIn: string; zoomOut: string; reset: string; children: (k: number) => ReactNode }) {
+function ZoomableMap({ label, zoomIn, zoomOut, reset, overlay, children }: { label: string; zoomIn: string; zoomOut: string; reset: string; overlay?: ReactNode; children: (k: number) => ReactNode }) {
   const [v, setV] = useState({ k: 1, x: 0, y: 0 });
   const ref = useRef<SVGSVGElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -418,6 +426,7 @@ function ZoomableMap({ label, zoomIn, zoomOut, reset, children }: { label: strin
         onClickCapture={(e) => { if (moved.current > 6) { e.stopPropagation(); moved.current = 0; } }}>
         {children(v.k)}
       </svg>
+      {overlay}
       <div className="absolute right-2 top-2 grid gap-1">
         <MapButton label={zoomIn} onClick={() => zoomAt(1.6)} disabled={v.k >= MAX_ZOOM}><path d="M12 6v12M6 12h12" /></MapButton>
         <MapButton label={zoomOut} onClick={() => zoomAt(1 / 1.6)} disabled={v.k <= 1}><path d="M6 12h12" /></MapButton>
@@ -624,6 +633,42 @@ function ControlLayer({ g, history }: { g: ControlGrid; history: boolean }) {
 }
 
 /**
+ * Who killed whom, as in the game's kill feed: the latest deaths in the map's
+ * top-left corner (killer ⚔ victim), each sliding in once. A death the replay
+ * places nowhere is here too. Rows stay ~3 s of real time at any speed.
+ */
+function KillFeed({ kills, heroOf, heroLabel, onOpen, sel }: { kills: MapKill[]; heroOf: (slot: number) => Hero | undefined; heroLabel: (slot: number) => string; onOpen: (k: MapKill) => void; sel: string | null }) {
+  const { t } = useI18n();
+  const rows = [...kills].sort((a, b) => b.time - a.time).slice(0, 5);
+  if (!rows.length) return null;
+  const Face = ({ slot, dead = false }: { slot: number; dead?: boolean }) => {
+    const h = heroOf(slot);
+    return (
+      <span className={`relative block h-[17px] w-[30px] overflow-hidden rounded-[4px] border sm:h-[22px] sm:w-[38px] sm:rounded-[5px] ${slot < 5 ? 'border-pos/70' : 'border-neg/70'}`}>
+        {h ? <HeroPortrait hero={h} fill /> : null}
+        {dead && <span className="absolute inset-0 bg-neg/30 mix-blend-multiply" aria-hidden="true" />}
+      </span>
+    );
+  };
+  return (
+    <ol className="pointer-events-none absolute left-2 top-2 grid max-w-[calc(100%-56px)] gap-1" aria-label={t('mm.feed')}>
+      {rows.map((x, i) => (
+        // phones: the 3 latest, so the feed does not cover the map
+        <li key={x.id} className={`mm-feed-row pointer-events-auto ${i >= 3 ? 'hidden sm:block' : ''}`}>
+          <button type="button" onClick={() => onOpen(x)} title={x.killers.length ? t('mm.kill.feed', { killer: x.killers.map(heroLabel).join(' + '), hero: heroLabel(x.slot) }) : t('mm.kill.title', { hero: heroLabel(x.slot) })}
+            className={`flex items-center gap-1 rounded-md border bg-bg/85 px-1 py-0.5 backdrop-blur sm:gap-1.5 sm:rounded-lg sm:px-1.5 sm:py-1 ${sel === x.id ? 'border-accent' : 'border-line-2'}`}>
+            {x.killers.length ? x.killers.slice(0, 2).map((s) => <Face key={s} slot={s} />) : <span className="grid h-[17px] w-[17px] place-items-center text-[12px] text-muted sm:h-[22px] sm:w-[22px]">?</span>}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-neg)" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 4l10 10M14 14l2 2M16 16l2 4 2-2-4-2M20 4 10 14M10 14l-2 2M8 16l-2 4-2-2 4-2" /></svg>
+            <Face slot={x.slot} dead />
+            <span className="tnum hidden pl-0.5 text-[10px] text-muted sm:inline">{clock(x.time)}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
  * The chosen hero's known places: a dot per point (exact for a death, a dashed
  * ring of how far they may have stood otherwise), joined by a dashed line only
  * when two points are close in time. The last one known by now is ringed.
@@ -739,7 +784,7 @@ function EventCard({ e, d, m, now, moment, heroOf, heroLabel, team, onClose, onJ
       const f = e.fight != null ? d.fights[e.fight] : null;
       lines = [
         <Faces key="v" slots={[e.slot]} />,
-        e.killers.length ? <span key="k">{t('mm.kill.by', { list: e.killers.map(heroLabel).join(', ') })}</span> : null,
+        e.killers.length ? <div key="k"><div className="label mb-1">{t('mm.kill.byLabel')}</div><Faces slots={e.killers} /></div> : <span key="k" className="text-[11px]">{t('mm.kill.noKiller')}</span>,
         f ? <span key="f">{t('mm.kill.inFight', { t: clock(f.time) })}</span> : null,
         !e.at ? <span key="p" className="text-[11px]">{t('mm.kill.noPlace')}</span> : null,
       ];
