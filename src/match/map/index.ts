@@ -86,8 +86,10 @@ export interface MapRoshan {
 }
 
 export type MapEvent = MapKill | MapFight | MapWard | MapBuilding | MapRoshan;
-export type MapLayer = 'kills' | 'fights' | 'obs' | 'sen' | 'vision' | 'buildings' | 'roshan';
-export const MAP_LAYERS: MapLayer[] = ['kills', 'fights', 'obs', 'sen', 'vision', 'buildings', 'roshan'];
+export type MapLayer = 'kills' | 'fights' | 'obs' | 'sen' | 'vision' | 'control' | 'buildings' | 'roshan';
+export const MAP_LAYERS: MapLayer[] = ['kills', 'fights', 'obs', 'sen', 'vision', 'control', 'buildings', 'roshan'];
+/** On at first: all but the control heatmap (it covers the map). */
+export const DEFAULT_LAYERS: MapLayer[] = MAP_LAYERS.filter((l) => l !== 'control');
 
 /**
  * Ward reach (game units; dotaconstants: ward_observer `vision_range_tooltip`,

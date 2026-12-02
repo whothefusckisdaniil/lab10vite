@@ -6,12 +6,13 @@ import type { MatchModel } from '../../../match/model';
 import type { KeyMoment } from '../../../match/summary';
 import type { Hero } from '../../../types';
 import {
-  MAP_LAYERS, RECENT, TRAIL_GAP, TRAIL_RECENT, heroTrack, laningHeat, trailAt, mapData, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, visionShare, wardRadius,
+  DEFAULT_LAYERS, MAP_LAYERS, RECENT, TRAIL_GAP, TRAIL_RECENT, heroTrack, laningHeat, trailAt, mapData, mapView, momentOf, nextStop, prevStop, stops, timelineMarks, visionShare, wardRadius,
   type MapBuilding, type MapEvent, type TrackPoint, type MapLayer, type MapMode, type MapPoint, type TimelineMark,
 } from '../../../match/map';
 import { HeroPortrait, localPortraitUrl } from '../../HeroPortrait';
 import { clock } from '../momentText';
 import { MapBase } from './MapBase';
+import { CONTROL_WINDOW, controlGrid, controlHeat, controlShare, observerCells, type ControlGrid } from '../../../match/map/control';
 
 type Side = 'both' | 'radiant' | 'dire';
 const S = 100;
@@ -37,7 +38,7 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
   const i18n = useI18n();
   const { t } = i18n;
   const d = useMemo(() => mapData(m), [m]);
-  const [layers, setLayers] = useState<Set<MapLayer>>(() => new Set(MAP_LAYERS));
+  const [layers, setLayers] = useState<Set<MapLayer>>(() => new Set(DEFAULT_LAYERS));
   const [side, setSide] = useState<Side>('both');
   const [mode, setMode] = useState<MapMode>('time');
   // a player or a side: picking one clears the other
@@ -54,6 +55,12 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
   const heat = useMemo(() => (player == null ? [] : laningHeat(m.players[player]?.lanePos)), [m, player]);
   const trail = trailAt(track, time, mode);
   const tracking = player != null && showTrack;
+  // map control: observer vision seconds per cell — the last 5 minutes by time, the whole match otherwise
+  const obsCells = useMemo(() => observerCells(d), [d]);
+  const ctlOn = layers.has('control');
+  const ctlFrom = mode === 'history' ? d.from : Math.max(d.from, Math.floor(time) - CONTROL_WINDOW);
+  const ctlTo = mode === 'history' ? d.to : Math.floor(time);
+  const control = useMemo(() => (ctlOn ? controlGrid(d, ctlFrom, ctlTo, obsCells) : null), [ctlOn, d, ctlFrom, ctlTo, obsCells]);
   const view = useMemo(() => mapView(d, time, mode, layers, side, player), [d, time, mode, layers, side, player]);
 
   const byId = useMemo(() => {
@@ -157,6 +164,7 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
             {(k) => (
               <>
                 <MapBase size={S} />
+                {control && <ControlLayer g={control} history={mode === 'history'} />}
                 {layers.has('vision') && view.wards.map((w) => {
                   const p = px(w.at);
                   const on = sel === w.id;
@@ -230,6 +238,7 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
             <span className="text-pos">■ {team(true)}</span><span className="text-neg">■ {team(false)}</span>
             <span>{t('mm.legend.dead')}</span><span>⊠ {t('mm.legend.fallen')}</span>
             {layers.has('vision') && <span>◯ {t('mm.legend.vision')}</span>}
+            {ctlOn && <span>▦ {t('mm.legend.control')}</span>}
           </div>
           {view.kills.length + view.fights.length + view.wards.length === 0 && !layers.has('buildings') && (
             <p className="mt-2 text-[12px] text-muted">{t('mm.empty')}</p>
@@ -266,7 +275,7 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
             : player != null
               ? <PlayerPanel d={d} m={m} slot={player} hero={heroOf(player)} name={heroLabel(player)} time={mode === 'history' ? d.to : time}
                   track={showTrack ? { points: track.length, last: trail.last, heat: heat.length > 0, all: mode === 'history' } : null} />
-              : <StatusPanel d={d} time={mode === 'history' ? d.to : time} team={team} heroLabel={heroLabel} />}
+              : <StatusPanel d={d} time={mode === 'history' ? d.to : time} team={team} heroLabel={heroLabel} control={control ? { g: control, history: mode === 'history' } : null} />}
         </div>
       </div>
 
@@ -290,6 +299,7 @@ function LayerGlyph({ l }: { l: MapLayer }) {
     case 'kills': return <svg {...common}><circle cx="6" cy="6" r="4.5" fill="var(--color-neg)" /><path d="M4.2 4.2l3.6 3.6M7.8 4.2 4.2 7.8" stroke="var(--color-bg)" strokeWidth="1.3" strokeLinecap="round" /></svg>;
     case 'fights': return <svg {...common}><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="2 1.4" /></svg>;
     case 'obs': return <svg {...common}><path d="M1 6Q6 1.5 11 6Q6 10.5 1 6Z" fill="currentColor" /><circle cx="6" cy="6" r="1.4" fill="var(--color-bg)" /></svg>;
+    case 'control': return <svg {...common}><rect x="1" y="1" width="5" height="5" fill="var(--color-pos)" fillOpacity="0.7" /><rect x="6" y="6" width="5" height="5" fill="var(--color-neg)" fillOpacity="0.7" /><rect x="6" y="1" width="5" height="5" fill="var(--color-pos)" fillOpacity="0.3" /><rect x="1" y="6" width="5" height="5" fill="var(--color-neg)" fillOpacity="0.3" /></svg>;
     case 'vision': return <svg {...common}><circle cx="6" cy="6" r="4.6" fill="var(--color-pos)" fillOpacity="0.25" stroke="var(--color-pos)" strokeWidth="1" /><circle cx="6" cy="6" r="1.3" fill="currentColor" /></svg>;
     case 'sen': return <svg {...common}><path d="M1 6Q6 1.5 11 6Q6 10.5 1 6Z" fill="none" stroke="currentColor" strokeWidth="1.1" /><circle cx="6" cy="6" r="1.4" fill="var(--color-ally)" /></svg>;
     case 'buildings': return <svg {...common}><rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor" /></svg>;
@@ -513,7 +523,11 @@ function VisionStrip({ d, time, mode, team }: { d: ReturnType<typeof mapData>; t
   );
 }
 
-function StatusPanel({ d, time, team, heroLabel }: { d: ReturnType<typeof mapData>; time: number; team: (radiant: boolean) => string; heroLabel: (slot: number) => string }) {
+function StatusPanel({ d, time, team, heroLabel, control }: {
+  d: ReturnType<typeof mapData>; time: number; team: (radiant: boolean) => string; heroLabel: (slot: number) => string;
+  /** The control grid, when that layer is on. */
+  control: { g: ControlGrid; history: boolean } | null;
+}) {
   const { t } = useI18n();
   // kills of a side = deaths of the other
   const kills = (radiant: boolean) => d.kills.filter((k) => k.time <= time && k.radiant !== radiant).length;
@@ -539,9 +553,68 @@ function StatusPanel({ d, time, team, heroLabel }: { d: ReturnType<typeof mapDat
         <span className="text-muted">{t('mm.st.rosh')}</span>
         <span className="text-right text-ink">{rosh ? `${team(rosh.radiant)} · ${clock(rosh.time)}${rosh.by != null ? ` · ${heroLabel(rosh.by)}` : ''}` : <span className="text-muted">{t('mm.st.roshNone')}</span>}</span>
       </div>
+      {control && <ControlRows g={control.g} history={control.history} Row={Row} />}
       <p className="mt-1 text-[11px] leading-[15px] text-muted">{t('mm.hint')}</p>
     </div>
   );
+}
+
+/** Each side's lead in vision over its own half and the enemy's. */
+function ControlRows({ g, history, Row }: { g: ControlGrid; history: boolean; Row: (p: { label: string; a: number | string; b: number | string }) => ReactNode }) {
+  const { t } = useI18n();
+  const s = controlShare(g);
+  const pc = (x: number) => `${Math.round(x * 100)}%`;
+  return (
+    <div className="mt-1 grid gap-1.5 border-t border-line pt-2">
+      <div className="label">{t(history ? 'mm.ctl.titleAll' : 'mm.ctl.title')}</div>
+      <Row label={t('mm.ctl.own')} a={pc(s.radiant.own)} b={pc(s.dire.own)} />
+      <Row label={t('mm.ctl.enemy')} a={pc(s.radiant.enemy)} b={pc(s.dire.enemy)} />
+      <p className="text-[11px] leading-[15px] text-muted">{t('mm.ctl.note')}</p>
+    </div>
+  );
+}
+
+/**
+ * The control heatmap: one image (a cell's colour, smoothed and blurred)
+ * stretched over the map — not thousands of shapes.
+ */
+function ControlLayer({ g, history }: { g: ControlGrid; history: boolean }) {
+  const href = useMemo(() => {
+    if (typeof document === 'undefined') return null;
+    const n = Math.round(Math.sqrt(g.radiant.length));
+    const canvas = document.createElement('canvas');
+    canvas.width = n; canvas.height = n;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const css = getComputedStyle(document.documentElement);
+    const rgb = (v: string, fb: [number, number, number]): [number, number, number] => {
+      const m = /^#?([0-9a-f]{6})$/i.exec(css.getPropertyValue(v).trim());
+      return m ? [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4, 6), 16)] : fb;
+    };
+    const pos = rgb('--color-pos', [61, 220, 151]), neg = rgb('--color-neg', [255, 92, 92]);
+    // a full lead: the whole window by time; over the whole match, half the biggest lead
+    let maxLead = 0;
+    for (let c = 0; c < g.radiant.length; c++) maxLead = Math.max(maxLead, Math.abs(g.radiant[c] - g.dire[c]));
+    const heat = controlHeat(g, history ? maxLead / 2 : CONTROL_WINDOW / 2);
+    const img = ctx.createImageData(n, n);
+    heat.forEach((h, c) => {
+      const col = h.side === 'radiant' ? pos : neg;
+      img.data.set([col[0], col[1], col[2], Math.round(h.w * 150)], c * 4);
+    });
+    ctx.putImageData(img, 0, 0);
+    // a pixel per cell is blocky when stretched: draw it 6× bigger, smoothed and softly blurred
+    const big = document.createElement('canvas');
+    big.width = n * 6; big.height = n * 6;
+    const bx = big.getContext('2d');
+    if (!bx) return canvas.toDataURL();
+    bx.imageSmoothingEnabled = true;
+    bx.imageSmoothingQuality = 'high';
+    if ('filter' in bx) bx.filter = 'blur(4px)';
+    bx.drawImage(canvas, 0, 0, big.width, big.height);
+    return big.toDataURL();
+  }, [g, history]);
+  if (!href) return null;
+  return <image href={href} x="0" y="0" width={S} height={S} preserveAspectRatio="none" pointerEvents="none" style={{ imageRendering: 'auto' }} />;
 }
 
 /**
