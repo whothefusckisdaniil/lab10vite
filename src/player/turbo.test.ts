@@ -72,7 +72,8 @@ describe('Turbo requests and caches', () => {
     await loadHistory(1001, now / 1000 - 14 * 86400, { now: now + 1000, mode: 'turbo' });
     expect(calls).toHaveLength(2);
     expect(calls[1]).toContain('game_mode=23&significant=0');
-    expect(calls[0]).not.toContain('game_mode');
+    // normal games: no mode filter in the request (the mode is only projected, to leave custom games out)
+    expect(calls[0]).not.toContain('game_mode=');
   });
 });
 

@@ -11,6 +11,7 @@ import { winChance } from '../../scoring/winChance';
 import { cachedMatch, fetchMatch, loadItemIds, loadPatches, MatchError, requestParse, waitForParse, type MatchErrorKind } from '../../match/api';
 import { parseMatchInput } from '../../match/normalize';
 import { hasRealDraft, isTurbo, type MatchModel } from '../../match/model';
+import { analysable } from '../../match/modes';
 import { swings as findSwings, verdict as findVerdict } from '../../match/analyze/story';
 import { awards as findAwards, economy as findEconomy, lobbyBracket, positions as findPositions } from '../../match/analyze/players';
 import { reviewPurchases } from '../../match/analyze/builds';
@@ -210,12 +211,13 @@ export default function MatchPage() {
       .then((model) => {
         if (!alive) return;
         setLoad({ kind: 'ready', model });
-        if (!model.parsed) startParse(id);
+        // a custom game, bots or an event mode: nothing to parse it for
+        if (!model.parsed && analysable(model.gameMode, model.lobbyType)) startParse(id);
       })
       .catch((e) => {
         if (!alive) return;
         if (!cached) setLoad({ kind: 'error', error: e instanceof MatchError ? e.kind : 'network' });
-        else if (!cached.parsed) startParse(id);
+        else if (!cached.parsed && analysable(cached.gameMode, cached.lobbyType)) startParse(id);
       });
     return () => { alive = false; };
   }, [id, heroById, keyOf, nonce]);
@@ -583,7 +585,7 @@ export default function MatchPage() {
   const sections = useMemo(() => sectionsOf(slides), [slides]);
   const section = sections.some((s) => s.id === nav.section) ? nav.section : sections[0]?.id ?? 'players';
   // an unparsed match: wait for the parse instead of showing the short version
-  const waiting = !!model && !model.parsed && !skipParse && parse.kind !== 'timeout' && parse.kind !== 'failed';
+  const waiting = !!model && !model.parsed && analysable(model.gameMode, model.lobbyType) && !skipParse && parse.kind !== 'timeout' && parse.kind !== 'failed';
 
   // analytics: the analysis counts once it is on screen — loaded, and not
   // waiting for the replay parse (an API error never gets here)
@@ -677,6 +679,7 @@ export default function MatchPage() {
                   onShareMoment={nav.tab === 'analysis' && openedMoment ? () => setSharing({ k: openedMoment, surface: 'analysis' }) : undefined} />
               </div>
 
+              {analysable(model.gameMode, model.lobbyType) && (
               <div id="match-who" className="mt-3 scroll-mt-28">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="label">{t('match.who')} <span className="hidden normal-case tracking-normal text-muted sm:inline">· {t('match.whoHint')}</span></h3>
@@ -697,13 +700,14 @@ export default function MatchPage() {
                   })}
                 </div>
               </div>
+              )}
 
               <button type="button" onClick={() => setSearchOpen((v) => !v)} aria-expanded={searchOpen}
                 className="btn btn-ghost btn-sm mt-3 w-full">{searchOpen ? t('match.hideSearch') : <>{t('match.another')} <span aria-hidden="true">+</span></>}</button>
               {searchOpen && <div className="fade-up">{searchForm}</div>}
             </section>
 
-            {!model.parsed && (
+            {!model.parsed && analysable(model.gameMode, model.lobbyType) && (
               <div className="notice mt-4 flex-col !items-start gap-2">
                 <span className="text-ink">{t('match.unparsed')}</span>
                 {parse.kind === 'polling' ? (
@@ -719,8 +723,17 @@ export default function MatchPage() {
               </div>
             )}
 
+            {/* a custom game, bots, an event mode (the PvE event): not a match the analysis can read */}
+            {!analysable(model.gameMode, model.lobbyType) && (
+              <div className="notice mt-4 flex-col !items-start gap-1" role="status">
+                <span className="font-semibold text-ink">{t('match.notPlayed.title')}</span>
+                <span className="text-[13px] leading-[18px] text-muted">{t('match.notPlayed.text')}</span>
+              </div>
+            )}
+
             {/* the three views; on phones the Analysis categories ride along */}
             <div ref={barAnchor} />
+            {analysable(model.gameMode, model.lobbyType) && (<>
             <div className="match-nav mt-3">
               <div className="seg w-full" role="tablist" aria-label={t('match.title')}>
                 {TABS.map((tb) => (
@@ -797,6 +810,7 @@ export default function MatchPage() {
                   }} />
               )}
             </div>
+            </>)}
             {sharing && (
               <ShareMomentDialog key={sharing.k.id} moment={sharing.k} surface={sharing.surface} matchId={model.id}
                 url={momentLink(window.location.origin, i18n.lang, model.id, sharing.k.id)}

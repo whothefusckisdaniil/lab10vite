@@ -1,5 +1,6 @@
 import type { RecentGame } from './poolStats';
 import type { HistoryGame, Patch } from './v3';
+import { countsAsPlayed } from '../match/modes';
 /**
  * Player profile from OpenDota, straight from the browser (CORS is open; the
  * limits are per viewer IP, so the site spends nothing). Four requests in
@@ -176,14 +177,20 @@ export async function searchPlayers(q: string, limit = 12): Promise<SearchHit[]>
   return (rows ?? []).slice(0, limit).map((r) => ({ id: r.account_id, name: r.personaname || `#${r.account_id}`, avatar: r.avatarfull || null, lastMatch: r.last_match_time ?? null }));
 }
 
-export interface RawRecentMatch { match_id: number; player_slot: number; radiant_win: boolean; hero_id: number; start_time: number; kills: number; deaths: number; assists: number; game_mode?: number }
+export interface RawRecentMatch { match_id: number; player_slot: number; radiant_win: boolean; hero_id: number; start_time: number; kills: number; deaths: number; assists: number; game_mode?: number; lobby_type?: number }
 
 const RECENT_KEY = 'lp.playerRecent';
 
-/** Raw /recentMatches → our games, newest first. Radiant slots are 0–127. */
+/**
+ * Raw /recentMatches → our games, newest first. Radiant slots are 0–127.
+ * Only real matches: OpenDota's recent list has every mode (custom games,
+ * bots, event modes) — those are left out (src/match/modes.ts).
+ */
 export function normalizeRecent(rows: RawRecentMatch[]): RecentGame[] {
   return (rows ?? [])
-    .map((r) => ({ matchId: r.match_id, heroId: r.hero_id, win: (r.player_slot < 128) === !!r.radiant_win, start: r.start_time, kills: r.kills, deaths: r.deaths, assists: r.assists, gameMode: r.game_mode ?? 0 }))
+    // a row without its mode (OpenDota always sends one; old fixtures do not): kept
+    .filter((r) => r.game_mode == null || countsAsPlayed(r.game_mode, r.lobby_type))
+    .map((r) => ({ matchId: r.match_id, heroId: r.hero_id, win: (r.player_slot < 128) === !!r.radiant_win, start: r.start_time, kills: r.kills, deaths: r.deaths, assists: r.assists, gameMode: r.game_mode ?? 0, lobbyType: r.lobby_type ?? 0 }))
     .sort((a, b) => b.start - a.start);
 }
 
@@ -193,8 +200,8 @@ export async function fetchRecent(id: number, opts: { fresh?: boolean; now?: num
   let all: Record<string, { at: number; games: RecentGame[] }> = {};
   try { all = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '{}'); } catch { /* ignore */ }
   const hit = all[id];
-  // entries from before game modes were stored are refetched (Turbo must be told apart)
-  if (hit && !opts.fresh && now - hit.at < PROFILE_TTL_MS && hit.games.every((g) => g.gameMode != null)) return hit.games;
+  // entries from before game modes and lobbies were stored are refetched (Turbo told apart, custom games left out)
+  if (hit && !opts.fresh && now - hit.at < PROFILE_TTL_MS && hit.games.every((g) => g.gameMode != null && g.lobbyType != null)) return hit.games;
   try {
     const games = normalizeRecent(await get<RawRecentMatch[]>(`/players/${id}/recentMatches`));
     try {
@@ -230,10 +237,11 @@ export async function fetchPatches(now = Date.now()): Promise<Patch[]> {
   }
 }
 
-export interface RawHistoryRow { match_id: number; player_slot: number; radiant_win: boolean; hero_id: number; start_time: number }
+export interface RawHistoryRow { match_id: number; player_slot: number; radiant_win: boolean; hero_id: number; start_time: number; game_mode?: number; lobby_type?: number }
 
+/** Real matches only (src/match/modes.ts): OpenDota's `significant` lets private lobbies and an unknown mode through. */
 export const normalizeHistory = (rows: RawHistoryRow[]): HistoryGame[] =>
-  (rows ?? []).map((r) => ({ heroId: r.hero_id, win: (r.player_slot < 128) === !!r.radiant_win, start: r.start_time }));
+  (rows ?? []).filter((r) => r.game_mode == null || countsAsPlayed(r.game_mode, r.lobby_type)).map((r) => ({ heroId: r.hero_id, win: (r.player_slot < 128) === !!r.radiant_win, start: r.start_time }));
 
 /**
  * Match history: one loader and one cache for everything built on it (the
@@ -247,7 +255,8 @@ export const normalizeHistory = (rows: RawHistoryRow[]): HistoryGame[] =>
 export const HISTORY_TTL_MS = 30 * 60 * 1000;
 const RECENT_DAYS = 14;
 const HISTORY_KEY = 'lp.playerHistory';
-const HISTORY_VERSION = 1;
+/** 2: custom games and event modes left out. */
+const HISTORY_VERSION = 2;
 
 export interface History {
   games: HistoryGame[];
@@ -299,7 +308,7 @@ export async function loadHistory(id: number, sinceSec: number, opts: { fresh?: 
 
   const days = Math.max(1, Math.ceil((nowSec - sinceSec) / 86400));
   try {
-    const games = normalizeHistory(await get<RawHistoryRow[]>(withMode(`/players/${id}/matches?date=${days}&project=hero_id&project=start_time`, opts.mode)));
+    const games = normalizeHistory(await get<RawHistoryRow[]>(withMode(`/players/${id}/matches?date=${days}&project=hero_id&project=start_time&project=game_mode&project=lobby_type`, opts.mode)));
     const entry = { games, fetchedAt: now, since: Math.floor(nowSec - days * 86400) };
     // keep the widest fresh window in memory
     if (!mem || !fresh(mem) || entry.since <= mem.since || opts.fresh) historyMem.set(key, entry);
