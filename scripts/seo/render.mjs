@@ -15,6 +15,18 @@ export const SITE = 'https://lastpick.pro';
  * The stylesheet's address carries a hash of its content: a new version is a
  * new address, so a browser never pairs fresh HTML with a cached old stylesheet.
  */
+/**
+ * The New Year lights under the header (as in the app, src/season): 15 December
+ * – 16 January by the visitor's date, ?ny=1 to try any day, ?ny=0 to hide.
+ * Adds nothing to the page the rest of the year.
+ */
+const NY_GARLAND = `<script>(function(){var q=new URLSearchParams(location.search).get('ny'),d=new Date(),m=d.getMonth()+1,a=d.getDate();
+if(!(q==='1'||q==='fx'||(q!=='0'&&((m===12&&a>=15)||(m===1&&a<=16)))))return;
+var t=document.querySelector('.top');if(!t)return;document.documentElement.classList.add('ny');
+var n=24,c=['#FFB43A','#6FB7FF','#3DDC97','#FF6B6B'],p='M0,0',h,k;for(k=0;k<n;k++)p+=' Q'+(k+.5)+',12 '+(k+1)+',0';
+h='<div class="ny-garland" aria-hidden="true"><svg viewBox="0 0 '+n+' 10" preserveAspectRatio="none"><path d="'+p+'"/></svg>';
+for(k=0;k<n;k++)h+='<i style="left:'+((k+.5)/n*100).toFixed(2)+'%;--c:'+c[k%4]+';--d:'+(k%6)*.35+'s"></i>';
+t.insertAdjacentHTML('beforeend',h+'</div>');})();</script>`;
 const CSS_HREF = `/pages/pages.css?v=${createHash('sha256').update(readFileSync(fileURLToPath(new URL('../../public/pages/pages.css', import.meta.url)))).digest('hex').slice(0, 10)}`;
 /** Each language has its own path: /ru/… for Russian, the root for English. */
 export const pageUrl = (slug, lang) => `${lang === 'ru' ? '/ru' : ''}/${slug ?? ''}`;
@@ -118,6 +130,7 @@ ${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(
 <a class="lang" href="${pageUrl(slug, other)}" hreflang="${other}" lang="${other}">${esc(ui.langSwitch)}</a>
 <a class="btn" href="${home}"><span class="long">${esc(ui.open)}</span><span class="short">${esc(ui.openShort)}</span></a>
 </div></header>
+${NY_GARLAND}
 <main class="wrap">
 <div class="hero">
 <h1>${esc(p.h1)}</h1>
@@ -194,6 +207,7 @@ export function renderLegal(slug, lang) {
 <a class="lang" href="${pageUrl(slug, other)}" hreflang="${other}" lang="${other}">${esc(ui.langSwitch)}</a>
 <a class="btn" href="${home}"><span class="long">${esc(ui.open)}</span><span class="short">${esc(ui.openShort)}</span></a>
 </div></header>
+${NY_GARLAND}
 <main class="wrap legal">
 <div class="hero">
 <h1>${esc(p.h1)}</h1>
@@ -318,6 +332,7 @@ ${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(
 <a class="lang" href="${pageUrl(slug, other)}" hreflang="${other}" lang="${other}">${esc(ui.langSwitch)}</a>
 <a class="btn" href="${home}"><span class="long">${esc(ui.open)}</span><span class="short">${esc(ui.openShort)}</span></a>
 </div></header>
+${NY_GARLAND}
 ${body}
 <footer><div class="wrap">
 <nav>${footerNav(lang)}</nav>

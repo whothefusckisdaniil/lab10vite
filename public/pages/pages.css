@@ -289,3 +289,13 @@ table.duel td { height: 44px; }
 /* a new patch's first week (scripts/seo/heroes.mjs patchNotice) */
 .notice { max-width: 760px; margin: 0 0 20px; padding: 12px 16px; border: 1px solid rgba(255, 180, 58, 0.45); border-radius: 12px; background: rgba(255, 180, 58, 0.08); color: var(--ink); font-size: 14px; }
 .notice b { color: var(--accent); margin-right: 4px; }
+
+/* New Year lights under the header (15 December – 16 January; scripts/seo/render.mjs NY_GARLAND) */
+.ny-garland { position: absolute; left: 8px; right: 8px; bottom: -9px; height: 14px; pointer-events: none; z-index: 1; }
+.ny-garland svg { position: absolute; inset: 0 0 auto; width: 100%; height: 10px; overflow: visible; }
+.ny-garland path { fill: none; stroke: rgba(232, 236, 242, 0.22); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ny-garland i { position: absolute; top: 3px; width: 6px; height: 8px; margin-left: -3px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; background: var(--c); box-shadow: 0 0 8px 1px var(--c); animation: nyBulb 2.4s ease-in-out var(--d) infinite; }
+@keyframes nyBulb { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; box-shadow: 0 0 2px 0 var(--c); } }
+@media (prefers-reduced-motion: reduce) { .ny-garland i { animation: none; } }
+/* the sticky filters and the section menu sit a little lower, under the lights */
+html.ny .filters, html.ny .secnav { top: 66px; }
