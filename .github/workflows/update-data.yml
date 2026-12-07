@@ -1,8 +1,14 @@
 name: Update Dota dataset
 
 on:
+  # GitHub starts scheduled runs hours late and sometimes skips a day
+  # (2026-12-02 had no run). The later times are fallbacks: preflight stops a
+  # run at once when today's data is already published (reason NO_CHANGE).
   schedule:
     - cron: '17 3 * * *'
+    - cron: '17 9 * * *'
+    - cron: '17 15 * * *'
+    - cron: '17 21 * * *'
   workflow_dispatch:
     inputs:
       force_refresh:
