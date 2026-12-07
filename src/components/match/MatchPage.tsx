@@ -127,10 +127,26 @@ const prettyItem = (key: string) => key.replace(/_/g, ' ').replace(/\b\w/g, (c) 
 /** Seconds → "1:05". */
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-/** While OpenDota parses the replay: what is happening, time spent, a way out. */
+/** The parse's usual stages by elapsed seconds (OpenDota does not report progress: an estimate from typical timings). */
+const PARSE_STAGES: { key: 'request' | 'download' | 'parse' | 'build'; from: number }[] = [
+  { key: 'request', from: 0 },
+  { key: 'download', from: 5 },
+  { key: 'parse', from: 40 },
+  { key: 'build', from: 100 },
+];
+/** Usual total, seconds: the estimate counts down to it, then says "a little longer". */
+const PARSE_USUAL = 150;
+
+/**
+ * While OpenDota parses the replay: the stage it is probably at, about how
+ * long is left, the blocks that will appear (skeleton), and that the tab can
+ * be closed — the parse goes on on OpenDota's side and the match's link
+ * opens the full analysis later.
+ */
 function ParseWait({ since, onSkip }: { since: number | null; onSkip: () => void }) {
   const { t } = useI18n();
   const [now, setNow] = useState(() => Date.now());
+  const [copied, setCopied] = useState(false);
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
@@ -138,18 +154,52 @@ function ParseWait({ since, onSkip }: { since: number | null; onSkip: () => void
   const sec = since ? Math.max(0, (now - since) / 1000) : 0;
   // never full: approaches the end over the usual 1–3 minutes
   const fill = 1 - Math.exp(-sec / 90);
+  const stage = PARSE_STAGES.reduce((cur, s, i) => (sec >= s.from ? i : cur), 0);
+  const left = PARSE_USUAL - sec;
+  const leftText = left > 60 ? t('match.parseWait.leftMin', { n: Math.ceil(left / 60) }) : left > 10 ? t('match.parseWait.leftSec', { n: Math.ceil(left / 10) * 10 }) : t('match.parseWait.longer');
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(window.location.href); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { /* no clipboard: the address bar still has it */ }
+  };
   return (
-    <section className="panel fade-up mt-4 flex flex-col items-center gap-4 p-6 text-center sm:p-10" aria-live="polite">
-      <DiamondLoader label={t('match.parseWait.title')} />
-      <p className="max-w-md text-[14px] leading-5 text-muted">{t('match.parseWait.body')}</p>
-      <div className="w-full max-w-sm">
-        <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-          <div className="parse-bar h-full rounded-full bg-accent" style={{ width: `${Math.round(fill * 100)}%` }} />
+    <div className="fade-up mt-4" aria-live="polite">
+      <section className="panel flex flex-col items-center gap-4 p-6 text-center sm:p-8">
+        <DiamondLoader label={t('match.parseWait.title')} />
+        <p className="max-w-md text-[14px] leading-5 text-muted">{t('match.parseWait.body')}</p>
+        <div className="w-full max-w-sm">
+          <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
+            <div className="parse-bar h-full rounded-full bg-accent" style={{ width: `${Math.round(fill * 100)}%` }} />
+          </div>
+          <p className="tnum mt-2 flex justify-between text-[12px] text-muted">
+            <span>{t('match.parseWait.elapsed', { time: clock(sec) })}</span>
+            <span>{leftText}</span>
+          </p>
         </div>
-        <p className="tnum mt-2 text-[12px] text-muted">{t('match.parseWait.elapsed', { time: clock(sec) })}</p>
+        <ol className="grid w-full max-w-sm gap-1.5 text-left text-[13px] leading-[18px]">
+          {PARSE_STAGES.map((s, i) => (
+            <li key={s.key} className={`flex items-center gap-2 ${i < stage ? 'text-muted' : i === stage ? 'font-semibold text-ink' : 'text-muted/60'}`}>
+              <span aria-hidden="true" className={`flex h-4 w-4 flex-none items-center justify-center rounded-full text-[10px] ${i < stage ? 'bg-pos/20 text-pos' : i === stage ? 'bg-accent/20 text-accent' : 'bg-surface-2'}`}>{i < stage ? '✓' : i === stage ? '•' : ''}</span>
+              {t(`match.parseWait.stage.${s.key}` as StringKey)}
+            </li>
+          ))}
+        </ol>
+        <div className="w-full max-w-md rounded-xl border border-line bg-surface-2/50 p-3 text-[13px] leading-[18px] text-muted">
+          <p>{t('match.parseWait.leave')}</p>
+          <button type="button" onClick={copy} className="btn btn-ghost btn-sm mt-2">{copied ? t('match.parseWait.copied') : t('match.parseWait.copy')}</button>
+        </div>
+        <button type="button" onClick={onSkip} className="btn btn-ghost btn-sm">{t('match.parseWait.skip')}</button>
+      </section>
+      {/* what is coming: the blocks of the full analysis */}
+      <div className="mt-4 grid gap-3 opacity-70 sm:grid-cols-2" aria-hidden="true">
+        {(['laning', 'fights', 'vision', 'moments'] as const).map((k) => (
+          <div key={k} className="panel p-4">
+            <p className="label mb-3 text-muted">{t(`match.parseWait.block.${k}` as StringKey)}</p>
+            <div className="skeleton h-3 w-3/4" />
+            <div className="skeleton mt-2 h-3 w-1/2" />
+            <div className="skeleton mt-4 h-16 w-full" />
+          </div>
+        ))}
       </div>
-      <button type="button" onClick={onSkip} className="btn btn-ghost btn-sm">{t('match.parseWait.skip')}</button>
-    </section>
+    </div>
   );
 }
 
@@ -501,6 +551,15 @@ export default function MatchPage() {
     if (p.accountId) { try { localStorage.setItem(ME_KEY, value); } catch { /* ignore */ } }
   }
 
+  /** The tab's title says the parse is done while the page is in the background (cleared when it comes back). */
+  function announceReady() {
+    if (!document.hidden) return;
+    const was = document.title;
+    document.title = `✓ ${t('match.parseWait.ready')} — LASTPICK`;
+    const back = () => { if (!document.hidden) { document.title = was; document.removeEventListener('visibilitychange', back); } };
+    document.addEventListener('visibilitychange', back);
+  }
+
   async function startParse(target: number) {
     abortRef.current?.abort();
     const ac = new AbortController();
@@ -511,7 +570,7 @@ export default function MatchPage() {
       await requestParse(target);
       const m = await waitForParse(target, keyOf, ac.signal, (attempt) => setParse({ kind: 'polling', attempt: attempt + 1, since }));
       if (ac.signal.aborted) return;
-      if (m) { setLoad({ kind: 'ready', model: m }); setParse({ kind: 'idle' }); } else setParse({ kind: 'timeout' });
+      if (m) { setLoad({ kind: 'ready', model: m }); setParse({ kind: 'idle' }); announceReady(); } else setParse({ kind: 'timeout' });
     } catch {
       if (!ac.signal.aborted) setParse({ kind: 'failed' });
     }
