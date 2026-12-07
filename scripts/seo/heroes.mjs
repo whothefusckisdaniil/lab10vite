@@ -647,6 +647,20 @@ ${RANKS.map((r) => `<div data-panel="${r}"${r === 'ALL' ? '' : ' hidden'}>${pair
 
 const itemIcon = (x, note) => `<span class="item"><img src="${CDN}/items/${esc(x.key)}.png" alt="" width="44" height="32" loading="lazy" decoding="async" /><span><span class="nm">${esc(x.name)}${x.q > 1 ? ` ×${x.q}` : ''}</span><span class="sub">${note}</span></span></span>`;
 
+/** The usual build at a position (hero page and position page). */
+function buildSection(lang, b, pos, draftHref) {
+  const t = TEXT[lang], c = HCOPY[lang];
+  return b ? `<section><h2>${esc(c.build)}</h2><p>${esc(c.buildLead(t.pos[pos], num(lang, b.m)))}</p>
+${b.start.length ? `<h3>${esc(c.start)}</h3><div class="items">${b.start.map((x) => itemIcon(x, `${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
+${b.boots.length ? `<h3>${esc(c.boots)}</h3><div class="items">${b.boots.map((x) => itemIcon(x, `${c.min(x.min)} · ${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
+${b.core.length ? `<h3>${esc(c.core)}</h3><div class="items seq">${b.core.map((x) => itemIcon(x, `~${c.min(x.min)} · ${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
+${b.late.length ? `<h3>${esc(c.late)}</h3><div class="items">${b.late.map((x) => itemIcon(x, `${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
+${b.skills.length ? `<h3>${esc(c.skills)}</h3><div class="items seq">${b.skills.map((x) => `<span class="item"><img src="${CDN}/abilities/${esc(x.key)}.png" alt="" width="32" height="32" loading="lazy" decoding="async" /><span><span class="nm">${esc(lang === 'ru' && x.ru ? x.ru : x.en)}</span><span class="sub">${lang === 'ru' ? `к ${x.lvl} ур.` : `by level ${x.lvl}`}</span></span></span>`).join('')}</div>` : ''}
+${b.talents.length ? `<h3>${esc(c.talents)}</h3><ul class="talents">${b.talents.map((x) => `<li><b>${x.lvl}</b><span>${esc(lang === 'ru' && x.ru ? x.ru : x.en)}</span>${x.pct != null ? `<span class="sub">${Math.round(x.pct * 100)}%</span>` : ''}</li>`).join('')}</ul>` : ''}
+<p class="more"><a href="${esc(draftHref)}">${esc(c.fullBuild)} →</a></p>
+</section>` : '';
+}
+
 export function renderHeroPage(model, id, lang) {
   const m = heroModel(model, id);
   const h = m.hero;
@@ -669,21 +683,12 @@ export function renderHeroPage(model, id, lang) {
   const draftHref = appLink(`/?hero=${h.id}&pos=${m.pos}`, lang);
 
   const posRows = m.positions.filter((p) => p.share >= 0.02).sort((a, b) => b.g - a.g);
-  const posHtml = `<div class="bars">${posRows.map((p) => `<div class="brow"><span class="lbl">${esc(t.pos[p.p])}</span><span class="track"><i style="width:${Math.round(p.share * 100)}%"></i></span><span class="val">${Math.round(p.share * 100)}%</span><span class="val ${p.wr >= 50 ? 'pos' : 'neg'}">${fmt(lang, p.wr)}%</span></div>`).join('')}</div>`;
+  const posHtml = `<div class="bars">${posRows.map((p) => `<div class="brow"><span class="lbl">${m.main.includes(p.p) ? `<a href="${pageUrl(posPath(h, p.p), lang)}">${esc(t.pos[p.p])}</a>` : esc(t.pos[p.p])}</span><span class="track"><i style="width:${Math.round(p.share * 100)}%"></i></span><span class="val">${Math.round(p.share * 100)}%</span><span class="val ${p.wr >= 50 ? 'pos' : 'neg'}">${fmt(lang, p.wr)}%</span></div>`).join('')}</div>`;
   const wrs = m.brackets.filter((b) => b.wr != null).map((b) => b.wr);
   const lo = Math.min(...wrs, 48) - 1, hi = Math.max(...wrs, 52) + 1;
   const rankHtml = `<div class="ranks">${m.brackets.map((b) => `<div class="rk"><span class="col"><i class="${b.wr >= 50 ? 'pos' : 'neg'}" style="height:${b.wr == null ? 0 : Math.round(((b.wr - lo) / (hi - lo)) * 100)}%"></i></span><b class="${b.wr >= 50 ? 'pos' : 'neg'}">${b.wr == null ? '—' : `${fmt(lang, b.wr)}%`}</b><span class="lbl">${esc(t.rank[b.b])}</span><span class="sub">${esc(t.games(num(lang, b.g)))}</span></div>`).join('')}</div><p class="verdict">${esc(curveText)}</p>`;
 
-  const b = m.build;
-  const buildHtml = b ? `<section><h2>${esc(c.build)}</h2><p>${esc(c.buildLead(t.pos[m.pos], num(lang, b.m)))}</p>
-${b.start.length ? `<h3>${esc(c.start)}</h3><div class="items">${b.start.map((x) => itemIcon(x, `${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
-${b.boots.length ? `<h3>${esc(c.boots)}</h3><div class="items">${b.boots.map((x) => itemIcon(x, `${c.min(x.min)} · ${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
-${b.core.length ? `<h3>${esc(c.core)}</h3><div class="items seq">${b.core.map((x) => itemIcon(x, `~${c.min(x.min)} · ${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
-${b.late.length ? `<h3>${esc(c.late)}</h3><div class="items">${b.late.map((x) => itemIcon(x, `${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
-${b.skills.length ? `<h3>${esc(c.skills)}</h3><div class="items seq">${b.skills.map((x) => `<span class="item"><img src="${CDN}/abilities/${esc(x.key)}.png" alt="" width="32" height="32" loading="lazy" decoding="async" /><span><span class="nm">${esc(lang === 'ru' && x.ru ? x.ru : x.en)}</span><span class="sub">${lang === 'ru' ? `к ${x.lvl} ур.` : `by level ${x.lvl}`}</span></span></span>`).join('')}</div>` : ''}
-${b.talents.length ? `<h3>${esc(c.talents)}</h3><ul class="talents">${b.talents.map((x) => `<li><b>${x.lvl}</b><span>${esc(lang === 'ru' && x.ru ? x.ru : x.en)}</span>${x.pct != null ? `<span class="sub">${Math.round(x.pct * 100)}%</span>` : ''}</li>`).join('')}</ul>` : ''}
-<p class="more"><a href="${esc(draftHref)}">${esc(c.fullBuild)} →</a></p>
-</section>` : '';
+  const buildHtml = buildSection(lang, m.build, m.pos, draftHref);
 
   const faq = [
     ...(topCounters.length ? [[c.qCounter(n, patch), c.aCounter(n, join(m.counters.ALL.slice(0, 5).map((x) => `${heroName(model.byId.get(x.id), lang)} (${signed(lang, x.adv)})`)))]] : []),
@@ -900,4 +905,108 @@ ${faq.length ? `<section><h2>${esc(c.faq)}</h2><dl class="faq">${faq.map(([q, a]
     ...(faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : []),
   ];
   return frame({ lang, slug, section: 'heroes', title, description, ld, body });
+}
+
+/* ------------------------------------------------------------------ */
+/* Position pages: /heroes/<slug>-pos-<n>                              */
+/* ------------------------------------------------------------------ */
+
+/** A hero at one of its own positions (8% of its games, 500+): "Pudge pos 4". */
+const posPath = (h, p) => `heroes/${h.slug}-pos-${p}`;
+
+/** Every position page: [heroId, position]. */
+export const positionPages = (model) => model.heroes.flatMap((h) => model.mainPositions(h.id).map((p) => [h.id, p]));
+export const positionSlugs = (model) => positionPages(model).map(([id, p]) => posPath(model.byId.get(id), p));
+
+const QCOPY = {
+  en: {
+    desc: (n, p, pn, wr, share, tier) => `${n} as position ${p} (${pn}) in Dota 2 %PATCH%: ${wr}% win rate, ${share}% of its games, ${tier}-tier in the role. Build, skills, talents, lane partners and win rate by rank.`,
+    h1: (n, p, pn) => `${n} position ${p}: ${pn.toLowerCase()} build and win rate`,
+    lead: (n, p, wr, g, share, tier, place, of) => `${n} plays position ${p} in ${share}% of its games and wins ${wr}% of ${g} matches there — ${tier}-tier, #${place} of ${of} heroes in the role.`,
+    byRank: (p) => `Win rate at position ${p} by rank`,
+    others: (pn) => `Other heroes for ${pn.toLowerCase()}`,
+    otherPos: (n) => `${n} at other positions`,
+    hero: (n) => `${n}: counters, build and win rate`,
+    draft: (n, p) => `Draft ${n} at position ${p}`,
+  },
+  ru: {
+    titles: () => [`%N% на %P% позиции: сборка и винрейт (%PATCH%) | LastPick`, `%N% на %P% позиции — сборка (%PATCH%) | LastPick`, `%N% поз. %P% — Dota 2 %PATCH%`],
+    desc: (n, p, pn, wr, share, tier) => `${n} на ${p} позиции (${pn.toLowerCase()}) в Dota 2 %PATCH%: винрейт ${wr}%, ${share}% его игр, ${tier}-тир в роли. Сборка, навыки, таланты, напарники по линии и винрейт по рангам.`,
+    h1: (n, p) => `${n} на ${p} позиции: сборка и винрейт`,
+    lead: (n, p, wr, g, share, tier, place, of) => `${n} играет на ${p} позиции в ${share}% своих игр и побеждает там в ${wr}% из ${g} матчей — ${tier}-тир, ${place}-е место из ${of} героев роли.`,
+    byRank: (p) => `Винрейт на ${p} позиции по рангам`,
+    others: (pn) => `Другие герои: ${pn}`,
+    otherPos: (n) => `${n} на других позициях`,
+    hero: (n) => `${n}: контрпики, сборка и винрейт`,
+    draft: (n, p) => `Драфт с героем ${n} на ${p} позиции`,
+  },
+};
+
+export function renderPositionPage(model, id, pos, lang) {
+  const h = model.byId.get(id);
+  const t = TEXT[lang], c = HCOPY[lang], q = QCOPY[lang];
+  const patch = model.patch;
+  const s = model.raw.roles.ALL[id];
+  const tot = s.reduce((a, x) => a + x[0], 0);
+  const [g, w] = s[pos - 1];
+  const wr = (100 * w) / g;
+  const share = Math.round((100 * g) / tot);
+  const view = model.view('ALL', pos);
+  const place = view.findIndex((x) => x.id === id);
+  const row = view[place];
+  const pn = t.pos[pos];
+  const nSeo = lang === 'ru' && h.ru !== h.name ? `${h.name} (${h.ru})` : h.name;
+  const fill = (x, n) => x.replace(/%N%/g, n).replace(/%P%/g, pos).replace(/%PATCH%/g, patch);
+  const titles = lang === 'ru' ? q.titles() : [`${h.name} Position ${pos} (${pn}): Build & Win Rate (%PATCH%) | LastPick`, `${h.name} Pos ${pos}: Build & Win Rate (%PATCH%) | LastPick`, `${h.name} Pos ${pos} — Dota 2 %PATCH%`];
+  const title = titles.map((x) => fill(x, nSeo)).find((x) => x.length <= 70) ?? titles.map((x) => fill(x, h.name)).find((x) => x.length <= 70) ?? fill(titles[2], h.name);
+  const description = fill(q.desc(nSeo, pos, pn, fmt(lang, wr), share, row?.tier ?? 'D'), nSeo);
+  const slug = posPath(h, pos);
+  const draftHref = appLink(`/?hero=${h.id}&pos=${pos}`, lang);
+
+  const brackets = BRACKETS.map((b) => { const x = model.raw.roles[b][id]?.[pos - 1] ?? [0, 0]; return { b, g: x[0], wr: x[0] >= 100 ? (100 * x[1]) / x[0] : null }; });
+  const wrs = brackets.filter((b) => b.wr != null).map((b) => b.wr);
+  const lo = Math.min(...wrs, 48) - 1, hi = Math.max(...wrs, 52) + 1;
+  const rankHtml = `<div class="ranks">${brackets.map((b) => `<div class="rk"><span class="col"><i class="${b.wr >= 50 ? 'pos' : 'neg'}" style="height:${b.wr == null ? 0 : Math.round(((b.wr - lo) / (hi - lo)) * 100)}%"></i></span><b class="${b.wr >= 50 ? 'pos' : 'neg'}">${b.wr == null ? '—' : `${fmt(lang, b.wr)}%`}</b><span class="lbl">${esc(t.rank[b.b])}</span><span class="sub">${esc(t.games(num(lang, b.g)))}</span></div>`).join('')}</div>`;
+  const lanes = laneModel(model, id, pos);
+  const otherPos = model.mainPositions(id).filter((p) => p !== pos);
+  const others = view.filter((x) => x.id !== id).slice(0, 8);
+
+  const body = `<main class="wrap wide">
+<nav class="crumbs" aria-label="breadcrumbs"><a href="${pageUrl(heroPath(h), lang)}">← ${esc(h.name)}</a></nav>
+<div class="hero herohead">
+${portrait(h, 160, true)}
+<div>
+<p class="eyebrow">Dota 2 · ${esc(patch)} · ${esc(t.posLong[pos])}</p>
+<h1>${esc(q.h1(h.name, pos, pn))}</h1>
+<div class="stats">
+<span>${tierBadge(row?.tier ?? 'D')}<small>${esc(pn)}</small></span>
+<span><b class="${wr >= 50 ? 'pos' : 'neg'}">${fmt(lang, wr)}%</b><small>${esc(t.col.wr)}</small></span>
+<span><b>${share}%</b><small>${esc(lang === 'ru' ? 'Доля его игр' : 'Of its games')}</small></span>
+<span><b>${num(lang, g)}</b><small>${esc(t.col.games)}</small></span>
+</div>
+</div>
+</div>
+<p class="lead">${esc(q.lead(h.name, pos, fmt(lang, wr), num(lang, g), share, row?.tier ?? 'D', place + 1, view.length))}</p>
+<p class="actions"><a class="btn" href="${esc(draftHref)}">${esc(q.draft(h.name, pos))}</a> <a class="btn ghost" href="${pageUrl(heroPath(h), lang)}">${esc(q.hero(h.name))}</a></p>
+${buildSection(lang, buildModel(model, id, pos), pos, draftHref)}
+<div class="cols">
+<section><h2>${esc(q.byRank(pos))}</h2>${rankHtml}</section>
+${lanes?.rows.length ? `<section><h2>${esc(c.lanes)}</h2><p>${esc(c.lanesLead(h.name, pn, fmt(lang, lanes.avg * 100)))}</p>${pairList(model, lang, lanes.rows, 'lane')}</section>` : ''}
+</div>
+${otherPos.length ? `<section><h2>${esc(q.otherPos(h.name))}</h2><div class="cards">${otherPos.map((p) => `<a href="${pageUrl(posPath(h, p), lang)}">${esc(lang === 'ru' ? `${h.name} на ${p} позиции` : `${h.name} position ${p}`)}<span>${esc(t.posLong[p])} · ${Math.round((100 * s[p - 1][0]) / tot)}%</span></a>`).join('')}</div></section>` : ''}
+<section><h2>${esc(q.others(pn))}</h2><div class="hgrid">${others.map((x) => { const o = model.byId.get(x.id); return `<a class="hcard" href="${pageUrl(model.mainPositions(o.id).includes(pos) ? posPath(o, pos) : heroPath(o), lang)}">${portrait(o)}<span class="nm">${esc(o.name)}</span><span class="note">${tierBadge(x.tier)} ${fmt(lang, x.wr)}%</span></a>`; }).join('')}</div>
+<p class="more"><a href="${pageUrl('heroes', lang)}?pos=${pos}">${esc(c.back)} →</a></p></section>
+</main>`;
+
+  const url = absUrl(slug, lang);
+  const ld = [
+    { '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url, inLanguage: lang, dateModified: model.generatedAt, isPartOf: { '@type': 'WebSite', name: 'LastPick', url: `${SITE}/` } },
+    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'LastPick', item: absUrl(null, lang) },
+      { '@type': 'ListItem', position: 2, name: t.heroes, item: absUrl('heroes', lang) },
+      { '@type': 'ListItem', position: 3, name: h.name, item: absUrl(heroPath(h), lang) },
+      { '@type': 'ListItem', position: 4, name: `${h.name} · ${pn}`, item: url },
+    ] },
+  ];
+  return frame({ lang, slug, section: 'heroes', title, description, ld, body, extraHead: `<link rel="preload" as="image" href="/heroes/${esc(h.key)}.webp" />` });
 }

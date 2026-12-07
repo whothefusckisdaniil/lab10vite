@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs script
-import { heroSlug, heroSlugs, loadHeroData, metaRows, pairPages, pairPath, pairSlugs, parseRuNames, renderHeroesIndex, renderHeroPage, renderPairPage } from './seo/heroes.mjs';
+import { heroSlug, heroSlugs, loadHeroData, metaRows, pairPages, pairPath, pairSlugs, parseRuNames, positionPages, positionSlugs, renderHeroesIndex, renderHeroPage, renderPairPage, renderPositionPage } from './seo/heroes.mjs';
 // @ts-expect-error a plain .mjs script
 import { sitemap } from './seo/render.mjs';
 // @ts-expect-error a plain .mjs script
@@ -129,4 +129,24 @@ describe('matchup pages', () => {
     const pudge = model.heroes.find((h: { slug: string }) => h.slug === 'pudge');
     expect(renderHeroPage(model, pudge.id, 'en')).toMatch(/href="\/heroes\/[a-z-]*pudge[a-z-]*-vs-|href="\/heroes\/[a-z-]+-vs-pudge"/);
   });
+});
+
+describe('position pages', () => {
+  const pages = positionPages(model) as [number, string][];
+  it("one page per hero's own position, no clash with other pages", () => {
+    expect(pages.length).toBeGreaterThan(model.heroes.length);
+    const all = [...heroSlugs(model), ...pairSlugs(model), ...positionSlugs(model)];
+    expect(new Set(all).size).toBe(all.length);
+  });
+  for (const lang of ['en', 'ru'] as const) {
+    it(`${lang}: every position page renders`, () => {
+      for (const [id, p] of pages) {
+        const page = renderPositionPage(model, id, p, lang);
+        expect(page.match(/<h1>/g)).toHaveLength(1);
+        expect(tag(page, /<title>([^<]+)<\/title>/)!.length).toBeLessThanOrEqual(75);
+        expect(page).toContain(`?hero=${id}&amp;pos=${p}`);
+        expect(page).not.toMatch(/NaN|undefined|Infinity|%[NP]%|%PATCH%/);
+      }
+    });
+  }
 });
