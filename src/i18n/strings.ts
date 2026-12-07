@@ -208,8 +208,9 @@ const en = {
   'fresh.outdated': 'Data may be outdated',
 
   'title.base': 'LastPick — Dota 2 Stats, Match Analysis & Draft Assistant',
-  'seo.h1': 'Your Personal Dota 2 Analytics Platform',
-  'seo.lead': 'Counterpicks for every role and rank, match analysis with key moments, comparing players within a match, and profiles — from fresh public matches.',
+  'seo.h1': 'Dota 2 counter picks against the whole enemy team',
+  'seo.example': 'Try an example',
+  'seo.lead': 'Pick the enemy heroes and get the ones that do best against all of them, for your role and rank. With both teams picked: the draft win chance.',
   'title.draft': 'Counters to {names} — LASTPICK',
 
   'app.slogan': 'Win the draft before the game starts',
@@ -1612,8 +1613,9 @@ const ru: Record<StringKey, string> = {
   'fresh.outdated': 'Данные могут быть устаревшими',
 
   'title.base': 'LastPick — Статистика Dota 2, анализ матчей и контрпики',
-  'seo.h1': 'Твой персональный помощник в Dota 2',
-  'seo.lead': 'Контрпики под каждую роль и ранг, разбор матчей с ключевыми моментами, сравнение игроков внутри матча и профили — по свежим публичным матчам.',
+  'seo.h1': 'Контрпики Дота 2 против всей вражеской пятёрки',
+  'seo.example': 'Попробовать на примере',
+  'seo.lead': 'Выбери вражеских героев — получишь тех, кто лучше всего играет против них всех на твоей роли и ранге. Когда обе команды собраны — шанс на победу драфта.',
   'title.draft': 'Контрпики против {names} — LASTPICK',
 
   'app.slogan': 'Выиграй драфт до того, как начнётся игра',

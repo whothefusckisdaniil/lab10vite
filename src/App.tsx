@@ -144,6 +144,7 @@ export default function App() {
   const counts = { enemy: d.enemies.length, ally: d.allies.length, ban: d.bans.length, me: d.me ? 1 : 0 };
   const ready = d.loadState.kind === 'ready';
   const hasDraft = d.enemies.length > 0 || d.allies.length > 0;
+  const exampleEnemies = useMemo(() => EXAMPLE_ENEMIES.map((n) => heroByName.get(n.toLowerCase())).filter((x): x is number => x !== undefined), [heroByName]);
   const resultsKey = [d.enemies.join(), d.allies.join(), d.bans.join(), d.position, d.rank].join('|');
   const name = (id: number) => { const h = d.heroById.get(id); return h ? i18n.heroName(h) : `#${id}`; };
   const showMain = page === 'main' && !(SHOW_PLAYGROUND && view !== 'draft');
@@ -299,9 +300,17 @@ export default function App() {
 
         {/* the heading first: it is there before the data, in the same place as in index.html */}
         {showMain && (
-          <header className="mb-3 md:mb-4">
-            <h1 className="font-display text-[18px] font-bold leading-6 text-ink sm:text-[22px] sm:leading-7">{t('seo.h1')}</h1>
-            <p className="mt-0.5 max-w-3xl text-[13px] leading-[18px] text-muted sm:text-[14px] sm:leading-5">{t('seo.lead')}</p>
+          <header className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 md:mb-4">
+            <div className="min-w-0 max-w-3xl">
+              <h1 className="font-display text-[16px] font-bold leading-5 text-ink sm:text-[19px] sm:leading-6">{t('seo.h1')}</h1>
+              <p className="mt-0.5 text-[13px] leading-[18px] text-muted">{t('seo.lead')}</p>
+            </div>
+            {/* the first thing to do, in five seconds: see it work on a ready enemy team */}
+            {ready && !hasDraft && exampleEnemies.length === 5 && (
+              <button type="button" onClick={() => d.loadDraft({ enemies: exampleEnemies })} className="btn btn-accent btn-sm !min-h-[38px] shrink-0">
+                {t('seo.example')} →
+              </button>
+            )}
           </header>
         )}
         {showMain && d.loadState.kind === 'loading' && (
