@@ -73,10 +73,20 @@ const TEXT = {
 /** URL part of a hero: "Nature's Prophet" → "natures-prophet". */
 export const heroSlug = (name) => name.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-/** Russian hero names from src/i18n/heroNamesRu.ts (a .ts file: read as text). */
+const unq = (x) => x.replace(/\\'/g, "'");
+const strings = (list) => [...list.matchAll(/'((?:[^'\\]|\\.)*)'/g)].map((m) => unq(m[1]));
+
+/** Russian hero names and slang from src/i18n/heroNamesRu.ts (a .ts file: read as text): key → { ru, aliases }. */
 export function parseRuNames(src) {
   const out = {};
-  for (const m of src.matchAll(/^\s+([a-z0-9_]+): \{ ru: '((?:[^'\\]|\\.)*)'/gm)) out[m[1]] = m[2].replace(/\\'/g, "'");
+  for (const m of src.matchAll(/^\s+([a-z0-9_]+): \{ ru: '((?:[^'\\]|\\.)*)', aliases: \[([^\]]*)\]/gm)) out[m[1]] = { ru: unq(m[2]), aliases: strings(m[3]) };
+  return out;
+}
+
+/** English slang from src/i18n/heroAliasesEn.ts: key → aliases ("magina", "es"…). */
+export function parseEnAliases(src) {
+  const out = {};
+  for (const m of src.matchAll(/^\s+([a-z0-9_]+): \[([^\]]*)\]/gm)) out[m[1]] = strings(m[2]);
   return out;
 }
 
@@ -168,6 +178,7 @@ export function loadHeroData(root) {
     build: (id) => maybe(`public/builds/${id}.json`),
     lanes: (id) => maybe(`public/builds/lanes/${id}.json`),
     ru: parseRuNames(readFileSync(path.join(root, 'src/i18n/heroNamesRu.ts'), 'utf8')),
+    enAliases: parseEnAliases(readFileSync(path.join(root, 'src/i18n/heroAliasesEn.ts'), 'utf8')),
   });
 }
 
@@ -187,7 +198,11 @@ export function makeModel(raw) {
     .filter((h) => raw.roles.ALL[h.id])
     .map((h) => {
       const key = h.key.replace('npc_dota_hero_', '');
-      return { id: h.id, key, name: h.name, ru: raw.ru[key] || h.name, slug: heroSlug(h.name), attr: h.primaryAttr, attack: h.attackType, roles: h.roles ?? [] };
+      const ru = raw.ru[key]?.ru || h.name;
+      const words = h.name.toLowerCase().split(/[\s'-]+/).filter(Boolean);
+      // what the search finds besides the English name: the Russian name, slang in both languages, initials ("qop")
+      const search = [ru, ...(raw.ru[key]?.aliases ?? []), ...(raw.enAliases?.[key] ?? []), ...(words.length > 1 ? [words.map((w) => w[0]).join('')] : [])];
+      return { id: h.id, key, name: h.name, ru, search, slug: heroSlug(h.name), attr: h.primaryAttr, attack: h.attackType, roles: h.roles ?? [] };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
   const byId = new Map(heroes.map((h) => [h.id, h]));
@@ -311,7 +326,8 @@ function buildModel(model, id, pos) {
 /* ------------------------------------------------------------------ */
 
 const heroPath = (h) => `heroes/${h.slug}`;
-const heroName = (h, lang) => (lang === 'ru' ? h.ru : h.name);
+/** Heroes are named in English on every page, as in the game (the Russian name is for search and the page title). */
+const heroName = (h) => h.name;
 const portrait = (h, w = 64, eager = false) => `<img src="/heroes/${esc(h.key)}.webp" alt="" width="${w}" height="${Math.round((w * 144) / 256)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" />`;
 const dateOf = (model, lang) => new Date(model.generatedAt).toLocaleDateString(TEXT[lang].date, { day: 'numeric', month: 'long', year: 'numeric' });
 const tierBadge = (t) => `<span class="tier t-${t}">${t}</span>`;
@@ -396,7 +412,7 @@ export function renderHeroesIndex(model, lang) {
   const nMatches = num(lang, model.matches.ALL);
   const rows = model.view('ALL', 'all');
   const labels = rowLabels(lang);
-  const heroLite = (h) => ({ id: h.id, n: heroName(h, lang), a: lang === 'ru' ? h.name : h.ru, s: pageUrl(heroPath(h), lang), k: h.key, p: model.mainPositions(h.id) });
+  const heroLite = (h) => ({ id: h.id, n: heroName(h, lang), a: h.search, s: pageUrl(heroPath(h), lang), k: h.key, p: model.mainPositions(h.id) });
   const lite = new Map(model.heroes.map((h) => [h.id, heroLite(h)]));
   const body = rows.map((x, i) => rowHtml(x, i, lite.get(x.id), labels)).join('');
   const days = model.raw.meta.matchupWindow?.effectiveDays ? Math.round(model.raw.meta.matchupWindow.effectiveDays) : 30;
@@ -468,7 +484,12 @@ ${rowHtml.toString()}
     var key = st.sort;
     rows.sort(function (a, b) { return key === 'name' ? st.dir * -1 * H[a.id].n.localeCompare(H[b.id].n) : st.dir * ((a[key] == null ? -99 : a[key]) - (b[key] == null ? -99 : b[key])); });
     var t = norm(st.text);
-    if (t) rows = rows.filter(function (x) { return norm(H[x.id].n).indexOf(t) >= 0 || norm(H[x.id].a).indexOf(t) >= 0; });
+    if (t) {
+      // exact slang or initials first ("es" → Earthshaker), then names that start with the text, then the rest in the table's order
+      var rank = function (h) { return h.a.some(function (w) { return norm(w) === t; }) ? 0 : norm(h.n).indexOf(t) === 0 || norm(h.a[0]).indexOf(t) === 0 ? 1 : 2; };
+      rows = rows.filter(function (x) { var h = H[x.id]; return norm(h.n).indexOf(t) >= 0 || h.a.some(function (w, i) { var k = norm(w).indexOf(t); return i === 0 ? k >= 0 : k === 0; }); });
+      rows = rows.map(function (x, i) { return [rank(H[x.id]), i, x]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (y) { return y[2]; });
+    }
     tb.innerHTML = rows.map(function (x, i) { return rowHtml(x, i, H[x.id], L); }).join('');
     empty.hidden = rows.length > 0;
     document.querySelectorAll('.seg button').forEach(function (b) { var f = b.parentNode.getAttribute('data-f'); b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === st[f])); });
@@ -629,7 +650,9 @@ export function renderHeroPage(model, id, lang) {
   const h = m.hero;
   const t = TEXT[lang], c = HCOPY[lang];
   const n = heroName(h, lang);
-  const nFull = lang === 'ru' && h.ru !== h.name ? `${h.ru} (${h.name})` : h.name;
+  const nFull = h.name;
+  // the search snippet keeps the Russian name too: people search for "пудж"
+  const nSeo = lang === 'ru' && h.ru !== h.name ? `${h.name} (${h.ru})` : h.name;
   const patch = model.patch;
   const posName = t.posLong[m.pos];
   const curveText = m.trend == null ? c.curveFlat : m.trend >= TREND ? c.curveUp(n, fmt(lang, m.trend)) : m.trend <= -TREND ? c.curveDown(n, fmt(lang, -m.trend)) : c.curveFlat;
@@ -637,8 +660,9 @@ export function renderHeroPage(model, id, lang) {
   const topCounters = m.counters.ALL.slice(0, 3).map((x) => heroName(model.byId.get(x.id), lang));
   const topVictims = m.victims.ALL.slice(0, 5).map((x) => `${heroName(model.byId.get(x.id), lang)} (${signed(lang, x.adv)})`);
   const slug = heroPath(h);
-  const title = c.title(lang === 'ru' ? h.ru : h.name, patch);
-  const description = c.desc(n, patch, fmt(lang, m.wr), t.pos[m.pos].toLowerCase(), join(topCounters) || '—');
+  // a long pair of names would not fit a search result's title: then the Russian name stays in the description only
+  const title = c.title(nSeo, patch).length <= 70 ? c.title(nSeo, patch) : c.title(h.name, patch);
+  const description = c.desc(nSeo, patch, fmt(lang, m.wr), t.pos[m.pos].toLowerCase(), join(topCounters) || '—');
   const counterHref = appLink(`/?enemy=${h.id}`, lang);
   const draftHref = appLink(`/?hero=${h.id}&pos=${m.pos}`, lang);
 

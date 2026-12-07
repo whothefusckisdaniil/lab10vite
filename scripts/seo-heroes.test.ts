@@ -17,7 +17,10 @@ describe('hero pages', () => {
     for (const s of slugs) expect(s).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
     expect(heroSlug("Nature's Prophet")).toBe('natures-prophet');
     expect(model.heroes.filter((h: { ru: string; name: string }) => h.ru === h.name).length).toBeLessThan(3);
-    expect(parseRuNames("  x_y: { ru: 'Ки\\'на', aliases: [] },")).toEqual({ x_y: "Ки'на" });
+    expect(parseRuNames("  x_y: { ru: 'Ки\\'на', aliases: ['кина', 'к'] },")).toEqual({ x_y: { ru: "Ки'на", aliases: ['кина', 'к'] } });
+    const pudge = model.heroes.find((h: { slug: string }) => h.slug === 'pudge');
+    expect(pudge.search).toEqual(expect.arrayContaining(['Пудж']));
+    expect(model.heroes.find((h: { slug: string }) => h.slug === 'queen-of-pain').search).toContain('qop');
   });
 
   it('meta rows: every hero at all positions, a role lists only its players, tiers by share', () => {
@@ -58,6 +61,10 @@ describe('hero pages', () => {
         expect(page).toContain(`?enemy=${h.id}`);
         expect(page.match(/data-panel=/g)).toHaveLength(10);
         expect(page).not.toMatch(/NaN|undefined|Infinity/);
+        // names in English on the page; the Russian name only in the title and the description
+        const body = page.slice(page.indexOf('<body>'));
+        if (h.ru !== h.name) expect(body).not.toContain(h.ru);
+        if (lang === 'ru' && h.ru !== h.name) expect(tag(page, /<title>([^<]+)<\/title>/)! + tag(page, /<meta name="description" content="([^"]+)"/)).toContain(h.ru);
       }
     });
   }
