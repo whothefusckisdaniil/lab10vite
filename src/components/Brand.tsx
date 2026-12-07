@@ -56,7 +56,7 @@ export function Logo({ compact = false, markOnlyNarrow = false, hat = false }: {
     <span className="inline-flex items-center gap-2.5">
       <span className="relative inline-flex">
         <LogoMark size={size} glow />
-        {hat && <SantaHat className="pointer-events-none absolute -rotate-12" style={{ width: size * 0.82, left: size * 0.13, top: -size * 0.38 }} />}
+        {hat && <SantaHat className="pointer-events-none absolute -rotate-12" style={{ width: size * 0.82, left: size * 0.01, top: -size * 0.34 }} />}
       </span>
       <span className={`font-display text-[17px] font-bold leading-none tracking-[0.02em] ${markOnlyNarrow ? 'max-[439px]:hidden' : ''}`}>
         <span className="text-[#F2F5FA]">LAST</span>
