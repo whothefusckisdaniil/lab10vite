@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { HeroPortrait } from './components/HeroPortrait';
 import { rankProp, resetOnce, trackOnce } from './analytics';
 import { useDraftData } from './data/useDraftData';
 import { freshness } from './data/dataset';
@@ -61,6 +62,10 @@ function setPageUrl(page: Page) {
 }
 
 const TRY_EXAMPLES = ['Puck', 'Tidehunter', 'Juggernaut'];
+/** Ready drafts for the empty screen: what LastPick does that one-hero counter tables do not. */
+const EXAMPLE_ENEMIES = ['Phantom Assassin', 'Invoker', 'Axe', 'Pudge', 'Crystal Maiden'];
+const EXAMPLE_TEAM = ['Juggernaut', 'Mars', 'Lion', 'Witch Doctor'];
+const EXAMPLE_ME = 'Shadow Fiend';
 const DESKTOP = '(min-width: 1280px)';
 
 function useMedia(query: string): boolean {
@@ -424,6 +429,32 @@ export default function App() {
                         );
                       })}
                     </div>
+                    {/* the two things one-hero counter tables cannot do, one click away */}
+                    {(() => {
+                      const ids = (names: string[]) => names.map((n) => heroByName.get(n.toLowerCase())).filter((x): x is number => x !== undefined);
+                      const enemies = ids(EXAMPLE_ENEMIES), team = ids(EXAMPLE_TEAM), me = heroByName.get(EXAMPLE_ME.toLowerCase());
+                      if (enemies.length !== 5 || team.length !== 4 || me === undefined) return null;
+                      const card = (key: 'counter' | 'win', heroes: number[], onClick: () => void) => (
+                        <button key={key} type="button" onClick={onClick}
+                          className="group flex min-w-0 flex-1 basis-[240px] flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-3.5 text-left transition-colors hover:border-accent">
+                          <span className="flex -space-x-2">
+                            {heroes.map((id) => { const h = d.heroById.get(id); return h ? <span key={id} className="h-7 w-12 overflow-hidden rounded-md ring-2 ring-surface"><HeroPortrait hero={h} fill variant="small" /></span> : null; })}
+                          </span>
+                          <span className="font-display text-[14px] font-bold leading-[18px] text-ink">{t(`empty.ex.${key}.title` as StringKey)}</span>
+                          <span className="text-[12px] leading-4 text-muted">{t(`empty.ex.${key}.text` as StringKey)}</span>
+                          <span className="text-[12px] font-semibold text-accent group-hover:underline">{t('empty.ex.open')} →</span>
+                        </button>
+                      );
+                      return (
+                        <div className="mt-6 w-full max-w-[560px]">
+                          <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-muted">{t('empty.showcase')}</p>
+                          <div className="flex flex-wrap gap-2.5">
+                            {card('counter', enemies, () => d.loadDraft({ enemies }))}
+                            {card('win', [...team, me], () => d.loadDraft({ enemies, allies: team, me }))}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                   {/* Before any pick: what is strong on pos 4 / 5 in your rank right now. */}
                   <TopSupports

@@ -388,6 +388,16 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
     setTarget('enemy');
   }, []);
 
+  /** Replace the whole draft at once (the example drafts of the empty screen). */
+  const loadDraft = useCallback((next: { enemies: number[]; allies?: number[]; me?: number | null }) => {
+    setEnemies(next.enemies.slice(0, LIMITS.enemy));
+    setAllies((next.allies ?? []).slice(0, LIMITS.ally));
+    setAllyPosSet({});
+    setBans([]);
+    setMeList(next.me != null ? [next.me] : []);
+    setTarget('enemy');
+  }, []);
+
   /** Ids that cannot be picked again (anywhere in the draft). */
   const taken = useMemo(() => new Set([...enemies, ...allies, ...bans, ...meList]), [enemies, allies, bans, meList]);
 
@@ -410,6 +420,7 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
     addHero,
     remove,
     clearAll,
+    loadDraft,
     // kept for callers that only deal with enemies
     addEnemy: useCallback((id: number) => addHero(id, 'enemy'), [addHero]),
     removeEnemy: useCallback((id: number) => remove(id, 'enemy'), [remove]),
