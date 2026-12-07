@@ -108,6 +108,16 @@
       "source": "/en/heroes/:slug",
       "destination": "/heroes/:slug",
       "statusCode": 301
+    },
+    {
+      "source": "/(meta|tier-list|tierlist)",
+      "destination": "/heroes",
+      "statusCode": 301
+    },
+    {
+      "source": "/ru/(meta|tier-list|tierlist)",
+      "destination": "/ru/heroes",
+      "statusCode": 301
     }
   ],
   "rewrites": [

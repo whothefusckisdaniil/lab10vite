@@ -150,3 +150,18 @@ describe('position pages', () => {
     });
   }
 });
+
+describe('a new patch', () => {
+  const rel = model.raw.meta.matchupWindow.patch.releasedUtc as string;
+  const at = (days: number) => ({ ...model, generatedAt: new Date(Date.parse(rel) + days * 86400000 + 3600000).toISOString() });
+  it('the first week: every data page says the patch is new; later: nothing', () => {
+    const pudge = model.heroes.find((h: { slug: string }) => h.slug === 'pudge');
+    const young = at(2);
+    expect(renderHeroesIndex(young, 'ru')).toContain('Патч 7.42 вышел 2 дня назад');
+    expect(renderHeroPage(young, pudge.id, 'en')).toContain('Patch 7.42 came out 2 days ago');
+    expect(renderPositionPage(young, pudge.id, '4', 'ru')).toContain('class="notice"');
+    expect(renderPairPage(young, [...pairPages(model)][0], 'en')).toContain('class="notice"');
+    expect(renderHeroesIndex(at(0), 'ru')).toContain('вышел сегодня');
+    expect(renderHeroesIndex(at(10), 'ru')).not.toContain('class="notice"');
+  });
+});

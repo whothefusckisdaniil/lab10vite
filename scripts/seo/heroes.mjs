@@ -308,6 +308,8 @@ function buildModel(model, id, pos) {
   const ab = (i) => idx.abilities[i] && { key: idx.abilities[i][0], en: idx.abilities[i][1], ru: idx.abilities[i][2] };
   return {
     rank: pro ? 'DIVINE_IMMORTAL' : 'ALL', m: x.m,
+    // builds refresh weekly and on a new patch: right after one they may still be the previous patch's
+    oldPatch: idx.patch && idx.patch !== model.patch ? idx.patch : null,
     start: x.start.filter((s) => s[1] >= 0.3).map(([i, pct, q]) => ({ ...item(i), pct, q })).filter((s) => s.key),
     boots: x.boots.slice(0, 1).map(([i, pct, min]) => ({ ...item(i), pct, min })).filter((s) => s.key),
     core: x.items.filter((s) => s[1] >= 0.35).sort((a, b) => a[2] - b[2]).map(([i, pct, min]) => ({ ...item(i), pct, min })).filter((s) => s.key).slice(0, 7),
@@ -319,6 +321,31 @@ function buildModel(model, id, pos) {
       return { lvl, ...ab(t[0]), pct: t[1] };
     }).filter((t) => t.key),
   };
+}
+
+
+/**
+ * Right after a patch the window is short (patch younger than 7 days: the
+ * last 7 days, the pre-patch days at a quarter weight — meta.json
+ * matchupWindow.patch). Say so on every data page: people look for the new
+ * meta in the first days, and the numbers are still settling.
+ */
+export function patchAge(model) {
+  const rel = model.raw.meta.matchupWindow?.patch?.releasedUtc;
+  if (!rel) return null;
+  return Math.max(0, Math.floor((new Date(model.generatedAt) - new Date(rel)) / 86400000));
+}
+function patchNotice(model, lang) {
+  const days = patchAge(model);
+  if (days == null || days >= 7) return '';
+  const p = model.patch;
+  const when = lang === 'ru'
+    ? (days === 0 ? 'сегодня' : days === 1 ? 'вчера' : `${days} ${days < 5 ? 'дня' : 'дней'} назад`)
+    : (days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
+  const text = lang === 'ru'
+    ? `Патч ${p} вышел ${when}. Цифры уже по новому патчу, но матчей пока меньше обычного, а дни до патча учтены с весом в четверть — первую неделю мета ещё устаканивается. Обновляем каждый день.`
+    : `Patch ${p} came out ${when}. The numbers are already the new patch's, but there are fewer matches than usual and the pre-patch days still count at a quarter — the meta settles during the first week. Updated daily.`;
+  return `<p class="notice"><b>${esc(lang === 'ru' ? `Новый патч ${p}` : `New patch ${p}`)}</b> ${esc(text)} <a href="${pageUrl('methodology', lang)}#data">${esc(lang === 'ru' ? 'Подробнее' : 'More')}</a></p>`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -449,6 +476,7 @@ export function renderHeroesIndex(model, lang) {
 <p class="eyebrow">Dota 2 · ${esc(patch)} · ${esc(t.updated(dateOf(model, lang)))}</p>
 <h1>${esc(c.metaH1(patch))}</h1>
 <p class="lead">${esc(c.metaLead(patch, nMatches))}</p>
+${patchNotice(model, lang)}
 </div>
 ${filters}
 ${table}
@@ -650,7 +678,7 @@ const itemIcon = (x, note) => `<span class="item"><img src="${CDN}/items/${esc(x
 /** The usual build at a position (hero page and position page). */
 function buildSection(lang, b, pos, draftHref) {
   const t = TEXT[lang], c = HCOPY[lang];
-  return b ? `<section><h2>${esc(c.build)}</h2><p>${esc(c.buildLead(t.pos[pos], num(lang, b.m)))}</p>
+  return b ? `<section><h2>${esc(c.build)}</h2><p>${esc(c.buildLead(t.pos[pos], num(lang, b.m)))}${b.oldPatch ? ` ${esc(lang === 'ru' ? `Сборка ещё по патчу ${b.oldPatch} — новая появится в ближайшие дни.` : `Still from patch ${b.oldPatch}; the new patch's build comes within days.`)}` : ''}</p>
 ${b.start.length ? `<h3>${esc(c.start)}</h3><div class="items">${b.start.map((x) => itemIcon(x, `${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
 ${b.boots.length ? `<h3>${esc(c.boots)}</h3><div class="items">${b.boots.map((x) => itemIcon(x, `${c.min(x.min)} · ${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
 ${b.core.length ? `<h3>${esc(c.core)}</h3><div class="items seq">${b.core.map((x) => itemIcon(x, `~${c.min(x.min)} · ${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
@@ -713,6 +741,7 @@ ${portrait(h, 160, true)}
 </div>
 </div>
 <p class="lead">${esc(c.lead(n, fmt(lang, m.wr), num(lang, m.g), fmt(lang, m.pick), m.tier, posName))} ${esc(curveText)}</p>
+${patchNotice(model, lang)}
 <p class="actions"><a class="btn" href="${esc(counterHref)}">${esc(c.counterBtn(n))}</a> <a class="btn ghost" href="${esc(draftHref)}">${esc(c.buildBtn(n))}</a></p>
 <div class="cols">
 <section><h2>${esc(c.counters(n))}</h2><p>${esc(c.countersLead(n))}</p>${rankTabs(model, lang, 'counters', m.counters, 'vs', h.id)}</section>
@@ -884,6 +913,7 @@ export function renderPairPage(model, key, lang) {
 </div>
 <div class="duelbox">${side(A, d?.wr, d?.adv)}<span class="vs">VS</span>${side(B, d ? 100 - d.wr : null, d ? -d.adv : null)}</div>
 <p class="lead">${esc(verdict)} ${esc(c.usual(A.name, fmt(lang, baseA), B.name, fmt(lang, baseB)))}</p>
+${patchNotice(model, lang)}
 <p class="actions"><a class="btn" href="${esc(appLink(`/?enemy=${L.id}`, lang))}">${esc(c.counter(L.name))}</a> <a class="btn ghost" href="${esc(appLink(`/?enemy=${W.id}`, lang))}">${esc(c.counter(W.name))}</a></p>
 <section><h2>${esc(c.byRank)}</h2><p>${esc(c.byRankLead(A.name, B.name))}</p>${table}</section>
 <div class="cols">
@@ -987,6 +1017,7 @@ ${portrait(h, 160, true)}
 </div>
 </div>
 <p class="lead">${esc(q.lead(h.name, pos, fmt(lang, wr), num(lang, g), share, row?.tier ?? 'D', place + 1, view.length))}</p>
+${patchNotice(model, lang)}
 <p class="actions"><a class="btn" href="${esc(draftHref)}">${esc(q.draft(h.name, pos))}</a> <a class="btn ghost" href="${pageUrl(heroPath(h), lang)}">${esc(q.hero(h.name))}</a></p>
 ${buildSection(lang, buildModel(model, id, pos), pos, draftHref)}
 <div class="cols">

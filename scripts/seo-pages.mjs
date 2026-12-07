@@ -95,9 +95,10 @@ export function headFor(lang) {
 }
 
 /** What a crawler without JavaScript reads inside #root (the app replaces it). */
-export function bodyFor(lang) {
+export function bodyFor(lang, patch = null) {
   const s = SEO[lang];
-  const links = s.links.map(([label, href]) => `<a href="${href}">${esc(label)}</a>`).join('');
+  // the meta page's link names the current patch: "Meta 7.42" is what people search for after a patch
+  const links = s.links.map(([label, href]) => [href.endsWith('/heroes') && patch ? (lang === 'ru' ? `Мета ${patch}` : `Meta ${patch}`) : label, href]).map(([label, href]) => `<a href="${href}">${esc(label)}</a>`).join('');
   // the same heading as the app's main page (src/App.tsx, styles .seo-shell in src/index.css)
   return `<main class="seo-shell">
         <h1>${esc(s.h1)}</h1>
@@ -112,17 +113,18 @@ const between = (html, tag, value) => {
   return html.replace(re, `$1\n${value}\n    $2`);
 };
 
-export function pageFor(html, lang) {
+export function pageFor(html, lang, patch = null) {
   let out = html.replace(/<html lang="[^"]*">/, `<html lang="${lang}">`);
   out = between(out, 'head', headFor(lang));
-  out = between(out, 'body', `      ${bodyFor(lang)}`);
+  out = between(out, 'body', `      ${bodyFor(lang, patch)}`);
   return out;
 }
 
 async function main() {
   const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
   const html = await readFile(path.join(dist, 'index.html'), 'utf8');
-  for (const lang of ['en', 'ru']) await writeFile(path.join(dist, `${lang}.html`), pageFor(html, lang));
+  const { latestPatch } = JSON.parse(await readFile(path.join(dist, 'data', 'meta.json'), 'utf8'));
+  for (const lang of ['en', 'ru']) await writeFile(path.join(dist, `${lang}.html`), pageFor(html, lang, latestPatch));
   await unlink(path.join(dist, 'index.html'));
   // the public pages about each tool, and the sitemap of everything
   const shots = path.join(dist, 'shots');

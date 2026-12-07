@@ -219,3 +219,13 @@ describe('privacy policy, terms, contact', () => {
     for (const slug of LEGAL_SLUGS as string[]) for (const k of ['title', 'h1', 'lead'] as const) expect(LEGAL[slug].ru[k]).toMatch(/[а-я]/i);
   });
 });
+
+describe('the meta link names the patch', () => {
+  it('home crawler links: "Мета 7.42" / "Meta 7.42"', async () => {
+    // @ts-expect-error a plain .mjs script
+    const { bodyFor } = await import('./seo-pages.mjs');
+    expect(bodyFor('ru', '7.42')).toContain('>Мета 7.42</a>');
+    expect(bodyFor('en', '7.42')).toContain('>Meta 7.42</a>');
+    expect(bodyFor('en')).toContain('>Meta heroes</a>');
+  });
+});

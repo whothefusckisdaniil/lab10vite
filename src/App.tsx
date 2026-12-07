@@ -210,7 +210,8 @@ export default function App() {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 20h16" /><path d="M6 16V9" /><path d="M12 16V4" /><path d="M18 16v-5" />
               </svg>
-              <span className="hidden lg:inline">{t('nav.heroes')}</span>
+              {/* the patch in the label: "Meta 7.42" is what people look for after a patch */}
+              <span className="hidden lg:inline">{d.meta?.latestPatch ? t('nav.meta', { patch: d.meta.latestPatch }) : t('nav.heroes')}</span>
               <span className="sr-only lg:hidden">{t('nav.heroes')}</span>
             </a>
             <button type="button" onClick={() => go(page === 'profile' ? 'main' : 'profile')} aria-pressed={page === 'profile'}
