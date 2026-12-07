@@ -65,6 +65,8 @@ function setPageUrl(page: Page) {
 const TRY_EXAMPLES = ['Puck', 'Tidehunter', 'Juggernaut'];
 /** Ready drafts for the empty screen: what LastPick does that one-hero counter tables do not. */
 const EXAMPLE_ENEMIES = ['Phantom Assassin', 'Invoker', 'Axe', 'Pudge', 'Crystal Maiden'];
+/** The New Year look's example: a winter enemy five. */
+const WINTER_ENEMIES = ['Crystal Maiden', 'Ancient Apparition', 'Tusk', 'Lich', 'Winter Wyvern'];
 const EXAMPLE_TEAM = ['Juggernaut', 'Mars', 'Lion', 'Witch Doctor'];
 const EXAMPLE_ME = 'Shadow Fiend';
 const DESKTOP = '(min-width: 1280px)';
@@ -148,7 +150,8 @@ export default function App() {
   const counts = { enemy: d.enemies.length, ally: d.allies.length, ban: d.bans.length, me: d.me ? 1 : 0 };
   const ready = d.loadState.kind === 'ready';
   const hasDraft = d.enemies.length > 0 || d.allies.length > 0;
-  const exampleEnemies = useMemo(() => EXAMPLE_ENEMIES.map((n) => heroByName.get(n.toLowerCase())).filter((x): x is number => x !== undefined), [heroByName]);
+  const exampleNames = ny ? WINTER_ENEMIES : EXAMPLE_ENEMIES;
+  const exampleEnemies = useMemo(() => exampleNames.map((n) => heroByName.get(n.toLowerCase())).filter((x): x is number => x !== undefined), [heroByName, exampleNames]);
   const resultsKey = [d.enemies.join(), d.allies.join(), d.bans.join(), d.position, d.rank].join('|');
   const name = (id: number) => { const h = d.heroById.get(id); return h ? i18n.heroName(h) : `#${id}`; };
   const showMain = page === 'main' && !(SHOW_PLAYGROUND && view !== 'draft');
@@ -448,7 +451,7 @@ export default function App() {
                     {/* the two things one-hero counter tables cannot do, one click away */}
                     {(() => {
                       const ids = (names: string[]) => names.map((n) => heroByName.get(n.toLowerCase())).filter((x): x is number => x !== undefined);
-                      const enemies = ids(EXAMPLE_ENEMIES), team = ids(EXAMPLE_TEAM), me = heroByName.get(EXAMPLE_ME.toLowerCase());
+                      const enemies = ids(exampleNames), team = ids(EXAMPLE_TEAM), me = heroByName.get(EXAMPLE_ME.toLowerCase());
                       if (enemies.length !== 5 || team.length !== 4 || me === undefined) return null;
                       const card = (key: 'counter' | 'win', heroes: number[], onClick: () => void) => (
                         <button key={key} type="button" onClick={onClick}
