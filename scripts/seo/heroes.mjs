@@ -411,9 +411,9 @@ export function renderHeroesIndex(model, lang) {
   const trendNote = (x) => `${signed(lang, x.trend)} ${lang === 'ru' ? 'п.п.' : 'pp'}`;
 
   const filters = `<div class="filters" role="group" aria-label="${esc(t.filters)}">
-<div class="seg" data-f="rank">${RANKS.map((r) => `<button type="button" data-v="${r}" aria-pressed="${r === 'ALL'}">${esc(r === 'ALL' ? t.rank.ALL : t.rankShort[r])}</button>`).join('')}</div>
+<div class="seg ranks-seg" data-f="rank">${RANKS.map((r) => rankButton(r, lang)).join('')}</div>
 <div class="seg" data-f="pos">${['all', ...LANES].map((p) => `<button type="button" data-v="${p}" aria-pressed="${p === 'all'}">${esc(t.pos[p])}</button>`).join('')}</div>
-<input type="search" class="q" placeholder="${esc(t.search)}" aria-label="${esc(t.search)}" autocomplete="off" />
+<label class="search"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg><input type="search" class="q" placeholder="${esc(t.search)}" aria-label="${esc(t.search)}" autocomplete="off" /></label>
 </div>`;
   const th = (k, label, cls = '') => `<th${cls ? ` class="${cls}"` : ''}><button type="button" data-sort="${k}">${esc(label)}</button></th>`;
   const table = `<div class="tablewrap"><table class="meta" id="meta">
@@ -605,10 +605,20 @@ function pairList(model, lang, rows, kind) {
   }).join('')}</ol>`;
 }
 
+/** The game's two medals of a bracket (public/ranks, as in the app's rank chip). */
+const MEDALS = { HERALD_GUARDIAN: ['herald', 'guardian'], CRUSADER_ARCHON: ['crusader', 'archon'], LEGEND_ANCIENT: ['legend', 'ancient'], DIVINE_IMMORTAL: ['divine', 'immortal'] };
+
+/** A rank switch: "All ranks" in words, a bracket as its medals with the full name in a hover tip (and for screen readers). */
+function rankButton(r, lang) {
+  const t = TEXT[lang];
+  if (r === 'ALL') return `<button type="button" data-v="ALL" aria-pressed="true">${esc(t.rank.ALL)}</button>`;
+  return `<button type="button" class="medal" data-v="${r}" aria-pressed="false" aria-label="${esc(t.rank[r])}" data-tip="${esc(t.rank[r])}">${MEDALS[r].map((m) => `<img src="/ranks/${m}.webp" alt="" width="28" height="28" decoding="async" />`).join('')}</button>`;
+}
+
 /** Rank tabs over prerendered lists (each rank's list is in the HTML; the script only shows one). */
 function rankTabs(model, lang, id, lists, kind) {
   const t = TEXT[lang];
-  return `<div class="tabs" data-tabs="${id}"><div class="seg">${RANKS.map((r) => `<button type="button" data-v="${r}" aria-pressed="${r === 'ALL'}">${esc(r === 'ALL' ? t.rank.ALL : t.rankShort[r])}</button>`).join('')}</div>
+  return `<div class="tabs" data-tabs="${id}"><div class="seg ranks-seg">${RANKS.map((r) => rankButton(r, lang)).join('')}</div>
 ${RANKS.map((r) => `<div data-panel="${r}"${r === 'ALL' ? '' : ' hidden'}>${pairList(model, lang, lists[r], kind)}</div>`).join('\n')}</div>`;
 }
 
