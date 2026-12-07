@@ -205,6 +205,14 @@ export default function App() {
                 <option value="lab">Scoring lab</option>
               </select>
             )}
+            {/* the meta of the patch: static pages of their own (scripts/seo/heroes.mjs) */}
+            <a href={i18n.lang === 'ru' ? '/ru/heroes' : '/heroes'} className="btn btn-sm btn-ghost !min-h-[36px] !px-2.5" title={t('nav.heroes')}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 20h16" /><path d="M6 16V9" /><path d="M12 16V4" /><path d="M18 16v-5" />
+              </svg>
+              <span className="hidden lg:inline">{t('nav.heroes')}</span>
+              <span className="sr-only lg:hidden">{t('nav.heroes')}</span>
+            </a>
             <button type="button" onClick={() => go(page === 'profile' ? 'main' : 'profile')} aria-pressed={page === 'profile'}
               className={`btn btn-sm !min-h-[36px] !px-2.5 ${page === 'profile' ? 'btn-accent' : 'btn-ghost'}`} title={t('nav.profile')}>
               {me.profile ? <Avatar src={me.profile.avatar} name={me.profile.name} size={20} /> : (
@@ -495,6 +503,7 @@ export default function App() {
             </div>
             <div className="flex flex-wrap items-center gap-1">
               {/* the public pages about each tool: real links, crawlable */}
+              <a href={i18n.lang === 'ru' ? '/ru/heroes' : '/heroes'} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink">{t('nav.heroes')}</a>
               <a href={i18n.lang === 'ru' ? '/ru/features' : '/features'} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink">{t('nav.features')}</a>
               <button type="button" onClick={() => go('profile')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'profile' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.profile')}</button>
               <button type="button" onClick={() => go('match')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'match' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.match')}</button>

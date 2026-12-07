@@ -78,6 +78,36 @@
       "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)/",
       "destination": "/$1",
       "statusCode": 301
+    },
+    {
+      "source": "/heroes/",
+      "destination": "/heroes",
+      "statusCode": 301
+    },
+    {
+      "source": "/ru/heroes/",
+      "destination": "/ru/heroes",
+      "statusCode": 301
+    },
+    {
+      "source": "/heroes/:slug/",
+      "destination": "/heroes/:slug",
+      "statusCode": 301
+    },
+    {
+      "source": "/ru/heroes/:slug/",
+      "destination": "/ru/heroes/:slug",
+      "statusCode": 301
+    },
+    {
+      "source": "/en/heroes",
+      "destination": "/heroes",
+      "statusCode": 301
+    },
+    {
+      "source": "/en/heroes/:slug",
+      "destination": "/heroes/:slug",
+      "statusCode": 301
     }
   ],
   "rewrites": [
@@ -118,6 +148,22 @@
         }
       ],
       "destination": "/api/moment?lang=en"
+    },
+    {
+      "source": "/ru/heroes",
+      "destination": "/pages/ru/heroes.html"
+    },
+    {
+      "source": "/heroes",
+      "destination": "/pages/en/heroes.html"
+    },
+    {
+      "source": "/ru/heroes/:slug",
+      "destination": "/pages/ru/heroes/:slug.html"
+    },
+    {
+      "source": "/heroes/:slug",
+      "destination": "/pages/en/heroes/:slug.html"
     },
     {
       "source": "/ru/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)",
@@ -230,7 +276,7 @@
       ]
     },
     {
-      "source": "/(heroes|ranks|icons|brand)/(.*)",
+      "source": "/(heroes|ranks|icons|brand)/(.*)\\.(webp|png|svg|jpg)",
       "headers": [
         {
           "key": "Cache-Control",

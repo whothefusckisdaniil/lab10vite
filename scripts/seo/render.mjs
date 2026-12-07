@@ -13,9 +13,9 @@ export const SITE = 'https://lastpick.pro';
 export const pageUrl = (slug, lang) => `${lang === 'ru' ? '/ru' : ''}/${slug ?? ''}`;
 export const absUrl = (slug, lang) => `${SITE}${pageUrl(slug, lang)}`;
 /** A link into the app ("/", "/?match", "/?profile"), in the page's language: the app lives at /ru/ for Russian. */
-const appLink = (href, lang) => (lang === 'ru' ? `/ru${href}` : href);
+export const appLink = (href, lang) => (lang === 'ru' ? `/ru${href}` : href);
 
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Width × height of a baseline or progressive JPEG (for <img width height>: no layout shift). */
 export function jpegSize(file) {
@@ -52,7 +52,7 @@ export function renderPage(slug, lang, shotsDir) {
     ...(p.faq?.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: p.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : []),
   ];
 
-  const nav = SLUGS.map((s) => `<a href="${pageUrl(s, lang)}"${s === slug ? ' aria-current="page"' : ''}>${esc(ui.short[s])}</a>`).join('');
+  const nav = headerNav(lang, slug);
   const sections = p.sections.map((s) => [
     `<section>`,
     `<h2>${esc(s.h)}</h2>`,
@@ -126,13 +126,19 @@ ${faq}
 <div class="cta"><p>${esc(p.h1)}</p>${cta}</div>
 </main>
 <footer><div class="wrap">
-<nav><a href="${home}">${esc(ui.nav.home)}</a>${SLUGS.map((s) => `<a href="${pageUrl(s, lang)}">${esc(ui.nav[s])}</a>`).join('')}${legalLinks(lang)}</nav>
+<nav>${footerNav(lang)}</nav>
 <p>${esc(ui.footer)}</p>
 </div></footer>
 </body>
 </html>
 `;
 }
+
+/** The header's and the footer's pages: the hero pages first, then the tools. */
+export const NAV = ['heroes', ...SLUGS];
+/** `current`: the page's own slug (marked), or its section ('heroes' on a hero's page). */
+export const headerNav = (lang, current) => NAV.map((s) => `<a href="${pageUrl(s, lang)}"${s === current ? ' aria-current="page"' : ''}>${esc(UI[lang].short[s])}</a>`).join('');
+export const footerNav = (lang) => `<a href="${pageUrl(null, lang)}">${esc(UI[lang].nav.home)}</a>${NAV.map((s) => `<a href="${pageUrl(s, lang)}">${esc(UI[lang].nav[s])}</a>`).join('')}${legalLinks(lang)}`;
 
 /** Footer links to the privacy policy, terms and contact page. */
 export const legalLinks = (lang) => LEGAL_SLUGS.map((s) => `<a href="${pageUrl(s, lang)}">${esc(LEGAL[s][lang].h1)}</a>`).join('');
@@ -143,7 +149,7 @@ export function renderLegal(slug, lang) {
   const ui = UI[lang];
   const other = lang === 'en' ? 'ru' : 'en';
   const home = pageUrl(null, lang);
-  const nav = SLUGS.map((s) => `<a href="${pageUrl(s, lang)}">${esc(ui.short[s])}</a>`).join('');
+  const nav = headerNav(lang, null);
   // section texts may hold our own links (mailto, the data page): written by us, not user input
   const body = p.sections.map((s) => [
     `<section>`, `<h2>${esc(s.h)}</h2>`,
@@ -189,7 +195,7 @@ export function renderLegal(slug, lang) {
 ${body}
 </main>
 <footer><div class="wrap">
-<nav><a href="${home}">${esc(ui.nav.home)}</a>${SLUGS.map((s) => `<a href="${pageUrl(s, lang)}">${esc(ui.nav[s])}</a>`).join('')}${legalLinks(lang)}</nav>
+<nav>${footerNav(lang)}</nav>
 <p>${esc(ui.footer)}</p>
 </div></footer>
 </body>
@@ -200,19 +206,20 @@ ${body}
 /** Our own links inside legal texts keep the page's language (the data page is the app's ?privacy). */
 const appLinks = (html, lang) => (lang === 'ru' ? html.replace('href="/?privacy"', 'href="/ru/?privacy"') : html);
 
-/** sitemap.xml: the home page and every public page, each with its language versions. */
-export function sitemap() {
+/** sitemap.xml: the home page and every public page, each with its language versions; `extra`: the hero pages (rebuilt with every data refresh). */
+export function sitemap(extra = []) {
+  const daily = new Set(extra);
   const entry = (slug) => ['en', 'ru'].map((lang) => `  <url>
     <loc>${esc(absUrl(slug, lang))}</loc>
     <xhtml:link rel="alternate" hreflang="en" href="${esc(absUrl(slug, 'en'))}" />
     <xhtml:link rel="alternate" hreflang="ru" href="${esc(absUrl(slug, 'ru'))}" />
     <xhtml:link rel="alternate" hreflang="x-default" href="${esc(absUrl(slug, 'en'))}" />
-    <changefreq>${!slug ? 'daily' : LEGAL_SLUGS.includes(slug) ? 'monthly' : 'weekly'}</changefreq>
-    <priority>${!slug ? '1.0' : LEGAL_SLUGS.includes(slug) ? '0.3' : '0.8'}</priority>
+    <changefreq>${!slug || daily.has(slug) ? 'daily' : LEGAL_SLUGS.includes(slug) ? 'monthly' : 'weekly'}</changefreq>
+    <priority>${!slug ? '1.0' : slug === 'heroes' ? '0.9' : daily.has(slug) ? '0.7' : LEGAL_SLUGS.includes(slug) ? '0.3' : '0.8'}</priority>
   </url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${[null, ...SLUGS, ...LEGAL_SLUGS].map(entry).join('\n')}
+${[null, ...SLUGS, ...extra, ...LEGAL_SLUGS].map(entry).join('\n')}
 </urlset>
 `;
 }
@@ -238,11 +245,74 @@ export function notFoundPage() {
 <h1>Page not found</h1>
 <p class="lead">This address does not exist on LastPick. <span lang="ru">Такой страницы нет.</span></p>
 <p><a class="btn" href="/">Open LastPick</a></p>
-<p>${SLUGS.map((s) => `<a href="${pageUrl(s, 'en')}">${esc(UI.en.nav[s])}</a>`).join(' · ')}</p>
-<p lang="ru">${SLUGS.map((s) => `<a href="${pageUrl(s, 'ru')}">${esc(UI.ru.nav[s])}</a>`).join(' · ')}</p>
+<p>${NAV.map((s) => `<a href="${pageUrl(s, 'en')}">${esc(UI.en.nav[s])}</a>`).join(' · ')}</p>
+<p lang="ru">${NAV.map((s) => `<a href="${pageUrl(s, 'ru')}">${esc(UI.ru.nav[s])}</a>`).join(' · ')}</p>
 <p>${legalLinks('en')}</p>
 </div>
 </main>
+</body>
+</html>
+`;
+}
+
+/**
+ * The frame of a data page (the hero pages): the same head, header and footer
+ * as the tool pages, around a body built elsewhere. `slug` is the page's path
+ * without the language ('heroes', 'heroes/pudge'); `section` marks the header
+ * link; `extraHead`: page-specific tags (preloads, styles).
+ */
+export function frame({ lang, slug, section, title, description, ld = [], body, image, imageAlt, extraHead = '', script = '' }) {
+  const ui = UI[lang];
+  const other = lang === 'en' ? 'ru' : 'en';
+  const home = pageUrl(null, lang);
+  const img = image ?? `${SITE}/og-image.png?v=3`;
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}" />
+<link rel="canonical" href="${absUrl(slug, lang)}" />
+<link rel="alternate" hreflang="en" href="${absUrl(slug, 'en')}" />
+<link rel="alternate" hreflang="ru" href="${absUrl(slug, 'ru')}" />
+<link rel="alternate" hreflang="x-default" href="${absUrl(slug, 'en')}" />
+<meta name="theme-color" content="#090B0F" />
+<link rel="icon" href="/favicon.ico" sizes="48x48" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+${['inter-latin', 'unbounded-latin', ...(lang === 'ru' ? ['inter-cyrillic', 'unbounded-cyrillic'] : [])].map((f) => `<link rel="preload" href="/fonts/${f}.woff2" as="font" type="font/woff2" crossorigin />`).join('\n')}
+<link rel="stylesheet" href="/fonts/fonts.css" />
+<link rel="stylesheet" href="/pages/pages.css" />
+${extraHead}
+<meta property="og:site_name" content="LastPick" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="${esc(title)}" />
+<meta property="og:description" content="${esc(description)}" />
+<meta property="og:url" content="${absUrl(slug, lang)}" />
+<meta property="og:locale" content="${lang === 'ru' ? 'ru_RU' : 'en_US'}" />
+<meta property="og:image" content="${esc(img)}" />
+<meta property="og:image:alt" content="${esc(imageAlt ?? title)}" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="${esc(title)}" />
+<meta name="twitter:description" content="${esc(description)}" />
+<meta name="twitter:image" content="${esc(img)}" />
+${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('\n')}
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="logo" href="${home}" aria-label="LastPick"><img src="/brand/lastpick-horizontal.svg" alt="LastPick" width="138" height="30" /></a>
+<nav aria-label="LastPick">${headerNav(lang, section)}</nav>
+<a class="lang" href="${pageUrl(slug, other)}" hreflang="${other}" lang="${other}">${esc(ui.langSwitch)}</a>
+<a class="btn" href="${home}"><span class="long">${esc(ui.open)}</span><span class="short">${esc(ui.openShort)}</span></a>
+</div></header>
+${body}
+<footer><div class="wrap">
+<nav>${footerNav(lang)}</nav>
+<p>${esc(ui.footer)}</p>
+</div></footer>
+${script}
 </body>
 </html>
 `;

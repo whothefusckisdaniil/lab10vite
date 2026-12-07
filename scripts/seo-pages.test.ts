@@ -152,7 +152,7 @@ describe('public pages about each tool', () => {
 
   it('the rewrites serve every page, Russian first', () => {
     const v = JSON.parse(readFileSync('vercel.json', 'utf8'));
-    const [ru, en] = v.rewrites.filter((r: { destination: string }) => r.destination.startsWith('/pages/'));
+    const [ru, en] = v.rewrites.filter((r: { destination: string }) => r.destination.startsWith('/pages/') && r.destination.endsWith('$1.html'));
     for (const slug of SLUGS as string[]) { expect(ru.source).toContain(slug); expect(en.source).toContain(slug); }
     expect(ru).toMatchObject({ source: expect.stringMatching(/^\/ru\//), destination: '/pages/ru/$1.html' });
     expect(en.destination).toBe('/pages/en/$1.html');

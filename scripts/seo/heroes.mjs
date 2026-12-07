@@ -1,0 +1,725 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { absUrl, appLink, esc, frame, pageUrl, SITE } from './render.mjs';
+
+/**
+ * The hero pages, built from the same daily dataset as the app (public/data,
+ * public/builds) — static HTML, rebuilt with every data refresh:
+ *  - /heroes: the meta of the patch — every hero's tier, win rate and pick
+ *    rate, by rank and position (a small script switches the view; the HTML
+ *    holds the all-ranks table for crawlers), plus how each hero's win rate
+ *    changes with rank (the "rank curve").
+ *  - /heroes/<slug>: one hero — positions, win rate by rank, who counters it
+ *    and whom it counters at each rank, best teammates and lane partners, the
+ *    usual build, and a link into the draft with the hero as the enemy.
+ * Advantage is the app's matchup measure (src/scoring/baseline.ts): win rate
+ * against a hero minus what both heroes' usual win rates predict, shrunk by
+ * games/(games + 60) like the draft's (src/config.ts scoring.shrinkageK).
+ */
+
+export const BRACKETS = ['HERALD_GUARDIAN', 'CRUSADER_ARCHON', 'LEGEND_ANCIENT', 'DIVINE_IMMORTAL'];
+export const RANKS = ['ALL', ...BRACKETS];
+const RANK_PARAM = { ALL: 'all', HERALD_GUARDIAN: 'herald', CRUSADER_ARCHON: 'crusader', LEGEND_ANCIENT: 'legend', DIVINE_IMMORTAL: 'divine' };
+const LANES = ['1', '2', '3', '4', '5'];
+const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react';
+const SHRINK_K = 60;
+/** A pair is listed from this many games (per rank: fewer games, noisier). */
+const MIN_PAIR = { ALL: 400, bracket: 150 };
+/** A position counts as the hero's own from this share and game count (meta.json positionData.eligibility). */
+const MIN_SHARE = 0.08;
+const MIN_POS_GAMES = 500;
+/** Lane partner: from this many lanes together. */
+const MIN_LANES = 300;
+/** Rank curve: a difference this large (pp, Divine–Immortal vs Herald–Guardian) is a trend. */
+const TREND = 1.5;
+
+const TEXT = {
+  en: {
+    rank: { ALL: 'All ranks', HERALD_GUARDIAN: 'Herald–Guardian', CRUSADER_ARCHON: 'Crusader–Archon', LEGEND_ANCIENT: 'Legend–Ancient', DIVINE_IMMORTAL: 'Divine–Immortal' },
+    rankShort: { HERALD_GUARDIAN: 'Herald', CRUSADER_ARCHON: 'Crusader', LEGEND_ANCIENT: 'Legend', DIVINE_IMMORTAL: 'Divine' },
+    pos: { all: 'All roles', 1: 'Carry', 2: 'Mid', 3: 'Offlane', 4: 'Soft support', 5: 'Hard support' },
+    posChip: { 1: 'Carry', 2: 'Mid', 3: 'Off', 4: 'Pos 4', 5: 'Pos 5' },
+    posLong: { 1: 'carry (position 1)', 2: 'mid (position 2)', 3: 'offlaner (position 3)', 4: 'soft support (position 4)', 5: 'hard support (position 5)' },
+    attr: { str: 'Strength', agi: 'Agility', int: 'Intelligence', all: 'Universal' },
+    attack: { Melee: 'Melee', Ranged: 'Ranged' },
+    col: { hero: 'Hero', tier: 'Tier', wr: 'Win rate', pick: 'Pick rate', games: 'Matches', curve: 'By rank', roles: 'Roles' },
+    search: 'Find a hero',
+    filters: 'Rank and role',
+    none: 'No hero matches.',
+    heroes: 'Heroes',
+    games: (n) => `${n} matches`,
+    updated: (d) => `Updated ${d}`,
+    date: 'en-GB',
+  },
+  ru: {
+    rank: { ALL: 'Все ранги', HERALD_GUARDIAN: 'Рекрут–Страж', CRUSADER_ARCHON: 'Рыцарь–Герой', LEGEND_ANCIENT: 'Легенда–Властелин', DIVINE_IMMORTAL: 'Божество–Титан' },
+    rankShort: { HERALD_GUARDIAN: 'Рекрут', CRUSADER_ARCHON: 'Рыцарь', LEGEND_ANCIENT: 'Легенда', DIVINE_IMMORTAL: 'Божество' },
+    pos: { all: 'Все роли', 1: 'Керри', 2: 'Мид', 3: 'Оффлейн', 4: 'Поз. 4', 5: 'Поз. 5' },
+    posChip: { 1: 'Керри', 2: 'Мид', 3: 'Офф', 4: 'Поз. 4', 5: 'Поз. 5' },
+    posLong: { 1: 'керри (позиция 1)', 2: 'мидер (позиция 2)', 3: 'оффлейнер (позиция 3)', 4: 'саппорт четвёртой позиции', 5: 'саппорт пятой позиции' },
+    attr: { str: 'Сила', agi: 'Ловкость', int: 'Интеллект', all: 'Универсальный' },
+    attack: { Melee: 'Ближний бой', Ranged: 'Дальний бой' },
+    col: { hero: 'Герой', tier: 'Тир', wr: 'Винрейт', pick: 'Пикрейт', games: 'Матчи', curve: 'По рангам', roles: 'Роли' },
+    search: 'Найти героя',
+    filters: 'Ранг и роль',
+    none: 'Таких героев нет.',
+    heroes: 'Герои',
+    games: (n) => `${n} матчей`,
+    updated: (d) => `Обновлено ${d}`,
+    date: 'ru-RU',
+  },
+};
+
+/** URL part of a hero: "Nature's Prophet" → "natures-prophet". */
+export const heroSlug = (name) => name.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** Russian hero names from src/i18n/heroNamesRu.ts (a .ts file: read as text). */
+export function parseRuNames(src) {
+  const out = {};
+  for (const m of src.matchAll(/^\s+([a-z0-9_]+): \{ ru: '((?:[^'\\]|\\.)*)'/gm)) out[m[1]] = m[2].replace(/\\'/g, "'");
+  return out;
+}
+
+const fmt = (lang, x, digits = 1) => x.toLocaleString(TEXT[lang].date, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const num = (lang, n) => Math.round(n).toLocaleString(TEXT[lang].date);
+const signed = (lang, x) => `${x >= 0 ? '+' : '−'}${fmt(lang, Math.abs(x))}`;
+
+/* ------------------------------------------------------------------ */
+/* The meta table: one function for the server and the page's script.  */
+/* Self-contained (embedded with Function#toString): no outer names.   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Rows of the meta table for a rank ('ALL' | bracket) and a position ('all' |
+ * '1'..'5'). stats = role-stats.json ({ rank: { heroId: [[games, wins] × 5] } }).
+ * A position lists the heroes that really play it (8% of their games, 200+).
+ * Tier: by the win rate shrunk toward 50% (1000 games), as a share of the
+ * listed heroes — S the top 10%, A the next 20%, B 35%, C 20%, D the rest.
+ */
+export function metaRows(stats, ids, rank, pos) {
+  const BR = ['HERALD_GUARDIAN', 'CRUSADER_ARCHON', 'LEGEND_ANCIENT', 'DIVINE_IMMORTAL'];
+  const pick = (s) => {
+    if (!s) return null;
+    let g = 0, w = 0, tot = 0;
+    for (const x of s) tot += x[0];
+    if (pos === 'all') { g = tot; for (const x of s) w += x[1]; } else {
+      g = s[pos - 1][0]; w = s[pos - 1][1];
+      if (g < 200 || g / tot < 0.08) return null;
+    }
+    return g > 0 ? { g, w } : null;
+  };
+  let total = 0;
+  for (const id in stats[rank]) for (const x of stats[rank][id]) total += x[0];
+  const matches = total / 10;
+  const rows = [];
+  for (const id of ids) {
+    const r = pick(stats[rank][id]);
+    if (!r) continue;
+    const curve = BR.map((b) => { const c = pick(stats[b] && stats[b][id]); return c && c.g >= 100 ? (100 * c.w) / c.g : null; });
+    const ends = curve[0] != null && curve[3] != null ? curve[3] - curve[0] : null;
+    rows.push({ id, g: r.g, wr: (100 * r.w) / r.g, pick: (100 * r.g) / matches, score: (100 * (r.w + 500)) / (r.g + 1000), curve, trend: ends, tier: 'D' });
+  }
+  const sorted = rows.slice().sort((a, b) => b.score - a.score);
+  sorted.forEach((x, i) => { const q = i / sorted.length; x.tier = q < 0.1 ? 'S' : q < 0.3 ? 'A' : q < 0.65 ? 'B' : q < 0.85 ? 'C' : 'D'; });
+  return sorted;
+}
+
+/** The rank curve: four win rates (null = too few games) as a 64 × 22 line. */
+export function sparkSvg(curve, trend) {
+  const pts = [];
+  curve.forEach((v, i) => { if (v != null) pts.push([6 + i * 17.33, Math.max(2, Math.min(20, 11 - (v - 50) * 1.5))]); });
+  if (pts.length < 2) return '<span class="dim">—</span>';
+  const tone = trend == null ? 'flat' : trend >= 1.5 ? 'up' : trend <= -1.5 ? 'down' : 'flat';
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('');
+  return '<svg class="spark ' + tone + '" viewBox="0 0 64 22" width="64" height="22" aria-hidden="true"><line x1="2" x2="62" y1="11" y2="11" class="mid"/><path d="' + d + '"/>' +
+    pts.map((p) => '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2"/>').join('') + '</svg>';
+}
+
+/** One row of the meta table. h: { id, n: name, s: href, k: portrait key, p: main positions }; t: labels. */
+export function rowHtml(x, i, h, t) {
+  const e = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const f = (v) => v.toLocaleString(t.loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const w = Math.max(0, Math.min(100, (x.wr - 40) * 5));
+  const trend = x.trend == null ? '' : (x.trend >= 0 ? '+' : '−') + f(Math.abs(x.trend));
+  return '<tr data-id="' + x.id + '"><td class="n">' + (i + 1) + '</td>' +
+    '<td class="hero"><a href="' + e(h.s) + '"><img src="/heroes/' + e(h.k) + '.webp" alt="" width="64" height="36" loading="lazy" decoding="async" /><span>' + e(h.n) + '</span></a></td>' +
+    '<td><span class="tier t-' + x.tier + '">' + x.tier + '</span></td>' +
+    '<td class="num"><span class="wr ' + (x.wr >= 50 ? 'pos' : 'neg') + '">' + f(x.wr) + '%</span><span class="bar"><i style="width:' + w.toFixed(0) + '%"></i></span></td>' +
+    '<td class="num">' + f(x.pick) + '%</td>' +
+    '<td class="num opt">' + Math.round(x.g).toLocaleString(t.loc) + '</td>' +
+    '<td class="curve" title="' + e(t.curveTitle) + (trend ? ': ' + trend : '') + '">' + t.spark(x.curve, x.trend) + (trend ? '<span class="tr">' + trend + '</span>' : '') + '</td>' +
+    '<td class="opt roles">' + h.p.map((p) => '<span class="chip">' + e(t.chips[p]) + '</span>').join('') + '</td></tr>';
+}
+
+/* ------------------------------------------------------------------ */
+/* Data                                                                */
+/* ------------------------------------------------------------------ */
+
+export function loadHeroData(root) {
+  const read = (p) => JSON.parse(readFileSync(path.join(root, p), 'utf8'));
+  const maybe = (p) => { try { return read(p); } catch { return null; } };
+  return makeModel({
+    heroes: read('public/data/heroes.json'),
+    meta: read('public/data/meta.json'),
+    roles: read('public/data/role-stats.json'),
+    matchups: { ALL: read('public/data/matchups.json'), ...read('public/data/matchups-by-bracket.json') },
+    synergy: { ALL: read('public/data/synergy.json'), ...read('public/data/synergy-by-bracket.json') },
+    buildIndex: maybe('public/builds/index.json'),
+    build: (id) => maybe(`public/builds/${id}.json`),
+    lanes: (id) => maybe(`public/builds/lanes/${id}.json`),
+    ru: parseRuNames(readFileSync(path.join(root, 'src/i18n/heroNamesRu.ts'), 'utf8')),
+  });
+}
+
+/** Win rates of every hero over all its matchup rows (src/scoring/baseline.ts). */
+function baseWinrates(table) {
+  const g = new Map(), w = new Map();
+  for (const rows of Object.values(table)) for (const r of rows) {
+    if (!(r.games_played > 0)) continue;
+    g.set(r.hero_id, (g.get(r.hero_id) ?? 0) + r.games_played);
+    w.set(r.hero_id, (w.get(r.hero_id) ?? 0) + r.games_played - r.wins);
+  }
+  return new Map([...g].map(([id, n]) => [id, (100 * w.get(id)) / n]));
+}
+
+export function makeModel(raw) {
+  const heroes = raw.heroes
+    .filter((h) => raw.roles.ALL[h.id])
+    .map((h) => {
+      const key = h.key.replace('npc_dota_hero_', '');
+      return { id: h.id, key, name: h.name, ru: raw.ru[key] || h.name, slug: heroSlug(h.name), attr: h.primaryAttr, attack: h.attackType, roles: h.roles ?? [] };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const byId = new Map(heroes.map((h) => [h.id, h]));
+  const ids = heroes.map((h) => h.id);
+  const base = Object.fromEntries(RANKS.map((r) => [r, baseWinrates(raw.matchups[r])]));
+  const matches = Object.fromEntries(RANKS.map((r) => [r, Object.values(raw.roles[r]).flat().reduce((s, x) => s + x[0], 0) / 10]));
+  const views = {};
+  const view = (rank, pos) => (views[`${rank}/${pos}`] ??= metaRows(raw.roles, ids, rank, pos));
+  /** A hero's own positions (most played first): 8% of its games and 500+. */
+  const mainPositions = (id) => {
+    const s = raw.roles.ALL[id];
+    const tot = s.reduce((a, x) => a + x[0], 0);
+    return LANES.filter((p) => s[p - 1][0] >= MIN_POS_GAMES && s[p - 1][0] / tot >= MIN_SHARE).sort((a, b) => s[b - 1][0] - s[a - 1][0]);
+  };
+  return { raw, heroes, byId, ids, base, matches, view, mainPositions, patch: raw.meta.latestPatch, generatedAt: raw.meta.generatedAt };
+}
+
+/** Matchups of a hero at a rank: rows with the other hero's win rate and its advantage over this one. */
+function pairs(model, id, rank) {
+  const rows = model.raw.matchups[rank]?.[id] ?? [];
+  const base = model.base[rank];
+  const bh = base.get(id) ?? 50;
+  const min = rank === 'ALL' ? MIN_PAIR.ALL : MIN_PAIR.bracket;
+  return rows
+    .filter((r) => r.games_played >= min && model.byId.has(r.hero_id) && r.hero_id !== id)
+    .map((r) => {
+      const g = r.games_played;
+      const wr = (100 * (g - r.wins)) / g; // the other hero's win rate against this one
+      const adv = wr - ((base.get(r.hero_id) ?? 50) - (bh - 50));
+      return { id: r.hero_id, g, wr, adv: (adv * g) / (g + SHRINK_K) };
+    });
+}
+
+export function heroModel(model, id) {
+  const h = model.byId.get(id);
+  const s = model.raw.roles.ALL[id];
+  const g = s.reduce((a, x) => a + x[0], 0);
+  const w = s.reduce((a, x) => a + x[1], 0);
+  const main = model.mainPositions(id);
+  const pos = main[0] ?? String(s.indexOf(s.reduce((a, b) => (b[0] > a[0] ? b : a))) + 1);
+  const row = model.view('ALL', pos).find((x) => x.id === id) ?? model.view('ALL', 'all').find((x) => x.id === id);
+  const all = model.view('ALL', 'all').find((x) => x.id === id);
+  const counters = {}, victims = {};
+  for (const r of RANKS) {
+    const p = pairs(model, id, r);
+    counters[r] = p.filter((x) => x.adv > 0).sort((a, b) => b.adv - a.adv).slice(0, 10);
+    victims[r] = p.filter((x) => x.adv < 0).sort((a, b) => a.adv - b.adv).slice(0, 10).map((x) => ({ ...x, wr: 100 - x.wr, adv: -x.adv }));
+  }
+  // teammates: the team with both heroes vs both heroes' usual win rates
+  const base = model.base.ALL;
+  const allies = (model.raw.synergy.ALL[id] ?? [])
+    .filter((r) => r.games_played >= MIN_PAIR.ALL && model.byId.has(r.hero_id) && r.hero_id !== id)
+    .map((r) => {
+      const wr = (100 * r.wins) / r.games_played;
+      const adv = wr - ((base.get(id) ?? 50) + (base.get(r.hero_id) ?? 50) - 50);
+      return { id: r.hero_id, g: r.games_played, wr, adv: (adv * r.games_played) / (r.games_played + SHRINK_K) };
+    })
+    .filter((x) => x.adv > 0)
+    .sort((a, b) => b.adv - a.adv)
+    .slice(0, 8);
+  return {
+    hero: h, g, wr: (100 * w) / g, pick: (100 * g) / model.matches.ALL, main, pos, tier: row?.tier ?? 'D', allTier: all?.tier ?? 'D',
+    curve: all?.curve ?? [null, null, null, null], trend: all?.trend ?? null,
+    positions: LANES.map((p) => ({ p, g: s[p - 1][0], share: s[p - 1][0] / g, wr: s[p - 1][0] ? (100 * s[p - 1][1]) / s[p - 1][0] : 0 })),
+    brackets: BRACKETS.map((b) => { const x = model.raw.roles[b][id] ?? []; const bg = x.reduce((a, y) => a + y[0], 0); return { b, g: bg, wr: bg ? (100 * x.reduce((a, y) => a + y[1], 0)) / bg : null }; }),
+    counters, victims, allies,
+    lanes: laneModel(model, id, pos),
+    build: buildModel(model, id, pos),
+    similar: model.view('ALL', pos).filter((x) => x.id !== id).slice(0, 6).map((x) => x.id),
+  };
+}
+
+/**
+ * Lane partners (the ally in the same lane, STRATZ laneOutcome isWith): the
+ * lanes won with each, against the hero's own usual lane win share at that
+ * position — shrunk by lanes/(lanes + 150) like the draft's lane bonus.
+ */
+function laneModel(model, id, pos) {
+  if (pos === '2') return null;
+  const l = model.raw.lanes(id)?.positions?.[pos]?.ALL;
+  if (!l) return null;
+  const rows = Object.entries(l.partners)
+    .map(([pid, [, won, lost]]) => {
+      const n = won + lost;
+      const share = (100 * won) / n;
+      return { id: Number(pid), n, share, adv: ((share - l.avg * 100) * n) / (n + 150) };
+    })
+    .filter((x) => x.n >= MIN_LANES && x.adv > 0 && model.byId.has(x.id))
+    .sort((a, b) => b.adv - a.adv)
+    .slice(0, 5);
+  return { avg: l.avg, rows };
+}
+
+/** The usual build at the hero's main position: Divine–Immortal games when there are enough (src/data/dataset.ts chooseBuild). */
+function buildModel(model, id, pos) {
+  const b = model.raw.build(id)?.positions?.[pos];
+  const idx = model.raw.buildIndex;
+  if (!b || !idx) return null;
+  const pro = b.DIVINE_IMMORTAL && !b.DIVINE_IMMORTAL.low && b.DIVINE_IMMORTAL.m >= 2000;
+  const x = pro ? b.DIVINE_IMMORTAL : b.ALL;
+  if (!x) return null;
+  const item = (i) => idx.items[i] && { key: idx.items[i][0], name: idx.items[i][1] };
+  const ab = (i) => idx.abilities[i] && { key: idx.abilities[i][0], en: idx.abilities[i][1], ru: idx.abilities[i][2] };
+  return {
+    rank: pro ? 'DIVINE_IMMORTAL' : 'ALL', m: x.m,
+    start: x.start.filter((s) => s[1] >= 0.3).map(([i, pct, q]) => ({ ...item(i), pct, q })).filter((s) => s.key),
+    boots: x.boots.slice(0, 1).map(([i, pct, min]) => ({ ...item(i), pct, min })).filter((s) => s.key),
+    core: x.items.filter((s) => s[1] >= 0.35).sort((a, b) => a[2] - b[2]).map(([i, pct, min]) => ({ ...item(i), pct, min })).filter((s) => s.key).slice(0, 7),
+    late: x.items.filter((s) => s[1] >= 0.1 && s[1] < 0.35).sort((a, b) => b[1] - a[1]).map(([i, pct, min]) => ({ ...item(i), pct, min })).filter((s) => s.key).slice(0, 6),
+    skills: x.skills.slice().sort((a, b) => a[1] - b[1]).map(([i, lvl]) => ({ ...ab(i), lvl })).filter((s) => s.key),
+    talents: x.talents.map(([lvl, a, c]) => {
+      const pickA = (a[1] ?? 0) >= (c[1] ?? 0);
+      const t = pickA ? a : c;
+      return { lvl, ...ab(t[0]), pct: t[1] };
+    }).filter((t) => t.key),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Pages                                                               */
+/* ------------------------------------------------------------------ */
+
+const heroPath = (h) => `heroes/${h.slug}`;
+const heroName = (h, lang) => (lang === 'ru' ? h.ru : h.name);
+const portrait = (h, w = 64, eager = false) => `<img src="/heroes/${esc(h.key)}.webp" alt="" width="${w}" height="${Math.round((w * 144) / 256)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" />`;
+const dateOf = (model, lang) => new Date(model.generatedAt).toLocaleDateString(TEXT[lang].date, { day: 'numeric', month: 'long', year: 'numeric' });
+const tierBadge = (t) => `<span class="tier t-${t}">${t}</span>`;
+const list = (items) => items.join(', ').replace(/, ([^,]*)$/, ' & $1');
+const listRu = (items) => items.join(', ').replace(/, ([^,]*)$/, ' и $1');
+
+/** Labels for rowHtml / sparkSvg. */
+const rowLabels = (lang) => ({
+  loc: TEXT[lang].date,
+  chips: TEXT[lang].posChip,
+  curveTitle: lang === 'ru' ? 'Винрейт от Рекрута до Божества, разница' : 'Win rate from Herald to Divine, difference',
+  spark: sparkSvg,
+});
+
+const COPY = {
+  en: {
+    metaTitle: (p) => `Dota 2 Meta Heroes ${p} — Tier List by Rank & Role | LastPick`,
+    metaDesc: (p, n) => `The Dota 2 ${p} meta from ${n} recent matches: every hero's tier, win rate and pick rate by rank and position, and how its win rate changes with rank. Updated daily.`,
+    metaH1: (p) => `Dota 2 meta heroes · ${p}`,
+    metaLead: (p, n) => `Tier, win rate and pick rate of every hero in patch ${p}, from ${n} public matches — for your rank and your role. The “By rank” line shows how a hero's win rate moves from Herald to Divine.`,
+    best: 'Best heroes for each role',
+    bestLead: 'The top five by win rate at each position, all ranks.',
+    skill: 'Get better with rank',
+    skillLead: 'Their win rate grows from Herald–Guardian to Divine–Immortal: they reward practice and coordination.',
+    stomp: 'Strongest in low ranks',
+    stompLead: 'They win most in Herald–Guardian and lose ground as the rank goes up: simple to play well, easy to punish later.',
+    sleeper: 'Underrated: winning, rarely picked',
+    sleeperLead: 'A high win rate, picked in fewer than one match in twenty-five.',
+    how: 'How to read the table',
+    howText: [
+      'Tier ranks the heroes in the chosen view by win rate, corrected for sample size (a hero with few games is pulled toward 50%): S is the top 10%, then A 20%, B 35%, C 20% and D the rest.',
+      'Pick rate is the share of matches with the hero (in the chosen role). A role lists only heroes that really play it — 8% of their games or more.',
+      'By rank: the hero\'s win rate in Herald–Guardian, Crusader–Archon, Legend–Ancient and Divine–Immortal, and the difference between the first and the last.',
+    ],
+    source: (n, d, days) => `Source: ${n} ranked and unranked public matches of patch ${d} (STRATZ), the last ${days} days. Rebuilt every day.`,
+    faq: 'Questions',
+    qBest: (p) => `Who are the best heroes in Dota 2 patch ${p}?`,
+    aBest: (p, top, perRole) => `Across all ranks the highest-rated heroes of patch ${p} are ${top}. By role: ${perRole}.`,
+    qLow: 'Which heroes are best for low ranks?',
+    aLow: (l) => `Heroes that gain the most in Herald–Guardian compared with higher ranks: ${l}.`,
+    cta: 'Pick a counter for your next game',
+    ctaBtn: 'Open the draft',
+  },
+  ru: {
+    metaTitle: (p) => `Мета Dota 2 ${p} — тир-лист героев по рангу и роли | LastPick`,
+    metaDesc: (p, n) => `Мета Dota 2 ${p} по ${n} свежим матчам: тир, винрейт и пикрейт каждого героя по рангу и позиции, и как его винрейт меняется с рангом. Обновляется каждый день.`,
+    metaH1: (p) => `Мета-герои Dota 2 · ${p}`,
+    metaLead: (p, n) => `Тир, винрейт и пикрейт каждого героя в патче ${p} по ${n} публичным матчам — под твой ранг и твою роль. Линия «По рангам» показывает, как винрейт героя меняется от Рекрута до Божества.`,
+    best: 'Лучшие герои на каждую роль',
+    bestLead: 'Пятёрка по винрейту на каждой позиции, все ранги.',
+    skill: 'Сильнее с ростом ранга',
+    skillLead: 'Их винрейт растёт от Рекрута–Стража к Божеству–Титану: они вознаграждают опыт и игру командой.',
+    stomp: 'Сильнее всего на низких рангах',
+    stompLead: 'Больше всего побеждают на Рекруте–Страже и сдают с ростом ранга: в них легко играть, но выше их легко наказать.',
+    sleeper: 'Недооценённые: побеждают, но их редко берут',
+    sleeperLead: 'Высокий винрейт, а пикают реже чем в одном матче из двадцати пяти.',
+    how: 'Как читать таблицу',
+    howText: [
+      'Тир — место героя в выбранном срезе по винрейту с поправкой на объём выборки (герой с малым числом игр тянется к 50%): S — лучшие 10%, затем A 20%, B 35%, C 20% и D остальные.',
+      'Пикрейт — доля матчей с этим героем (в выбранной роли). В роли показаны только герои, которые реально на ней играют — от 8% их игр.',
+      'По рангам — винрейт героя на Рекруте–Страже, Рыцаре–Герое, Легенде–Властелине и Божестве–Титане и разница между первым и последним.',
+    ],
+    source: (n, d, days) => `Источник: ${n} рейтинговых и обычных публичных матчей патча ${d} (STRATZ) за последние ${days} дней. Пересчитывается каждый день.`,
+    faq: 'Вопросы',
+    qBest: (p) => `Кто лучшие герои в патче Dota 2 ${p}?`,
+    aBest: (p, top, perRole) => `На всех рангах выше всех в патче ${p} — ${top}. По ролям: ${perRole}.`,
+    qLow: 'Какие герои лучше всего на низких рангах?',
+    aLow: (l) => `Больше всего выигрывают на Рекруте–Страже по сравнению с высокими рангами: ${l}.`,
+    cta: 'Подбери контрпик к следующей игре',
+    ctaBtn: 'Открыть драфт',
+  },
+};
+
+function heroCard(model, lang, id, note) {
+  const h = model.byId.get(id);
+  return `<a class="hcard" href="${pageUrl(heroPath(h), lang)}">${portrait(h)}<span class="nm">${esc(heroName(h, lang))}</span><span class="note">${note}</span></a>`;
+}
+
+export function renderHeroesIndex(model, lang) {
+  const t = TEXT[lang], c = COPY[lang];
+  const patch = model.patch;
+  const nMatches = num(lang, model.matches.ALL);
+  const rows = model.view('ALL', 'all');
+  const labels = rowLabels(lang);
+  const heroLite = (h) => ({ id: h.id, n: heroName(h, lang), a: lang === 'ru' ? h.name : h.ru, s: pageUrl(heroPath(h), lang), k: h.key, p: model.mainPositions(h.id) });
+  const lite = new Map(model.heroes.map((h) => [h.id, heroLite(h)]));
+  const body = rows.map((x, i) => rowHtml(x, i, lite.get(x.id), labels)).join('');
+  const days = model.raw.meta.matchupWindow?.effectiveDays ? Math.round(model.raw.meta.matchupWindow.effectiveDays) : 30;
+
+  // the extra lists: all ranks
+  const perRole = LANES.map((p) => ({ p, top: model.view('ALL', p).slice(0, 5) }));
+  const withTrend = rows.filter((x) => x.trend != null && x.curve.every((v) => v != null));
+  const up = withTrend.slice().sort((a, b) => b.trend - a.trend).filter((x) => x.trend >= TREND).slice(0, 6);
+  const down = withTrend.slice().sort((a, b) => a.trend - b.trend).filter((x) => x.trend <= -TREND).slice(0, 6);
+  const sleepers = rows.filter((x) => x.pick < 4 && x.wr >= 51).slice(0, 6);
+  const pctNote = (x) => `${fmt(lang, x.wr)}%`;
+  const trendNote = (x) => `${signed(lang, x.trend)} ${lang === 'ru' ? 'п.п.' : 'pp'}`;
+
+  const filters = `<div class="filters" role="group" aria-label="${esc(t.filters)}">
+<div class="seg" data-f="rank">${RANKS.map((r) => `<button type="button" data-v="${r}" aria-pressed="${r === 'ALL'}">${esc(r === 'ALL' ? t.rank.ALL : t.rankShort[r])}</button>`).join('')}</div>
+<div class="seg" data-f="pos">${['all', ...LANES].map((p) => `<button type="button" data-v="${p}" aria-pressed="${p === 'all'}">${esc(t.pos[p])}</button>`).join('')}</div>
+<input type="search" class="q" placeholder="${esc(t.search)}" aria-label="${esc(t.search)}" autocomplete="off" />
+</div>`;
+  const th = (k, label, cls = '') => `<th${cls ? ` class="${cls}"` : ''}><button type="button" data-sort="${k}">${esc(label)}</button></th>`;
+  const table = `<div class="tablewrap"><table class="meta" id="meta">
+<thead><tr><th class="n">#</th>${th('name', t.col.hero, 'hero')}${th('score', t.col.tier)}${th('wr', t.col.wr, 'num')}${th('pick', t.col.pick, 'num')}${th('g', t.col.games, 'num opt')}${th('trend', t.col.curve, 'curve')}<th class="opt">${esc(t.col.roles)}</th></tr></thead>
+<tbody>${body}</tbody></table><p class="empty" hidden>${esc(t.none)}</p></div>`;
+
+  const topNames = rows.slice(0, 3).map((x) => heroName(model.byId.get(x.id), lang));
+  const perRoleText = perRole.map(({ p, top }) => `${t.pos[p]} — ${heroName(model.byId.get(top[0].id), lang)}`).join('; ');
+  const faq = [
+    [c.qBest(patch), c.aBest(patch, (lang === 'ru' ? listRu : list)(topNames), perRoleText)],
+    ...(down.length ? [[c.qLow, c.aLow((lang === 'ru' ? listRu : list)(down.slice(0, 5).map((x) => heroName(model.byId.get(x.id), lang))))]] : []),
+  ];
+
+  const section = (title, lead, cards) => cards.length ? `<section><h2>${esc(title)}</h2><p>${esc(lead)}</p><div class="hgrid">${cards.join('')}</div></section>` : '';
+  const html = `<main class="wrap wide">
+<div class="hero">
+<p class="eyebrow">Dota 2 · ${esc(patch)} · ${esc(t.updated(dateOf(model, lang)))}</p>
+<h1>${esc(c.metaH1(patch))}</h1>
+<p class="lead">${esc(c.metaLead(patch, nMatches))}</p>
+</div>
+${filters}
+${table}
+<section><h2>${esc(c.best)}</h2><p>${esc(c.bestLead)}</p>
+<div class="roles5">${perRole.map(({ p, top }) => `<div class="rolecol"><h3><a href="?pos=${p}" data-pos="${p}">${esc(t.pos[p])}</a></h3>${top.map((x) => heroCard(model, lang, x.id, `${tierBadge(x.tier)} ${pctNote(x)}`)).join('')}</div>`).join('')}</div>
+</section>
+${section(c.skill, c.skillLead, up.map((x) => heroCard(model, lang, x.id, trendNote(x))))}
+${section(c.stomp, c.stompLead, down.map((x) => heroCard(model, lang, x.id, trendNote(x))))}
+${section(c.sleeper, c.sleeperLead, sleepers.map((x) => heroCard(model, lang, x.id, `${pctNote(x)} · ${lang === 'ru' ? 'пик' : 'pick'} ${fmt(lang, x.pick)}%`)))}
+<section><h2>${esc(c.how)}</h2>${c.howText.map((p) => `<p>${esc(p)}</p>`).join('')}<p class="dim">${esc(c.source(nMatches, patch, days))}</p></section>
+<section><h2>${esc(c.faq)}</h2><dl class="faq">${faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl></section>
+<div class="cta"><p>${esc(c.cta)}</p><a class="btn" href="${esc(appLink('/', lang))}">${esc(c.ctaBtn)}</a></div>
+</main>`;
+
+  const data = { stats: model.raw.roles, ids: model.ids, heroes: [...lite.values()] };
+  const script = `<script type="application/json" id="meta-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>
+<script>
+${metaRows.toString()}
+${sparkSvg.toString()}
+${rowHtml.toString()}
+(function () {
+  var D = JSON.parse(document.getElementById('meta-data').textContent);
+  var L = ${JSON.stringify({ loc: labels.loc, chips: labels.chips, curveTitle: labels.curveTitle })};
+  L.spark = sparkSvg;
+  var H = {}; D.heroes.forEach(function (h) { H[h.id] = h; });
+  var RP = ${JSON.stringify(RANK_PARAM)}; var PR = {}; for (var k in RP) PR[RP[k]] = k;
+  var q = new URLSearchParams(location.search);
+  var st = { rank: PR[q.get('rank')] || 'ALL', pos: /^[1-5]$/.test(q.get('pos') || '') ? q.get('pos') : 'all', sort: 'score', dir: -1, text: '' };
+  var tb = document.querySelector('#meta tbody'), empty = document.querySelector('.empty');
+  function norm(s) { return s.toLowerCase().replace(/ё/g, 'е').replace(/['’\\s.-]+/g, ''); }
+  function draw() {
+    var rows = metaRows(D.stats, D.ids, st.rank, st.pos);
+    var key = st.sort;
+    rows.sort(function (a, b) { return key === 'name' ? st.dir * -1 * H[a.id].n.localeCompare(H[b.id].n) : st.dir * ((a[key] == null ? -99 : a[key]) - (b[key] == null ? -99 : b[key])); });
+    var t = norm(st.text);
+    if (t) rows = rows.filter(function (x) { return norm(H[x.id].n).indexOf(t) >= 0 || norm(H[x.id].a).indexOf(t) >= 0; });
+    tb.innerHTML = rows.map(function (x, i) { return rowHtml(x, i, H[x.id], L); }).join('');
+    empty.hidden = rows.length > 0;
+    document.querySelectorAll('.seg button').forEach(function (b) { var f = b.parentNode.getAttribute('data-f'); b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === st[f])); });
+    document.querySelectorAll('th button').forEach(function (b) { b.parentNode.setAttribute('aria-sort', b.getAttribute('data-sort') === key ? (st.dir < 0 ? 'descending' : 'ascending') : 'none'); });
+  }
+  function url() {
+    var p = new URLSearchParams(location.search);
+    if (st.rank === 'ALL') p.delete('rank'); else p.set('rank', RP[st.rank]);
+    if (st.pos === 'all') p.delete('pos'); else p.set('pos', st.pos);
+    var s = p.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : ''));
+  }
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () { st[b.parentNode.getAttribute('data-f')] = b.getAttribute('data-v'); url(); draw(); });
+  });
+  document.querySelectorAll('th button').forEach(function (b) {
+    b.addEventListener('click', function () { var k = b.getAttribute('data-sort'); st.dir = st.sort === k ? -st.dir : -1; st.sort = k; draw(); });
+  });
+  document.querySelectorAll('[data-pos]').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); st.pos = a.getAttribute('data-pos'); st.rank = 'ALL'; url(); draw(); document.getElementById('meta').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  });
+  document.querySelector('.filters .q').addEventListener('input', function (e) { st.text = e.target.value; draw(); });
+  if (st.rank !== 'ALL' || st.pos !== 'all') draw();
+})();
+</script>`;
+
+  const slug = 'heroes';
+  const ld = [
+    { '@context': 'https://schema.org', '@type': 'WebPage', name: c.metaTitle(patch), description: c.metaDesc(patch, nMatches), url: absUrl(slug, lang), inLanguage: lang, dateModified: model.generatedAt, isPartOf: { '@type': 'WebSite', name: 'LastPick', url: `${SITE}/` } },
+    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'LastPick', item: absUrl(null, lang) },
+      { '@type': 'ListItem', position: 2, name: t.heroes, item: absUrl(slug, lang) },
+    ] },
+    { '@context': 'https://schema.org', '@type': 'ItemList', name: c.metaH1(patch), itemListElement: rows.slice(0, 20).map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: model.byId.get(x.id).name, url: absUrl(heroPath(model.byId.get(x.id)), lang) })) },
+    { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+  ];
+  return frame({ lang, slug, section: 'heroes', title: c.metaTitle(patch), description: c.metaDesc(patch, nMatches), ld, body: html, script });
+}
+
+/* ------------------------------------------------------------------ */
+
+const HCOPY = {
+  en: {
+    title: (n, p) => `${n} Counters, Build & Win Rate (${p}) — LastPick`,
+    desc: (n, p, wr, pos, c) => `${n} in Dota 2 ${p}: ${wr}% win rate as ${pos}. Countered by ${c}. Counters by rank, best teammates, lane partners and the usual build — updated daily.`,
+    h1: (n) => `${n}: counters, build and win rate`,
+    lead: (n, wr, g, pick, tier, pos) => `${n} wins ${wr}% of ${g} recent matches and is picked in ${pick}% of games — ${tier}-tier as ${pos}.`,
+    curveUp: (n, d) => `Gets stronger with rank: ${d} pp more wins in Divine–Immortal than in Herald–Guardian.`,
+    curveDown: (n, d) => `Strongest in low ranks: ${d} pp fewer wins in Divine–Immortal than in Herald–Guardian.`,
+    curveFlat: 'Wins about as often at every rank.',
+    counterBtn: (n) => `Counter ${n} in the draft`,
+    buildBtn: (n) => `Draft with ${n}`,
+    positions: 'Positions',
+    posLead: 'Share of the hero\'s games at each position and its win rate there.',
+    byRank: 'Win rate by rank',
+    byRankLead: 'The same hero in four rank brackets: whether it is stronger in low or high ranks.',
+    counters: (n) => `Who counters ${n}`,
+    countersLead: (n) => `Heroes that beat ${n} more often than their usual win rates predict. Advantage in percentage points; switch the rank — counters change with it.`,
+    victims: (n) => `Whom ${n} counters`,
+    victimsLead: (n) => `Heroes ${n} beats more often than expected — good moments to pick it.`,
+    allies: 'Best teammates',
+    alliesLead: (n) => `Heroes that win together with ${n} more than both usually win.`,
+    lanes: 'Lane partners',
+    lanesLead: (n, pos, avg) => `With whom ${n} as ${pos} wins the lane most often. Usually it wins ${avg}% of its lanes; the number is how much more with this partner.`,
+    build: 'Usual build',
+    buildLead: (pos, rank, m) => `As ${pos}, ${rank}, ${m} matches.`,
+    start: 'Starting items', boots: 'Boots', core: 'Core items', late: 'Situational', skills: 'Skill order (maxed first)', talents: 'Talents',
+    fullBuild: 'Full build for your rank and the enemy draft',
+    similar: (pos) => `Other heroes for ${pos}`,
+    adv: 'advantage', wr: 'win rate', vs: 'vs', with: 'together', lanesWon: 'lanes won',
+    min: (m) => `${m} min`,
+    na: 'Too few games at this rank.',
+    faq: 'Questions',
+    qCounter: (n, p) => `Who counters ${n} in Dota 2 ${p}?`,
+    aCounter: (n, l) => `The heroes that do best against ${n} relative to their usual win rate: ${l}.`,
+    qGood: (n) => `Who is ${n} good against?`,
+    aGood: (n, l) => `${n} beats these heroes more often than expected: ${l}.`,
+    qPos: (n) => `What position does ${n} play?`,
+    aPos: (n, l) => `${n} is played as ${l}.`,
+    qWr: (n, p) => `What is ${n}'s win rate in ${p}?`,
+    aWr: (n, wr, g, curve) => `${wr}% over ${g} recent matches of all ranks. ${curve}`,
+    back: 'All heroes',
+  },
+  ru: {
+    title: (n, p) => `${n}: контрпики, сборка и винрейт (${p}) — LastPick`,
+    desc: (n, p, wr, pos, c) => `${n} в Dota 2 ${p}: винрейт ${wr}%, чаще всего ${pos}. Контрят: ${c}. Контрпики по рангам, лучшие союзники, напарники по линии и сборка — каждый день.`,
+    h1: (n) => `${n}: контрпики, сборка и винрейт`,
+    lead: (n, wr, g, pick, tier, pos) => `${n} выигрывает ${wr}% из ${g} свежих матчей, его берут в ${pick}% игр — ${tier}-тир как ${pos}.`,
+    curveUp: (n, d) => `Сильнее с ростом ранга: на Божестве–Титане побеждает на ${d} п.п. чаще, чем на Рекруте–Страже.`,
+    curveDown: (n, d) => `Сильнее всего на низких рангах: на Божестве–Титане побеждает на ${d} п.п. реже, чем на Рекруте–Страже.`,
+    curveFlat: 'Побеждает примерно одинаково на всех рангах.',
+    counterBtn: (n) => `Контрпик к герою ${n}`,
+    buildBtn: (n) => `Драфт с героем ${n}`,
+    positions: 'Позиции',
+    posLead: 'Доля игр героя на каждой позиции и его винрейт там.',
+    byRank: 'Винрейт по рангам',
+    byRankLead: 'Один и тот же герой на четырёх группах рангов: где он сильнее — внизу или наверху.',
+    counters: (n) => `Кто контрит героя ${n}`,
+    countersLead: (n) => `Герои, которые обыгрывают героя ${n} чаще, чем предсказывают их обычные винрейты. Преимущество в процентных пунктах; переключи ранг — контрпики меняются вместе с ним.`,
+    victims: (n) => `Кого контрит ${n}`,
+    victimsLead: (n) => `Герои, которых ${n} обыгрывает чаще ожидаемого — удачный момент его взять.`,
+    allies: 'Лучшие союзники',
+    alliesLead: (n) => `Герои, с которыми ${n} побеждает чаще, чем оба обычно.`,
+    lanes: 'Напарники по линии',
+    lanesLead: (n, pos, avg) => `С кем ${n} (${pos}) чаще всего выигрывает линию. Обычно он выигрывает ${avg}% линий; число — на сколько больше с этим напарником.`,
+    build: 'Популярная сборка',
+    buildLead: (pos, rank, m) => `${pos}, ${rank}, ${m} матчей.`,
+    start: 'Стартовые предметы', boots: 'Сапоги', core: 'Основные предметы', late: 'По ситуации', skills: 'Порядок навыков (что качают первым)', talents: 'Таланты',
+    fullBuild: 'Полная сборка под твой ранг и вражеский драфт',
+    similar: (pos) => `Другие герои: ${pos}`,
+    adv: 'преимущество', wr: 'винрейт', vs: 'против', with: 'вместе', lanesWon: 'линий выиграно',
+    min: (m) => `${m} мин`,
+    na: 'На этом ранге слишком мало игр.',
+    faq: 'Вопросы',
+    qCounter: (n, p) => `Кто контрит героя ${n} в Dota 2 ${p}?`,
+    aCounter: (n, l) => `Лучше всех против героя ${n} с учётом их обычного винрейта играют: ${l}.`,
+    qGood: (n) => `Против кого хорош ${n}?`,
+    aGood: (n, l) => `${n} обыгрывает этих героев чаще ожидаемого: ${l}.`,
+    qPos: (n) => `На какой позиции играет ${n}?`,
+    aPos: (n, l) => `Позиции героя ${n}: ${l}.`,
+    qWr: (n, p) => `Какой винрейт у героя ${n} в ${p}?`,
+    aWr: (n, wr, g, curve) => `${wr}% по ${g} свежим матчам всех рангов. ${curve}`,
+    back: 'Все герои',
+  },
+};
+
+function pairList(model, lang, rows, kind) {
+  const c = HCOPY[lang];
+  if (!rows.length) return `<p class="dim">${esc(c.na)}</p>`;
+  const max = Math.max(...rows.map((x) => x.adv), 1);
+  return `<ol class="pairs">${rows.map((x) => {
+    const h = model.byId.get(x.id);
+    const sub = kind === 'lane' ? `${fmt(lang, x.share)}% ${c.lanesWon} · ${num(lang, x.n)}` : `${fmt(lang, x.wr)}% ${kind === 'ally' ? c.with : c.wr} · ${esc(TEXT[lang].games(num(lang, x.g)))}`;
+    return `<li><a href="${pageUrl(heroPath(h), lang)}">${portrait(h, 56)}<span class="who"><span class="nm">${esc(heroName(h, lang))}</span><span class="sub">${sub}</span></span><span class="adv"><b>${signed(lang, x.adv)}</b><span class="bar"><i style="width:${Math.round((x.adv / max) * 100)}%"></i></span></span></a></li>`;
+  }).join('')}</ol>`;
+}
+
+/** Rank tabs over prerendered lists (each rank's list is in the HTML; the script only shows one). */
+function rankTabs(model, lang, id, lists, kind) {
+  const t = TEXT[lang];
+  return `<div class="tabs" data-tabs="${id}"><div class="seg">${RANKS.map((r) => `<button type="button" data-v="${r}" aria-pressed="${r === 'ALL'}">${esc(r === 'ALL' ? t.rank.ALL : t.rankShort[r])}</button>`).join('')}</div>
+${RANKS.map((r) => `<div data-panel="${r}"${r === 'ALL' ? '' : ' hidden'}>${pairList(model, lang, lists[r], kind)}</div>`).join('\n')}</div>`;
+}
+
+const itemIcon = (x, note) => `<span class="item"><img src="${CDN}/items/${esc(x.key)}.png" alt="" width="44" height="32" loading="lazy" decoding="async" /><span><span class="nm">${esc(x.name)}${x.q > 1 ? ` ×${x.q}` : ''}</span><span class="sub">${note}</span></span></span>`;
+
+export function renderHeroPage(model, id, lang) {
+  const m = heroModel(model, id);
+  const h = m.hero;
+  const t = TEXT[lang], c = HCOPY[lang];
+  const n = heroName(h, lang);
+  const nFull = lang === 'ru' && h.ru !== h.name ? `${h.ru} (${h.name})` : h.name;
+  const patch = model.patch;
+  const posName = t.posLong[m.pos];
+  const curveText = m.trend == null ? c.curveFlat : m.trend >= TREND ? c.curveUp(n, fmt(lang, m.trend)) : m.trend <= -TREND ? c.curveDown(n, fmt(lang, -m.trend)) : c.curveFlat;
+  const join = lang === 'ru' ? listRu : list;
+  const topCounters = m.counters.ALL.slice(0, 3).map((x) => heroName(model.byId.get(x.id), lang));
+  const topVictims = m.victims.ALL.slice(0, 5).map((x) => `${heroName(model.byId.get(x.id), lang)} (${signed(lang, x.adv)})`);
+  const slug = heroPath(h);
+  const title = c.title(lang === 'ru' ? h.ru : h.name, patch);
+  const description = c.desc(n, patch, fmt(lang, m.wr), t.pos[m.pos].toLowerCase(), join(topCounters) || '—');
+  const counterHref = appLink(`/?enemy=${h.id}`, lang);
+  const draftHref = appLink(`/?hero=${h.id}&pos=${m.pos}`, lang);
+
+  const posRows = m.positions.filter((p) => p.share >= 0.02).sort((a, b) => b.g - a.g);
+  const posHtml = `<div class="bars">${posRows.map((p) => `<div class="brow"><span class="lbl">${esc(t.pos[p.p])}</span><span class="track"><i style="width:${Math.round(p.share * 100)}%"></i></span><span class="val">${Math.round(p.share * 100)}%</span><span class="val ${p.wr >= 50 ? 'pos' : 'neg'}">${fmt(lang, p.wr)}%</span></div>`).join('')}</div>`;
+  const wrs = m.brackets.filter((b) => b.wr != null).map((b) => b.wr);
+  const lo = Math.min(...wrs, 48) - 1, hi = Math.max(...wrs, 52) + 1;
+  const rankHtml = `<div class="ranks">${m.brackets.map((b) => `<div class="rk"><span class="col"><i class="${b.wr >= 50 ? 'pos' : 'neg'}" style="height:${b.wr == null ? 0 : Math.round(((b.wr - lo) / (hi - lo)) * 100)}%"></i></span><b class="${b.wr >= 50 ? 'pos' : 'neg'}">${b.wr == null ? '—' : `${fmt(lang, b.wr)}%`}</b><span class="lbl">${esc(t.rank[b.b])}</span><span class="sub">${esc(t.games(num(lang, b.g)))}</span></div>`).join('')}</div><p class="verdict">${esc(curveText)}</p>`;
+
+  const b = m.build;
+  const buildHtml = b ? `<section><h2>${esc(c.build)}</h2><p>${esc(c.buildLead(t.pos[m.pos], t.rank[b.rank], num(lang, b.m)))}</p>
+${b.start.length ? `<h3>${esc(c.start)}</h3><div class="items">${b.start.map((x) => itemIcon(x, `${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
+${b.boots.length ? `<h3>${esc(c.boots)}</h3><div class="items">${b.boots.map((x) => itemIcon(x, `${c.min(x.min)} · ${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
+${b.core.length ? `<h3>${esc(c.core)}</h3><div class="items seq">${b.core.map((x) => itemIcon(x, `~${c.min(x.min)} · ${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
+${b.late.length ? `<h3>${esc(c.late)}</h3><div class="items">${b.late.map((x) => itemIcon(x, `${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
+${b.skills.length ? `<h3>${esc(c.skills)}</h3><div class="items seq">${b.skills.map((x) => `<span class="item"><img src="${CDN}/abilities/${esc(x.key)}.png" alt="" width="32" height="32" loading="lazy" decoding="async" /><span><span class="nm">${esc(lang === 'ru' && x.ru ? x.ru : x.en)}</span><span class="sub">${lang === 'ru' ? `к ${x.lvl} ур.` : `by level ${x.lvl}`}</span></span></span>`).join('')}</div>` : ''}
+${b.talents.length ? `<h3>${esc(c.talents)}</h3><ul class="talents">${b.talents.map((x) => `<li><b>${x.lvl}</b><span>${esc(lang === 'ru' && x.ru ? x.ru : x.en)}</span>${x.pct != null ? `<span class="sub">${Math.round(x.pct * 100)}%</span>` : ''}</li>`).join('')}</ul>` : ''}
+<p class="more"><a href="${esc(draftHref)}">${esc(c.fullBuild)} →</a></p>
+</section>` : '';
+
+  const faq = [
+    ...(topCounters.length ? [[c.qCounter(n, patch), c.aCounter(n, join(m.counters.ALL.slice(0, 5).map((x) => `${heroName(model.byId.get(x.id), lang)} (${signed(lang, x.adv)})`)))]] : []),
+    ...(topVictims.length ? [[c.qGood(n), c.aGood(n, join(topVictims))]] : []),
+    [c.qPos(n), c.aPos(n, join((m.main.length ? m.main : [m.pos]).map((p) => `${t.posLong[p]} — ${Math.round(m.positions[p - 1].share * 100)}%`)))],
+    [c.qWr(n, patch), c.aWr(n, fmt(lang, m.wr), num(lang, m.g), curveText)],
+  ];
+
+  const body = `<main class="wrap wide">
+<nav class="crumbs" aria-label="breadcrumbs"><a href="${pageUrl('heroes', lang)}">← ${esc(c.back)}</a></nav>
+<div class="hero herohead">
+${portrait(h, 160, true)}
+<div>
+<p class="eyebrow">Dota 2 · ${esc(patch)} · ${esc(t.attr[h.attr] ?? '')} · ${esc(t.attack[h.attack] ?? '')}</p>
+<h1>${esc(c.h1(nFull))}</h1>
+<div class="stats">
+<span>${tierBadge(m.tier)}<small>${esc(t.pos[m.pos])}</small></span>
+<span><b class="${m.wr >= 50 ? 'pos' : 'neg'}">${fmt(lang, m.wr)}%</b><small>${esc(t.col.wr)}</small></span>
+<span><b>${fmt(lang, m.pick)}%</b><small>${esc(t.col.pick)}</small></span>
+<span><b>${num(lang, m.g)}</b><small>${esc(t.col.games)}</small></span>
+</div>
+</div>
+</div>
+<p class="lead">${esc(c.lead(n, fmt(lang, m.wr), num(lang, m.g), fmt(lang, m.pick), m.tier, posName))} ${esc(curveText)}</p>
+<p class="actions"><a class="btn" href="${esc(counterHref)}">${esc(c.counterBtn(n))}</a> <a class="btn ghost" href="${esc(draftHref)}">${esc(c.buildBtn(n))}</a></p>
+<div class="cols">
+<section><h2>${esc(c.counters(n))}</h2><p>${esc(c.countersLead(n))}</p>${rankTabs(model, lang, 'counters', m.counters, 'vs')}</section>
+<section><h2>${esc(c.victims(n))}</h2><p>${esc(c.victimsLead(n))}</p>${rankTabs(model, lang, 'victims', m.victims, 'vs')}</section>
+</div>
+<div class="cols">
+<section><h2>${esc(c.positions)}</h2><p>${esc(c.posLead)}</p>${posHtml}</section>
+<section><h2>${esc(c.byRank)}</h2><p>${esc(c.byRankLead)}</p>${rankHtml}</section>
+</div>
+<div class="cols">
+${m.allies.length ? `<section><h2>${esc(c.allies)}</h2><p>${esc(c.alliesLead(n))}</p>${pairList(model, lang, m.allies, 'ally')}</section>` : ''}
+${m.lanes?.rows.length ? `<section><h2>${esc(c.lanes)}</h2><p>${esc(c.lanesLead(n, t.pos[m.pos], fmt(lang, m.lanes.avg * 100)))}</p>${pairList(model, lang, m.lanes.rows, 'lane')}</section>` : ''}
+</div>
+${buildHtml}
+<section><h2>${esc(c.similar(t.pos[m.pos]))}</h2><div class="hgrid">${m.similar.map((sid) => { const x = model.view('ALL', m.pos).find((y) => y.id === sid); return heroCard(model, lang, sid, `${tierBadge(x.tier)} ${fmt(lang, x.wr)}%`); }).join('')}</div>
+<p class="more"><a href="${pageUrl('heroes', lang)}?pos=${m.pos}">${esc(c.back)} →</a></p></section>
+<section><h2>${esc(c.faq)}</h2><dl class="faq">${faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl></section>
+<div class="cta"><p>${esc(c.counterBtn(n))}</p><a class="btn" href="${esc(counterHref)}">${esc(COPY[lang].ctaBtn)}</a></div>
+</main>`;
+
+  const script = `<script>
+document.querySelectorAll('[data-tabs]').forEach(function (box) {
+  box.querySelectorAll('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.getAttribute('data-v');
+      box.querySelectorAll('.seg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      box.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== v; });
+    });
+  });
+});
+</script>`;
+
+  const url = absUrl(slug, lang);
+  const ld = [
+    { '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url, inLanguage: lang, dateModified: model.generatedAt, isPartOf: { '@type': 'WebSite', name: 'LastPick', url: `${SITE}/` } },
+    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'LastPick', item: absUrl(null, lang) },
+      { '@type': 'ListItem', position: 2, name: t.heroes, item: absUrl('heroes', lang) },
+      { '@type': 'ListItem', position: 3, name: n, item: url },
+    ] },
+    { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+  ];
+  return frame({
+    lang, slug, section: 'heroes', title, description, ld, body, script,
+    image: `${CDN}/heroes/${h.key}.png`, imageAlt: n,
+    extraHead: `<link rel="preload" as="image" href="/heroes/${esc(h.key)}.webp" />`,
+  });
+}
+
+/** Every hero page's slug (for the sitemap and vercel.json's rewrite). */
+export const heroSlugs = (model) => model.heroes.map(heroPath);

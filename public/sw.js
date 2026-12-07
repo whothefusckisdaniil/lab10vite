@@ -1,5 +1,6 @@
 /* LASTPICK service worker: works offline during the pick phase.
- *  - pages: network first, cached shell when offline;
+ *  - pages: network first, the cached app shell when offline (only the app's
+ *    own page is stored as the shell, never a static page);
  *  - /data/*.json: network first (refreshed daily), cache when offline;
  *  - hashed assets, portraits, medals, icons, fonts: cache first.
  * Bump VERSION to drop old caches. */
@@ -18,11 +19,11 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-async function networkFirst(request, fallbackUrl) {
+async function networkFirst(request, fallbackUrl, store = true) {
   const cache = await caches.open(VERSION);
   try {
     const res = await fetch(request);
-    if (res.ok) cache.put(fallbackUrl ?? request, res.clone());
+    if (res.ok && store) cache.put(fallbackUrl ?? request, res.clone());
     return res;
   } catch (e) {
     const hit = await cache.match(fallbackUrl ?? request, { ignoreSearch: !!fallbackUrl });
@@ -48,7 +49,8 @@ self.addEventListener('fetch', (event) => {
   // sign-in and synced settings always go straight to the server
   if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
   if (req.mode === 'navigate') {
-    event.respondWith(networkFirst(req, '/'));
+    // only the app's own page is the offline shell: a hero or tool page (static HTML) must not replace it
+    event.respondWith(networkFirst(req, '/', url.pathname === '/' || url.pathname === '/ru/'));
     return;
   }
   if (url.origin === self.location.origin) {

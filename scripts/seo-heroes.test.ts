@@ -1,0 +1,80 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+// @ts-expect-error a plain .mjs script
+import { heroSlug, heroSlugs, loadHeroData, metaRows, parseRuNames, renderHeroesIndex, renderHeroPage } from './seo/heroes.mjs';
+// @ts-expect-error a plain .mjs script
+import { sitemap } from './seo/render.mjs';
+
+const model = loadHeroData(process.cwd());
+const tag = (page: string, re: RegExp) => re.exec(page)?.[1];
+const lds = (page: string) => [...page.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)].map((m) => JSON.parse(m[1]));
+
+describe('hero pages', () => {
+  it('every hero has a unique, URL-safe slug and a Russian name', () => {
+    const slugs = model.heroes.map((h: { slug: string }) => h.slug);
+    expect(model.heroes.length).toBeGreaterThan(120);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    for (const s of slugs) expect(s).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+    expect(heroSlug("Nature's Prophet")).toBe('natures-prophet');
+    expect(model.heroes.filter((h: { ru: string; name: string }) => h.ru === h.name).length).toBeLessThan(3);
+    expect(parseRuNames("  x_y: { ru: 'Ки\\'на', aliases: [] },")).toEqual({ x_y: "Ки'на" });
+  });
+
+  it('meta rows: every hero at all positions, a role lists only its players, tiers by share', () => {
+    const all = metaRows(model.raw.roles, model.ids, 'ALL', 'all');
+    expect(all).toHaveLength(model.heroes.length);
+    const tiers = Object.fromEntries(['S', 'A', 'B', 'C', 'D'].map((t) => [t, all.filter((x: { tier: string }) => x.tier === t).length]));
+    expect(tiers.S).toBeGreaterThan(5);
+    expect(tiers.S).toBeLessThan(tiers.B);
+    const mid = metaRows(model.raw.roles, model.ids, 'DIVINE_IMMORTAL', '2');
+    expect(mid.length).toBeGreaterThan(15);
+    expect(mid.length).toBeLessThan(model.heroes.length);
+    for (const x of mid) expect(x.wr).toBeGreaterThan(0);
+  });
+
+  for (const lang of ['en', 'ru'] as const) {
+    it(`${lang}: the meta page — head, table, a working script`, () => {
+      const page = renderHeroesIndex(model, lang);
+      const base = lang === 'ru' ? 'https://lastpick.pro/ru/heroes' : 'https://lastpick.pro/heroes';
+      expect(tag(page, /<link rel="canonical" href="([^"]+)"/)).toBe(base);
+      expect(page.match(/<title>/g)).toHaveLength(1);
+      expect(page.match(/<h1>/g)).toHaveLength(1);
+      expect(page.match(/<tbody>[\s\S]*?<\/tbody>/)![0].match(/<tr data-id=/g)).toHaveLength(model.heroes.length);
+      expect(lds(page).map((x) => x['@type'])).toEqual(['WebPage', 'BreadcrumbList', 'ItemList', 'FAQPage']);
+      // the inline script parses, and its data is valid JSON
+      const script = page.match(/<script>\n([\s\S]*?)<\/script>/)![1];
+      expect(() => new Function(script)).not.toThrow();
+      JSON.parse(page.match(/<script type="application\/json" id="meta-data">([\s\S]*?)<\/script>/)![1]);
+    });
+
+    it(`${lang}: every hero page renders with its own head, counters and FAQ`, () => {
+      for (const h of model.heroes) {
+        const page = renderHeroPage(model, h.id, lang);
+        expect(tag(page, /<link rel="canonical" href="([^"]+)"/)).toBe(`https://lastpick.pro${lang === 'ru' ? '/ru' : ''}/heroes/${h.slug}`);
+        expect(tag(page, /hreflang="en" href="([^"]+)"/)).toBe(`https://lastpick.pro/heroes/${h.slug}`);
+        expect(page.match(/<h1>/g)).toHaveLength(1);
+        expect(tag(page, /<title>([^<]+)<\/title>/)!.length).toBeLessThanOrEqual(75);
+        expect(lds(page).map((x) => x['@type'])).toEqual(['WebPage', 'BreadcrumbList', 'FAQPage']);
+        expect(page).toContain(`?enemy=${h.id}`);
+        expect(page.match(/data-panel=/g)).toHaveLength(10);
+        expect(page).not.toMatch(/NaN|undefined|Infinity/);
+      }
+    });
+  }
+
+  it('the sitemap lists the meta page and every hero in both languages', () => {
+    const xml = sitemap(['heroes', ...heroSlugs(model)]);
+    expect(xml).toContain('<loc>https://lastpick.pro/heroes</loc>');
+    expect(xml).toContain('<loc>https://lastpick.pro/ru/heroes/pudge</loc>');
+  });
+
+  it('vercel.json serves the pages; asset caching does not catch them', () => {
+    const v = JSON.parse(readFileSync('vercel.json', 'utf8'));
+    const dest = (src: string) => v.rewrites.find((r: { source: string }) => r.source === src)?.destination;
+    expect(dest('/heroes')).toBe('/pages/en/heroes.html');
+    expect(dest('/ru/heroes/:slug')).toBe('/pages/ru/heroes/:slug.html');
+    const cache = v.headers.find((h: { source: string }) => h.source.startsWith('/(heroes|'));
+    expect(new RegExp(`^${cache.source}$`).test('/heroes/pudge')).toBe(false);
+    expect(new RegExp(`^${cache.source}$`).test('/heroes/pudge.webp')).toBe(true);
+  });
+});

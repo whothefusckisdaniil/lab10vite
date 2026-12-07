@@ -10,9 +10,9 @@ export const SLUGS = ['features', 'counter-picks', 'match-analysis', 'player-com
 
 export const UI = {
   en: {
-    nav: { home: 'Home', features: 'Features', 'counter-picks': 'Counter picks', 'match-analysis': 'Match analysis', 'player-comparison': 'Player comparison', 'player-stats': 'Player stats' },
+    nav: { home: 'Home', heroes: 'Dota 2 meta heroes', features: 'Features', 'counter-picks': 'Counter picks', 'match-analysis': 'Match analysis', 'player-comparison': 'Player comparison', 'player-stats': 'Player stats' },
     /** The header's short labels (the full ones are in the text and the footer). */
-    short: { features: 'Features', 'counter-picks': 'Counter picks', 'match-analysis': 'Match analysis', 'player-comparison': 'Comparison', 'player-stats': 'Player stats' },
+    short: { heroes: 'Heroes', features: 'Features', 'counter-picks': 'Counter picks', 'match-analysis': 'Match analysis', 'player-comparison': 'Comparison', 'player-stats': 'Player stats' },
     open: 'Open LastPick',
     openShort: 'Open',
     langSwitch: 'Русский',
@@ -25,8 +25,8 @@ export const UI = {
     about: 'About',
   },
   ru: {
-    nav: { home: 'Главная', features: 'Возможности', 'counter-picks': 'Контрпики', 'match-analysis': 'Анализ матча', 'player-comparison': 'Сравнение игроков', 'player-stats': 'Статистика игрока' },
-    short: { features: 'Возможности', 'counter-picks': 'Контрпики', 'match-analysis': 'Анализ матча', 'player-comparison': 'Сравнение', 'player-stats': 'Статистика' },
+    nav: { home: 'Главная', heroes: 'Мета-герои Dota 2', features: 'Возможности', 'counter-picks': 'Контрпики', 'match-analysis': 'Анализ матча', 'player-comparison': 'Сравнение игроков', 'player-stats': 'Статистика игрока' },
+    short: { heroes: 'Герои', features: 'Возможности', 'counter-picks': 'Контрпики', 'match-analysis': 'Анализ матча', 'player-comparison': 'Сравнение', 'player-stats': 'Статистика' },
     open: 'Открыть LastPick',
     openShort: 'Открыть',
     langSwitch: 'English',

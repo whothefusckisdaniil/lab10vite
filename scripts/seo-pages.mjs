@@ -14,6 +14,7 @@ import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { notFoundPage, renderLegal, renderPage, sitemap } from './seo/render.mjs';
 import { LEGAL_SLUGS } from './seo/legal.mjs';
 import { SLUGS } from './seo/content.mjs';
+import { heroSlugs, loadHeroData, renderHeroesIndex, renderHeroPage } from './seo/heroes.mjs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -27,7 +28,7 @@ export const SEO = {
     description: 'Analyze your Dota 2 matches, discover hero counters, compare players and improve your gameplay with LastPick.',
     h1: 'Your Personal Dota 2 Analytics Platform',
     lead: 'Counterpicks for every role and rank, match analysis with key moments, player comparison and profiles — from fresh public matches.',
-    links: [['Features', '/features'], ['Counter picks', '/counter-picks'], ['Match analysis', '/match-analysis'], ['Player comparison', '/player-comparison'], ['Player stats', '/player-stats'], ['Русская версия', '/ru/']],
+    links: [['Meta heroes', '/heroes'], ['Features', '/features'], ['Counter picks', '/counter-picks'], ['Match analysis', '/match-analysis'], ['Player comparison', '/player-comparison'], ['Player stats', '/player-stats'], ['Русская версия', '/ru/']],
   },
   ru: {
     locale: 'ru_RU',
@@ -35,7 +36,7 @@ export const SEO = {
     description: 'Анализируй матчи Dota 2, изучай статистику игроков, находи контрпики и улучшай свою игру с LastPick.',
     h1: 'Твой персональный помощник в Dota 2',
     lead: 'Контрпики под каждую роль и ранг, разбор матчей с ключевыми моментами, сравнение игроков и профили — по свежим публичным матчам.',
-    links: [['Возможности', '/ru/features'], ['Контрпики', '/ru/counter-picks'], ['Анализ матча', '/ru/match-analysis'], ['Сравнение игроков', '/ru/player-comparison'], ['Статистика игрока', '/ru/player-stats'], ['English version', '/']],
+    links: [['Мета-герои', '/ru/heroes'], ['Возможности', '/ru/features'], ['Контрпики', '/ru/counter-picks'], ['Анализ матча', '/ru/match-analysis'], ['Сравнение игроков', '/ru/player-comparison'], ['Статистика игрока', '/ru/player-stats'], ['English version', '/']],
   },
 };
 
@@ -129,9 +130,16 @@ async function main() {
     for (const slug of SLUGS) await writeFile(path.join(dist, 'pages', lang, `${slug}.html`), renderPage(slug, lang, shots));
     for (const slug of LEGAL_SLUGS) await writeFile(path.join(dist, 'pages', lang, `${slug}.html`), renderLegal(slug, lang));
   }
-  await writeFile(path.join(dist, 'sitemap.xml'), sitemap());
+  // the hero pages: the meta of the patch and one page per hero, from the dataset in public/
+  const model = loadHeroData(path.resolve(dist, '..'));
+  for (const lang of ['en', 'ru']) {
+    await mkdir(path.join(dist, 'pages', lang, 'heroes'), { recursive: true });
+    await writeFile(path.join(dist, 'pages', lang, 'heroes.html'), renderHeroesIndex(model, lang));
+    for (const h of model.heroes) await writeFile(path.join(dist, 'pages', lang, 'heroes', `${h.slug}.html`), renderHeroPage(model, h.id, lang));
+  }
+  await writeFile(path.join(dist, 'sitemap.xml'), sitemap(['heroes', ...heroSlugs(model)]));
   await writeFile(path.join(dist, '404.html'), notFoundPage());
-  console.log(`seo pages: dist/en.html, dist/ru.html, ${(SLUGS.length + LEGAL_SLUGS.length) * 2} public pages, sitemap.xml`);
+  console.log(`seo pages: dist/en.html, dist/ru.html, ${(SLUGS.length + LEGAL_SLUGS.length) * 2} public pages, ${(model.heroes.length + 1) * 2} hero pages, sitemap.xml`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main().catch((e) => { console.error(e.message); process.exit(1); });
