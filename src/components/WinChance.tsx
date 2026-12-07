@@ -5,6 +5,7 @@ import { WIN_SLOPE } from '../scoring/winChance';
 import { useI18n } from '../i18n';
 import { scoreTone } from './CandidateCard';
 import { HeroPortrait } from './HeroPortrait';
+import { SnowCap, Sparks, useSparkBurst } from '../season/NewYear';
 
 /** Edge points → approximate points of win chance (slope of the logistic at 50%). */
 const toChance = (edge: number) => edge * WIN_SLOPE * 25;
@@ -19,10 +20,12 @@ const SHOWN_PAIRS = 4;
  * the three parts opens its breakdown — the heroes, the 25 matchups, the
  * teammate pairs — and the breakdown adds up to the number on the tile.
  */
-export function WinChance({ data, heroById }: { data: WinChanceData | null; heroById: Map<number, Hero> }) {
+/** `festive`: the New Year look — snow on the card's edge, sparks when the chance goes over 60%. */
+export function WinChance({ data, heroById, festive = false }: { data: WinChanceData | null; heroById: Map<number, Hero>; festive?: boolean }) {
   const i18n = useI18n();
   const { t } = i18n;
   const [open, setOpen] = useState<Part | null>(null);
+  const burst = useSparkBurst(festive, data ? Math.round(data.chance * 100) : null);
   // the tables are still loading: the same card with placeholders, so nothing below moves when the numbers come
   if (!data) return <WinChanceLoading />;
   const you = Math.round(data.chance * 100);
@@ -33,7 +36,9 @@ export function WinChance({ data, heroById }: { data: WinChanceData | null; hero
     ['synergy', t('win.synergy'), toChance(data.synergy)],
   ];
   return (
-    <section className="panel fade-up mb-5 p-4" aria-labelledby="win-title">
+    <section className="panel fade-up relative mb-5 p-4" aria-labelledby="win-title">
+      {festive && <SnowCap />}
+      {festive && burst > 0 && <Sparks key={burst} />}
       <h2 id="win-title" className="label">{t('win.title')}</h2>
       <div className="mt-2 flex items-end justify-between gap-3">
         <div>

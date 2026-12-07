@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inNewYearSeason, newYearOn } from './season';
+import { inNewYearSeason, newYearOn, sparksAlways } from './season';
 
 const day = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12);
 
@@ -19,6 +19,9 @@ describe('New Year season', () => {
     expect(newYearOn('?ny=0', day(2026, 12, 20))).toBe(false);
     expect(newYearOn('', day(2026, 12, 20))).toBe(true);
     expect(newYearOn('?match=1', day(2026, 7, 1))).toBe(false);
+    expect(newYearOn('?ny=fx', day(2026, 7, 1))).toBe(true);
+    expect(sparksAlways('?ny=fx')).toBe(true);
+    expect(sparksAlways('?ny=1')).toBe(false);
   });
 
 });

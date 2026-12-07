@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
-import { newYearOn } from './season';
+import { newYearOn, sparksAlways } from './season';
 
 /** Whether the New Year look is on for this visit (the season, or ?ny=1 / ?ny=0). */
 export function useNewYear(): boolean {
@@ -137,4 +137,84 @@ function SnowflakeIcon() {
       <path d="M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5M3.3 9.7l3.4.9-.9 3.4M20.7 14.3l-3.4-.9.9-3.4M3.3 14.3l3.4-.9-.9-3.4M20.7 9.7l-3.4.9.9 3.4" />
     </svg>
   );
+}
+
+/** Snow piled along the top edge of a card (the win-chance card). The card needs `relative`. */
+export function SnowCap() {
+  return (
+    <svg className="ny-cap" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="ny-cap-g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#FFFFFF" />
+          <stop offset="1" stopColor="#CFE2F7" />
+        </linearGradient>
+      </defs>
+      <path d="M0 9C10 2 22 3 30 6C40 1 58 2 66 6C78 0 96 2 104 5C118 1 132 3 140 6C152 1 170 2 178 5C188 2 196 4 200 8L200 12C160 10 140 13 100 11C60 13 40 10 0 12Z" fill="url(#ny-cap-g)" />
+    </svg>
+  );
+}
+
+const SPARK_COLORS = ['#FFB43A', '#FFC857', '#6FB7FF', '#3DDC97', '#FF6B6B', '#EAF4FF'];
+
+/**
+ * A short burst of sparks over the card (about two seconds, then gone): three
+ * small fireworks in the site's colours. Nothing for people who asked for less motion.
+ */
+export function Sparks() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas || reducedMotion()) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    type P = { x: number; y: number; vx: number; vy: number; life: number; age: number; r: number; c: string; delay: number };
+    const ps: P[] = [];
+    [[0.3, 0.32, 0], [0.7, 0.26, 0.22], [0.5, 0.42, 0.45]].forEach(([fx, fy, delay]) => {
+      for (let i = 0; i < 34; i++) {
+        const a = (i / 34) * Math.PI * 2 + Math.random() * 0.2;
+        const v = 70 + Math.random() * 110;
+        ps.push({ x: w * fx, y: h * fy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.8 + Math.random() * 0.5, age: 0, r: 1.3 + Math.random() * 1.3, c: SPARK_COLORS[(Math.random() * SPARK_COLORS.length) | 0], delay });
+      }
+    });
+    let raf = 0, last = 0, t = 0;
+    const frame = (now: number) => {
+      const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+      last = now; t += dt;
+      ctx.clearRect(0, 0, w, h);
+      let alive = false;
+      for (const p of ps) {
+        if (t < p.delay) { alive = true; continue; }
+        p.age += dt;
+        if (p.age > p.life) continue;
+        alive = true;
+        p.vy += 160 * dt; p.vx *= 0.985; p.vy *= 0.985;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        ctx.globalAlpha = Math.max(0, 1 - p.age / p.life);
+        ctx.fillStyle = p.c;
+        ctx.shadowColor = p.c; ctx.shadowBlur = 6;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      if (alive) raf = requestAnimationFrame(frame); else ctx.clearRect(0, 0, w, h);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} className="ny-sparks" aria-hidden="true" />;
+}
+
+/** Whether to fire the sparks: each time the chance rises above `over` (and on first show when it already is). */
+export function useSparkBurst(on: boolean, value: number | null, limit = 60): number {
+  const over = typeof window !== 'undefined' && sparksAlways(window.location.search) ? -1 : limit;
+  const [burst, setBurst] = useState(0);
+  const prev = useRef<number | null>(null);
+  useEffect(() => {
+    if (value == null) return;
+    if (on && value > over && (prev.current == null || prev.current <= over)) setBurst((b) => b + 1);
+    prev.current = value;
+  }, [on, value, over]);
+  return burst;
 }

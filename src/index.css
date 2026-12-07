@@ -1190,3 +1190,21 @@ html.ny .bg-glow.b {
 @media (prefers-reduced-motion: reduce) {
   .ny-garland i { animation: none; }
 }
+.ny-cap {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: -7px;
+  width: calc(100% - 28px);
+  height: 12px;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+.ny-sparks {
+  position: absolute;
+  inset: -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  pointer-events: none;
+  z-index: 3;
+}
