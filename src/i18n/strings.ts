@@ -209,7 +209,7 @@ const en = {
 
   'title.base': 'LastPick — Dota 2 Stats, Match Analysis & Draft Assistant',
   'seo.h1': 'Your Personal Dota 2 Analytics Platform',
-  'seo.lead': 'Counterpicks for every role and rank, match analysis with key moments, player comparison and profiles — from fresh public matches.',
+  'seo.lead': 'Counterpicks for every role and rank, match analysis with key moments, comparing players within a match, and profiles — from fresh public matches.',
   'title.draft': 'Counters to {names} — LASTPICK',
 
   'app.slogan': 'Win the draft before the game starts',
@@ -1613,7 +1613,7 @@ const ru: Record<StringKey, string> = {
 
   'title.base': 'LastPick — Статистика Dota 2, анализ матчей и контрпики',
   'seo.h1': 'Твой персональный помощник в Dota 2',
-  'seo.lead': 'Контрпики под каждую роль и ранг, разбор матчей с ключевыми моментами, сравнение игроков и профили — по свежим публичным матчам.',
+  'seo.lead': 'Контрпики под каждую роль и ранг, разбор матчей с ключевыми моментами, сравнение игроков внутри матча и профили — по свежим публичным матчам.',
   'title.draft': 'Контрпики против {names} — LASTPICK',
 
   'app.slogan': 'Выиграй драфт до того, как начнётся игра',

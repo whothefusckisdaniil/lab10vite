@@ -29,7 +29,7 @@ export const SEO = {
     description: 'Analyze your Dota 2 matches, discover hero counters, compare players and improve your gameplay with LastPick.',
     h1: 'Your Personal Dota 2 Analytics Platform',
     lead: 'Counterpicks for every role and rank, match analysis with key moments, player comparison and profiles — from fresh public matches.',
-    links: [['Meta heroes', '/heroes'], ['Features', '/features'], ['Counter picks', '/counter-picks'], ['Match analysis', '/match-analysis'], ['Player comparison', '/player-comparison'], ['Player stats', '/player-stats'], ['Русская версия', '/ru/']],
+    links: [['Meta heroes', '/heroes'], ['Features', '/features'], ['Counter picks', '/counter-picks'], ['Match analysis', '/match-analysis'], ['Match player comparison', '/player-comparison'], ['Player stats', '/player-stats'], ['Русская версия', '/ru/']],
   },
   ru: {
     locale: 'ru_RU',
@@ -37,7 +37,7 @@ export const SEO = {
     description: 'Контрпики в Dota 2 против всей вражеской пятёрки, шанс на победу драфта, мета патча и разбор твоих матчей. Бесплатно и без регистрации.',
     h1: 'Твой персональный помощник в Dota 2',
     lead: 'Контрпики против всей вражеской команды под твою роль и ранг, шанс на победу драфта, мета патча и разбор матчей — по свежим публичным матчам.',
-    links: [['Мета-герои', '/ru/heroes'], ['Возможности', '/ru/features'], ['Контрпики', '/ru/counter-picks'], ['Анализ матча', '/ru/match-analysis'], ['Сравнение игроков', '/ru/player-comparison'], ['Статистика игрока', '/ru/player-stats'], ['English version', '/']],
+    links: [['Мета-герои', '/ru/heroes'], ['Возможности', '/ru/features'], ['Контрпики', '/ru/counter-picks'], ['Анализ матча', '/ru/match-analysis'], ['Сравнение игроков матча', '/ru/player-comparison'], ['Статистика игрока', '/ru/player-stats'], ['English version', '/']],
   },
 };
 

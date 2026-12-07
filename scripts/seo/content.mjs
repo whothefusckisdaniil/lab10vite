@@ -10,9 +10,9 @@ export const SLUGS = ['features', 'counter-picks', 'match-analysis', 'player-com
 
 export const UI = {
   en: {
-    nav: { home: 'Home', methodology: 'Methodology', heroes: 'Dota 2 meta heroes', features: 'Features', 'counter-picks': 'Counter picks', 'match-analysis': 'Match analysis', 'player-comparison': 'Player comparison', 'player-stats': 'Player stats' },
+    nav: { home: 'Home', methodology: 'Methodology', heroes: 'Dota 2 meta heroes', features: 'Features', 'counter-picks': 'Counter picks', 'match-analysis': 'Match analysis', 'player-comparison': 'Match player comparison', 'player-stats': 'Player stats' },
     /** The header's short labels (the full ones are in the text and the footer). */
-    short: { heroes: 'Heroes', features: 'Features', 'counter-picks': 'Counter picks', 'match-analysis': 'Match analysis', 'player-comparison': 'Comparison', 'player-stats': 'Player stats' },
+    short: { heroes: 'Heroes', features: 'Features', 'counter-picks': 'Counter picks', 'match-analysis': 'Match analysis', 'player-comparison': 'Players in a match', 'player-stats': 'Player stats' },
     open: 'Open LastPick',
     openShort: 'Open',
     langSwitch: 'Русский',
@@ -25,8 +25,8 @@ export const UI = {
     about: 'About',
   },
   ru: {
-    nav: { home: 'Главная', methodology: 'Методология', heroes: 'Мета-герои Dota 2', features: 'Возможности', 'counter-picks': 'Контрпики', 'match-analysis': 'Анализ матча', 'player-comparison': 'Сравнение игроков', 'player-stats': 'Статистика игрока' },
-    short: { heroes: 'Герои', features: 'Возможности', 'counter-picks': 'Контрпики', 'match-analysis': 'Анализ матча', 'player-comparison': 'Сравнение', 'player-stats': 'Статистика' },
+    nav: { home: 'Главная', methodology: 'Методология', heroes: 'Мета-герои Dota 2', features: 'Возможности', 'counter-picks': 'Контрпики', 'match-analysis': 'Анализ матча', 'player-comparison': 'Сравнение игроков матча', 'player-stats': 'Статистика игрока' },
+    short: { heroes: 'Герои', features: 'Возможности', 'counter-picks': 'Контрпики', 'match-analysis': 'Анализ матча', 'player-comparison': 'Игроки матча', 'player-stats': 'Статистика' },
     open: 'Открыть LastPick',
     openShort: 'Открыть',
     langSwitch: 'English',
@@ -175,12 +175,12 @@ export const PAGES = {
 
   'player-comparison': {
     en: {
-      title: 'Dota 2 Player Comparison — Gold, XP & Items by Minute | LastPick',
+      title: 'Compare Players in a Dota 2 Match — Gold, XP & Items by Minute',
       description: 'Compare two Dota 2 players of the same match at 10, 20 and 30 minutes: gold, experience, last hits, kills, item timings and who was ahead when.',
       h1: 'Compare two players of a Dota 2 match',
       lead: 'Not only who had more net worth at the end — how the game between two players developed: who started better, when the lead changed hands, who got a key item sooner.',
       cta: { label: 'Open a match to compare', href: '/?match' },
-      shot: { file: 'compare', alt: 'Player comparison: two players, the moment selector and the lead chart' },
+      shot: { file: 'compare', alt: 'Comparing two players of one match: the moment selector and the lead chart' },
       sections: [
         { h: 'What you can compare', list: ['Any two of the ten players — your lane opponent, the two carries, or two teammates.', 'Gold earned, gold and experience per minute, last hits, denies, kills, deaths and buybacks at 10, 20 and 30 minutes and at the end.', 'Who was ahead by gold, experience or last hits minute by minute, and every lead change — with the key moments that coincided with it.', 'Key item timings side by side.', 'A few plain findings, for example who had the better start or who got a shared item sooner.'] },
         { h: 'Only real numbers', p: ['A value at a minute comes from the replay\'s per-minute record or from events logged up to that minute. Numbers that exist only as match totals — net worth, damage, assists — are shown at the end only and are never spread over time. A checkpoint the game did not reach is switched off, not filled in.', 'There is no overall “who is better” score: a carry and a support play different games, so LastPick compares, it does not rate.'] },
@@ -193,12 +193,12 @@ export const PAGES = {
       related: ['match-analysis', 'player-stats', 'counter-picks'],
     },
     ru: {
-      title: 'Сравнение игроков Dota 2 — золото, опыт и предметы по минутам | LastPick',
+      title: 'Сравнение игроков матча Dota 2 — золото, опыт и предметы по минутам',
       description: 'Сравните двух игроков одного матча Dota 2 на 10, 20 и 30 минутах: золото, опыт, добивания, убийства, тайминги предметов и кто когда был впереди.',
       h1: 'Сравнение двух игроков матча Dota 2',
       lead: 'Не только у кого больше нетворс в конце — а как развивалось противостояние двух игроков: кто лучше начал, когда лидерство перешло, кто раньше собрал ключевой предмет.',
       cta: { label: 'Открыть матч для сравнения', href: '/?match' },
-      shot: { file: 'compare', alt: 'Сравнение игроков: два игрока, выбор момента и график лидерства' },
+      shot: { file: 'compare', alt: 'Сравнение двух игроков одного матча: выбор момента и график лидерства' },
       sections: [
         { h: 'Что можно сравнить', list: ['Любых двух из десяти игроков — соперника по линии, двух керри или двух союзников.', 'Заработанное золото, золото и опыт в минуту, добивания, денаи, убийства, смерти и выкупы на 10, 20 и 30 минутах и в конце.', 'Кто был впереди по золоту, опыту или добиваниям поминутно, и каждую смену лидера — с ключевыми моментами, которые с ней совпали.', 'Тайминги ключевых предметов рядом.', 'Несколько простых выводов: например, кто лучше начал или кто раньше собрал общий предмет.'] },
         { h: 'Только настоящие цифры', p: ['Значение на минуте берётся из поминутной записи реплея или из событий до этой минуты. Цифры, которые есть только итогом матча, — нетворс, урон, помощь — показываются только в конце и никогда не размазываются по времени. Отметка, до которой игра не дошла, отключается, а не заполняется.', 'Общего балла «кто лучше» нет: керри и саппорт играют в разные игры, поэтому LastPick сравнивает, а не оценивает.'] },
