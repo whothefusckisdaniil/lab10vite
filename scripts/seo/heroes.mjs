@@ -554,7 +554,7 @@ const HCOPY = {
     lanes: 'Lane partners',
     lanesLead: (n, pos, avg) => `With whom ${n} as ${pos} wins the lane most often. Usually it wins ${avg}% of its lanes; the number is how much more with this partner.`,
     build: 'Usual build',
-    buildLead: (pos, rank, m) => `As ${pos}, ${rank}, ${m} matches.`,
+    buildLead: (pos, m) => `As ${pos}, ${m} matches.`,
     start: 'Starting items', boots: 'Boots', core: 'Core items', late: 'Situational', skills: 'Skill order (maxed first)', talents: 'Talents',
     fullBuild: 'Full build for your rank and the enemy draft',
     similar: (pos) => `Other heroes for ${pos}`,
@@ -595,7 +595,7 @@ const HCOPY = {
     lanes: 'Напарники по линии',
     lanesLead: (n, pos, avg) => `С кем ${n} (${pos}) чаще всего выигрывает линию. Обычно он выигрывает ${avg}% линий; число — на сколько больше с этим напарником.`,
     build: 'Популярная сборка',
-    buildLead: (pos, rank, m) => `${pos}, ${rank}, ${m} матчей.`,
+    buildLead: (pos, m) => `${pos}, ${m} матчей.`,
     start: 'Стартовые предметы', boots: 'Сапоги', core: 'Основные предметы', late: 'По ситуации', skills: 'Порядок навыков (что качают первым)', talents: 'Таланты',
     fullBuild: 'Полная сборка под твой ранг и вражеский драфт',
     similar: (pos) => `Другие герои: ${pos}`,
@@ -673,7 +673,7 @@ export function renderHeroPage(model, id, lang) {
   const rankHtml = `<div class="ranks">${m.brackets.map((b) => `<div class="rk"><span class="col"><i class="${b.wr >= 50 ? 'pos' : 'neg'}" style="height:${b.wr == null ? 0 : Math.round(((b.wr - lo) / (hi - lo)) * 100)}%"></i></span><b class="${b.wr >= 50 ? 'pos' : 'neg'}">${b.wr == null ? '—' : `${fmt(lang, b.wr)}%`}</b><span class="lbl">${esc(t.rank[b.b])}</span><span class="sub">${esc(t.games(num(lang, b.g)))}</span></div>`).join('')}</div><p class="verdict">${esc(curveText)}</p>`;
 
   const b = m.build;
-  const buildHtml = b ? `<section><h2>${esc(c.build)}</h2><p>${esc(c.buildLead(t.pos[m.pos], t.rank[b.rank], num(lang, b.m)))}</p>
+  const buildHtml = b ? `<section><h2>${esc(c.build)}</h2><p>${esc(c.buildLead(t.pos[m.pos], num(lang, b.m)))}</p>
 ${b.start.length ? `<h3>${esc(c.start)}</h3><div class="items">${b.start.map((x) => itemIcon(x, `${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
 ${b.boots.length ? `<h3>${esc(c.boots)}</h3><div class="items">${b.boots.map((x) => itemIcon(x, `${c.min(x.min)} · ${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}
 ${b.core.length ? `<h3>${esc(c.core)}</h3><div class="items seq">${b.core.map((x) => itemIcon(x, `~${c.min(x.min)} · ${Math.round(x.pct * 100)}%`)).join('')}</div>` : ''}

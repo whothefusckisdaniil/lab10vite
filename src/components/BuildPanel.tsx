@@ -66,7 +66,6 @@ export function BuildPanel({ hero, preferLane, onLane, onClose, enemies = [], al
   const lane: string | null = !lanes.length ? null : !preferLane ? lanes[0] : lanes.includes(preferLane) ? preferLane : null;
 
   const laneName = (l: string) => t(`lane.${l}` as StringKey);
-  const rankName = (r: string) => (r === 'ALL' ? t('rank.all') : t(`rank.${r}` as StringKey));
   const byRank = lane ? state.builds?.positions[lane] : undefined;
   const { build, rank: shownRank } = chooseBuild(byRank);
   const ix = state.index;
@@ -106,7 +105,8 @@ export function BuildPanel({ hero, preferLane, onLane, onClose, enemies = [], al
           <h2 id="build-title" className="truncate font-display text-[16px] font-bold leading-5 text-ink sm:text-[20px] sm:leading-6">{i18n.heroName(hero)}</h2>
           {lane && build && (
             <p className="mt-0.5 truncate text-[13px] leading-4 text-muted">
-              {laneName(lane)} · {rankName(shownRank)} · {t('build.matches', { n: i18n.number(build.m) })}
+              {/* no rank here: it is one build for every rank (read as a switch otherwise) */}
+              {laneName(lane)} · {t('build.matches', { n: i18n.number(build.m) })}
             </p>
           )}
         </div>
