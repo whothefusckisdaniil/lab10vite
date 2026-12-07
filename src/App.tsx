@@ -16,6 +16,7 @@ import { ScoreLegend } from './components/CandidateCard';
 import { HeroDetailsDrawer } from './components/HeroDetailsDrawer';
 import { HeroPool } from './components/HeroPool';
 import { TopSupports } from './components/TopSupports';
+import { Garland, NewYearGreeting, Snow, SnowToggle, useNewYear, useSnowSetting } from './season/NewYear';
 import { WinChance } from './components/WinChance';
 import { BuildPanel } from './components/BuildPanel';
 import { PickerSheet } from './components/PickerSheet';
@@ -98,6 +99,9 @@ export default function App() {
   const [details, setDetails] = useState<{ c: CandidateScore; lane: Exclude<PositionFilter, 'all'> } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  // 15 December – 16 January (or ?ny=1 to try it): snow, lights, a greeting
+  const ny = useNewYear();
+  const [snow, setSnow] = useSnowSetting();
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 8);
     on();
@@ -191,6 +195,7 @@ export default function App() {
         <div className="bg-grid" />
         <i className="bg-spark" /><i className="bg-spark" /><i className="bg-spark" /><i className="bg-spark" /><i className="bg-spark" />
       </div>
+      {ny && snow && <Snow />}
       <div className="status-cover" aria-hidden="true" />
       <div className="app-shell relative z-[1] mx-auto w-full max-w-[1360px] pb-28 md:pb-10">
         <header className="site-header flex h-14 items-center justify-between gap-3 md:mb-4 md:h-16" data-scrolled={scrolled}>
@@ -242,8 +247,10 @@ export default function App() {
               <span className="hidden sm:inline-flex"><PoolChip profile={me.profile} on={me.poolOn} onToggle={() => setPoolOn(!me.poolWanted)} /></span>
             )}
             {ready && page !== 'match' && <RankChip value={d.rank} options={d.rankOptions} onChange={d.setRank} />}
+            {ny && <SnowToggle on={snow} onChange={setSnow} />}
             <LanguageSwitch />
           </div>
+          {ny && <Garland />}
         </header>
 
         <div key={page} className="page-in">
@@ -302,6 +309,7 @@ export default function App() {
         {showMain && (
           <header className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 md:mb-4">
             <div className="min-w-0 max-w-3xl">
+              {ny && <NewYearGreeting snow={snow} onSnow={setSnow} />}
               <h1 className="font-display text-[16px] font-bold leading-5 text-ink sm:text-[19px] sm:leading-6">{t('seo.h1')}</h1>
               <p className="mt-0.5 text-[13px] leading-[18px] text-muted">{t('seo.lead')}</p>
             </div>

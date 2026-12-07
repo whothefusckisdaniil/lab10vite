@@ -1144,3 +1144,68 @@ html { scrollbar-gutter: stable; }
   .mm-pop, .mm-feed-row { animation: none; }
   .mm-burst { display: none; }
 }
+
+/* ---------- New Year (15 December – 16 January; src/season) ---------- */
+.ny-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+@media (max-width: 767px) {
+  html.ny .site-header { position: relative; }
+}
+.ny-garland {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -9px;
+  height: 14px;
+  pointer-events: none;
+  z-index: 1;
+}
+.ny-garland svg { position: absolute; inset: 0 0 auto; width: 100%; height: 10px; overflow: visible; }
+.ny-garland path { fill: none; stroke: rgba(232, 236, 242, 0.22); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ny-garland i {
+  position: absolute;
+  top: 3px;
+  width: 6px;
+  height: 8px;
+  margin-left: -3px;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  background: var(--c);
+  box-shadow: 0 0 8px 1px var(--c);
+  animation: nyBulb 2.4s ease-in-out var(--d) infinite;
+}
+@keyframes nyBulb {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; box-shadow: 0 0 2px 0 var(--c); }
+}
+.ny-greeting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 3px 10px 3px 8px;
+  border: 1px solid rgba(159, 208, 255, 0.28);
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(111, 183, 255, 0.12), rgba(255, 180, 58, 0.08));
+  color: #CFE6FF;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.ny-greeting svg { color: #9FD0FF; flex: none; }
+.ny-snow-btn { flex: none; margin-left: 2px; padding: 2px 8px; border-radius: 999px; background: rgba(159, 208, 255, 0.14); color: #CFE6FF; font-size: 11px; font-weight: 600; }
+@media (max-width: 767px) {
+  .ny-greeting { margin-top: 10px; font-size: 11.5px; }
+}
+/* a colder night sky: the blue glow comes forward */
+html.ny .bg-glow.b {
+  background: radial-gradient(closest-side, rgba(111, 183, 255, 0.13), rgba(111, 183, 255, 0.05) 55%, rgba(111, 183, 255, 0) 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ny-garland i { animation: none; }
+}

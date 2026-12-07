@@ -1,0 +1,139 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
+import { greetingYear, newYearOn } from './season';
+
+/** Whether the New Year look is on for this visit (the season, or ?ny=1 / ?ny=0). */
+export function useNewYear(): boolean {
+  const on = useMemo(() => typeof window !== 'undefined' && newYearOn(window.location.search, new Date()), []);
+  useEffect(() => {
+    document.documentElement.classList.toggle('ny', on);
+    return () => document.documentElement.classList.remove('ny');
+  }, [on]);
+  return on;
+}
+
+const SNOW_KEY = 'lp.snow';
+const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** The visitor's snow switch (a display setting, like the language). */
+export function useSnowSetting(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(() => {
+    try { return localStorage.getItem(SNOW_KEY) !== 'off'; } catch { return true; }
+  });
+  const set = (v: boolean) => {
+    setOn(v);
+    try { if (v) localStorage.removeItem(SNOW_KEY); else localStorage.setItem(SNOW_KEY, 'off'); } catch { /* private mode */ }
+  };
+  return [on, set];
+}
+
+/**
+ * Light snowfall over the page: a few dozen flakes on one canvas, clicks pass
+ * through, paused in a hidden tab, none for people who asked for less motion.
+ */
+export function Snow() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas || reducedMotion()) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    type Flake = { x: number; y: number; r: number; v: number; a: number; p: number };
+    let w = 0, h = 0, flakes: Flake[] = [], raf = 0, last = 0;
+    const make = (top: boolean): Flake => ({ x: Math.random() * w, y: top ? -5 : Math.random() * h, r: 0.8 + Math.random() * 1.9, v: 18 + Math.random() * 34, a: 0.3 + Math.random() * 0.5, p: Math.random() * Math.PI * 2 });
+    const resize = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      w = window.innerWidth; h = window.innerHeight;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const n = Math.round(Math.min(70, Math.max(24, w / 22)));
+      flakes = Array.from({ length: n }, () => make(false));
+    };
+    const frame = (t: number) => {
+      const dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
+      last = t;
+      ctx.clearRect(0, 0, w, h);
+      for (const f of flakes) {
+        f.y += f.v * dt;
+        f.p += dt * 0.8;
+        f.x += Math.sin(f.p) * 12 * dt;
+        if (f.y > h + 5) Object.assign(f, make(true));
+        ctx.globalAlpha = f.a;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = '#EAF4FF';
+        ctx.fill();
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    const visibility = () => {
+      cancelAnimationFrame(raf);
+      last = 0;
+      if (!document.hidden) raf = requestAnimationFrame(frame);
+    };
+    resize();
+    raf = requestAnimationFrame(frame);
+    window.addEventListener('resize', resize);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, []);
+  return <canvas ref={ref} className="ny-snow" aria-hidden="true" />;
+}
+
+const BULBS = 24;
+const BULB_COLORS = ['#FFB43A', '#6FB7FF', '#3DDC97', '#FF6B6B'];
+
+/** A string of lights hanging along the bottom of the header. */
+export function Garland() {
+  const wire = Array.from({ length: BULBS }, (_, k) => `${k ? '' : 'M0,0 '}Q${k + 0.5},12 ${k + 1},0`).join(' ');
+  return (
+    <div className="ny-garland" aria-hidden="true">
+      <svg viewBox={`0 0 ${BULBS} 10`} preserveAspectRatio="none"><path d={wire} /></svg>
+      {Array.from({ length: BULBS }, (_, k) => (
+        <i key={k} style={{ left: `${((k + 0.5) / BULBS) * 100}%`, '--c': BULB_COLORS[k % BULB_COLORS.length], '--d': `${(k % 6) * 0.35}s` } as React.CSSProperties} />
+      ))}
+    </div>
+  );
+}
+
+/** "Happy New Year 2027" over the home heading; on a phone it also holds the snow switch (the header has no room). */
+export function NewYearGreeting({ snow, onSnow }: { snow: boolean; onSnow: (on: boolean) => void }) {
+  const { t } = useI18n();
+  const { year, arrived } = greetingYear(new Date());
+  return (
+    <p className="ny-greeting">
+      <SnowflakeIcon />
+      <span>{t(arrived ? 'ny.arrived' : 'ny.coming', { year: String(year) })}</span>
+      {!reducedMotion() && (
+        <button type="button" onClick={() => onSnow(!snow)} aria-pressed={snow} className="ny-snow-btn sm:hidden">
+          {t(snow ? 'ny.snowOff' : 'ny.snowOn')}
+        </button>
+      )}
+    </p>
+  );
+}
+
+/** The header's snowflake: snow on or off. */
+export function SnowToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const { t } = useI18n();
+  if (reducedMotion()) return null;
+  return (
+    <button type="button" onClick={() => onChange(!on)} aria-pressed={on} title={t(on ? 'ny.snowOff' : 'ny.snowOn')} aria-label={t(on ? 'ny.snowOff' : 'ny.snowOn')}
+      className={`btn btn-sm btn-ghost !hidden !min-h-[36px] !px-2.5 sm:!inline-flex ${on ? 'text-[#9FD0FF]' : 'text-muted'}`}>
+      <SnowflakeIcon />
+    </button>
+  );
+}
+
+function SnowflakeIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11" />
+      <path d="M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5M3.3 9.7l3.4.9-.9 3.4M20.7 14.3l-3.4-.9.9-3.4M3.3 14.3l3.4-.9-.9-3.4M20.7 9.7l-3.4.9.9 3.4" />
+    </svg>
+  );
+}
