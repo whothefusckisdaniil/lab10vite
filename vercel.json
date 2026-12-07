@@ -26,7 +26,7 @@
       "statusCode": 301
     },
     {
-      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)",
+      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact|methodology)",
       "has": [
         {
           "type": "query",
@@ -55,7 +55,7 @@
       "statusCode": 301
     },
     {
-      "source": "/ru/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)/",
+      "source": "/ru/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact|methodology)/",
       "destination": "/ru/$1",
       "statusCode": 301
     },
@@ -70,12 +70,12 @@
       "statusCode": 301
     },
     {
-      "source": "/en/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)",
+      "source": "/en/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact|methodology)",
       "destination": "/$1",
       "statusCode": 301
     },
     {
-      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)/",
+      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact|methodology)/",
       "destination": "/$1",
       "statusCode": 301
     },
@@ -166,11 +166,11 @@
       "destination": "/pages/en/heroes/:slug.html"
     },
     {
-      "source": "/ru/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)",
+      "source": "/ru/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact|methodology)",
       "destination": "/pages/ru/$1.html"
     },
     {
-      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)",
+      "source": "/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact|methodology)",
       "destination": "/pages/en/$1.html"
     },
     {

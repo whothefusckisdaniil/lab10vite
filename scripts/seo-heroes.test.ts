@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { heroSlug, heroSlugs, loadHeroData, metaRows, parseRuNames, renderHeroesIndex, renderHeroPage } from './seo/heroes.mjs';
 // @ts-expect-error a plain .mjs script
 import { sitemap } from './seo/render.mjs';
+// @ts-expect-error a plain .mjs script
+import { renderMethodology } from './seo/methodology.mjs';
 
 const model = loadHeroData(process.cwd());
 const tag = (page: string, re: RegExp) => re.exec(page)?.[1];
@@ -84,4 +86,18 @@ describe('hero pages', () => {
     expect(new RegExp(`^${cache.source}$`).test('/heroes/pudge')).toBe(false);
     expect(new RegExp(`^${cache.source}$`).test('/heroes/pudge.webp')).toBe(true);
   });
+});
+
+describe('methodology page', () => {
+  for (const lang of ['en', 'ru'] as const) {
+    it(`${lang}: its own head, the live figures, every formula`, () => {
+      const page = renderMethodology(lang, { matches: 3_424_820, patch: '7.42', generatedAt: '2026-12-06T04:00:00Z' });
+      expect(tag(page, /<link rel="canonical" href="([^"]+)"/)).toBe(`https://lastpick.pro${lang === 'ru' ? '/ru' : ''}/methodology`);
+      expect(page.match(/<h1>/g)).toHaveLength(1);
+      expect(page).toContain(lang === 'ru' ? '3\u00a0424\u00a0820' : '3,424,820');
+      expect(page).toContain('0' + (lang === 'ru' ? ',' : '.') + '0345');
+      expect(page).not.toMatch(/г\.\./);
+      expect(lds(page).map((x) => x['@type'])).toEqual(['TechArticle', 'BreadcrumbList']);
+    });
+  }
 });

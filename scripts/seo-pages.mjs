@@ -15,6 +15,7 @@ import { notFoundPage, renderLegal, renderPage, sitemap } from './seo/render.mjs
 import { LEGAL_SLUGS } from './seo/legal.mjs';
 import { SLUGS } from './seo/content.mjs';
 import { heroSlugs, loadHeroData, renderHeroesIndex, renderHeroPage } from './seo/heroes.mjs';
+import { renderMethodology } from './seo/methodology.mjs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -136,8 +137,9 @@ async function main() {
     await mkdir(path.join(dist, 'pages', lang, 'heroes'), { recursive: true });
     await writeFile(path.join(dist, 'pages', lang, 'heroes.html'), renderHeroesIndex(model, lang));
     for (const h of model.heroes) await writeFile(path.join(dist, 'pages', lang, 'heroes', `${h.slug}.html`), renderHeroPage(model, h.id, lang));
+    await writeFile(path.join(dist, 'pages', lang, 'methodology.html'), renderMethodology(lang, { matches: model.matches.ALL, patch: model.patch, generatedAt: model.generatedAt }));
   }
-  await writeFile(path.join(dist, 'sitemap.xml'), sitemap(['heroes', ...heroSlugs(model)]));
+  await writeFile(path.join(dist, 'sitemap.xml'), sitemap(['heroes', 'methodology', ...heroSlugs(model)]));
   await writeFile(path.join(dist, '404.html'), notFoundPage());
   console.log(`seo pages: dist/en.html, dist/ru.html, ${(SLUGS.length + LEGAL_SLUGS.length) * 2} public pages, ${(model.heroes.length + 1) * 2} hero pages, sitemap.xml`);
 }

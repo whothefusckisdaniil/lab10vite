@@ -80,10 +80,10 @@ describe('serving and crawling', () => {
     const r = vercel.redirects as { source: string; has?: { key: string; value: string }[]; destination: string; statusCode: number }[];
     const find = (source: string, lang?: boolean) => r.find((x) => x.source === source && !!x.has?.some((h) => h.key === 'lang') === !!lang);
     expect(find('/', true)).toMatchObject({ destination: '/ru/', statusCode: 301 });
-    expect(find('/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)', true)).toMatchObject({ destination: '/ru/$1', statusCode: 301 });
+    expect(find('/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact|methodology)', true)).toMatchObject({ destination: '/ru/$1', statusCode: 301 });
     expect(find('/ru')).toMatchObject({ destination: '/ru/', statusCode: 301 });
     expect(find('/en/')).toMatchObject({ destination: '/', statusCode: 301 });
-    expect(find('/en/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)')).toMatchObject({ destination: '/$1', statusCode: 301 });
+    expect(find('/en/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact|methodology)')).toMatchObject({ destination: '/$1', statusCode: 301 });
   });
   it('robots.txt allows the site, hides the API and names the sitemap; the sitemap lists both versions', () => {
     const robots = readFileSync('public/robots.txt', 'utf8');
@@ -180,7 +180,7 @@ describe('previews, icons, 404', () => {
   });
   it('a trailing slash redirects to the page', () => {
     const v = JSON.parse(readFileSync('vercel.json', 'utf8'));
-    expect(v.redirects).toContainEqual({ source: '/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact)/', destination: '/$1', statusCode: 301 });
+    expect(v.redirects).toContainEqual({ source: '/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact|methodology)/', destination: '/$1', statusCode: 301 });
   });
 });
 

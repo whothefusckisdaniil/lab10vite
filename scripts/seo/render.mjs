@@ -138,7 +138,7 @@ ${faq}
 export const NAV = ['heroes', ...SLUGS];
 /** `current`: the page's own slug (marked), or its section ('heroes' on a hero's page). */
 export const headerNav = (lang, current) => NAV.map((s) => `<a href="${pageUrl(s, lang)}"${s === current ? ' aria-current="page"' : ''}>${esc(UI[lang].short[s])}</a>`).join('');
-export const footerNav = (lang) => `<a href="${pageUrl(null, lang)}">${esc(UI[lang].nav.home)}</a>${NAV.map((s) => `<a href="${pageUrl(s, lang)}">${esc(UI[lang].nav[s])}</a>`).join('')}${legalLinks(lang)}`;
+export const footerNav = (lang) => `<a href="${pageUrl(null, lang)}">${esc(UI[lang].nav.home)}</a>${NAV.map((s) => `<a href="${pageUrl(s, lang)}">${esc(UI[lang].nav[s])}</a>`).join('')}<a href="${pageUrl('methodology', lang)}">${esc(UI[lang].nav.methodology)}</a>${legalLinks(lang)}`;
 
 /** Footer links to the privacy policy, terms and contact page. */
 export const legalLinks = (lang) => LEGAL_SLUGS.map((s) => `<a href="${pageUrl(s, lang)}">${esc(LEGAL[s][lang].h1)}</a>`).join('');

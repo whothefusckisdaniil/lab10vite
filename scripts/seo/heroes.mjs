@@ -458,7 +458,7 @@ ${table}
 ${section(c.skill, c.skillLead, up.map((x) => heroCard(model, lang, x.id, trendNote(x))))}
 ${section(c.stomp, c.stompLead, down.map((x) => heroCard(model, lang, x.id, trendNote(x))))}
 ${section(c.sleeper, c.sleeperLead, sleepers.map((x) => heroCard(model, lang, x.id, `${pctNote(x)} · ${lang === 'ru' ? 'пик' : 'pick'} ${fmt(lang, x.pick)}%`)))}
-<section><h2>${esc(c.how)}</h2>${c.howText.map((p) => `<p>${esc(p)}</p>`).join('')}<p class="dim">${esc(c.source(nMatches, patch, days))}</p></section>
+<section><h2>${esc(c.how)}</h2>${c.howText.map((p) => `<p>${esc(p)}</p>`).join('')}<p class="dim">${esc(c.source(nMatches, patch, days))}</p><p class="more"><a href="${pageUrl('methodology', lang)}">${esc(lang === 'ru' ? 'Как мы считаем — методология' : 'How we calculate — methodology')} →</a></p></section>
 <section><h2>${esc(c.faq)}</h2><dl class="faq">${faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl></section>
 <div class="cta"><p>${esc(c.cta)}</p><a class="btn" href="${esc(appLink('/', lang))}">${esc(c.ctaBtn)}</a></div>
 </main>`;
@@ -722,7 +722,7 @@ ${m.lanes?.rows.length ? `<section><h2>${esc(c.lanes)}</h2><p>${esc(c.lanesLead(
 ${buildHtml}
 <section><h2>${esc(c.similar(t.pos[m.pos]))}</h2><div class="hgrid">${m.similar.map((sid) => { const x = model.view('ALL', m.pos).find((y) => y.id === sid); return heroCard(model, lang, sid, `${tierBadge(x.tier)} ${fmt(lang, x.wr)}%`); }).join('')}</div>
 <p class="more"><a href="${pageUrl('heroes', lang)}?pos=${m.pos}">${esc(c.back)} →</a></p></section>
-<section><h2>${esc(c.faq)}</h2><dl class="faq">${faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl></section>
+<section><h2>${esc(c.faq)}</h2><dl class="faq">${faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl><p class="more"><a href="${pageUrl('methodology', lang)}#advantage">${esc(lang === 'ru' ? 'Как считается преимущество' : 'How the advantage is calculated')} →</a></p></section>
 <div class="cta"><p>${esc(c.counterBtn(n))}</p><a class="btn" href="${esc(counterHref)}">${esc(COPY[lang].ctaBtn)}</a></div>
 </main>`;
 
