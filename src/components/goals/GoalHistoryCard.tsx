@@ -26,7 +26,7 @@ export function GoalHistoryCard({ goals, heroById }: { goals: ImprovementGoal[];
           return (
             <li key={g.id} className="panel-2 px-3 py-3">
               <div className="flex items-start gap-3">
-                <span className="h-10 w-10 flex-none overflow-hidden rounded-lg">{hero && <HeroPortrait hero={hero} fill />}</span>
+                <span className="h-10 w-10 flex-none overflow-hidden rounded-lg">{hero && <HeroPortrait hero={hero} fill square="40px" />}</span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-[14px] font-semibold leading-5 text-ink">{t(`goal.title.${g.metric}` as StringKey)}</span>

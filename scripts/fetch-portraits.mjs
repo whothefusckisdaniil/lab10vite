@@ -5,6 +5,7 @@
 // The app falls back to the CDN URL for a hero without a local file (a new
 // hero before this script is re-run).
 // Usage: node scripts/fetch-portraits.mjs [--force]
+// then: node scripts/portrait-variants.mjs (the small 128 px copies)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

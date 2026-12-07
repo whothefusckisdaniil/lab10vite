@@ -34,7 +34,7 @@ export function ImprovementGoalCard({ goal, state, hero, onComplete }: {
         <span className="badge badge-pos">{t('goal.active')}</span>
       </div>
       <div className="mt-2 flex items-center gap-3">
-        <span className="h-11 w-11 flex-none overflow-hidden rounded-lg">{hero && <HeroPortrait hero={hero} fill />}</span>
+        <span className="h-11 w-11 flex-none overflow-hidden rounded-lg">{hero && <HeroPortrait hero={hero} fill square="44px" />}</span>
         <div className="min-w-0">
           <div className="font-display text-[17px] font-bold leading-[22px] text-ink">{t(`goal.title.${goal.metric}` as StringKey)}</div>
           <div className="truncate text-[12px] text-muted">{t('goal.sub', { hero: heroName, mode: t(modeKey as StringKey), date: started })}</div>

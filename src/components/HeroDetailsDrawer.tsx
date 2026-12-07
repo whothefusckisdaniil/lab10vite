@@ -32,7 +32,7 @@ function PairRow({ hero, name, delta, usable, winrate, games, wrKey }: {
   const w = Math.min(50, (Math.abs(delta) / 6) * 50);
   return (
     <div className="flex items-center gap-3 py-2.5">
-      <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg">{hero && <HeroPortrait hero={hero} fill variant="large" />}</span>
+      <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg">{hero && <HeroPortrait hero={hero} fill variant="large" square="40px" />}</span>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-5 text-ink">{name}</span>

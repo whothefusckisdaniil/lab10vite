@@ -87,7 +87,7 @@ type DetailProps = { data: WinChanceData; heroById: Map<number, Hero>; name: (id
 
 function Face({ id, heroById, size = 24 }: { id: number; heroById: Map<number, Hero>; size?: number }) {
   const h = heroById.get(id);
-  return <span className="block flex-none overflow-hidden rounded" style={{ width: size, height: size }}>{h && <HeroPortrait hero={h} fill />}</span>;
+  return <span className="block flex-none overflow-hidden rounded" style={{ width: size, height: size }}>{h && <HeroPortrait hero={h} fill square={`${size}px`} />}</span>;
 }
 
 function Total({ label, v }: { label: string; v: number }) {

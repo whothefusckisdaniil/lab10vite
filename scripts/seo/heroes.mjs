@@ -152,7 +152,7 @@ export function rowHtml(x, i, h, t) {
   const w = Math.max(0, Math.min(100, (x.wr - 40) * 5));
   const trend = x.trend == null ? '' : (x.trend >= 0 ? '+' : '−') + f(Math.abs(x.trend));
   return '<tr data-id="' + x.id + '"><td class="n">' + (i + 1) + '</td>' +
-    '<td class="hero"><a href="' + e(h.s) + '"><img src="/heroes/' + e(h.k) + '.webp" alt="" width="64" height="36" loading="lazy" decoding="async" /><span>' + e(h.n) + '</span></a></td>' +
+    '<td class="hero"><a href="' + e(h.s) + '"><img src="/heroes/sm/' + e(h.k) + '.webp" alt="" width="64" height="36" loading="lazy" decoding="async" /><span>' + e(h.n) + '</span></a></td>' +
     '<td><span class="tier t-' + x.tier + '">' + x.tier + '</span></td>' +
     '<td class="num"><span class="wr ' + (x.wr >= 50 ? 'pos' : 'neg') + '">' + f(x.wr) + '%</span><span class="bar"><i style="width:' + w.toFixed(0) + '%"></i></span></td>' +
     '<td class="num">' + f(x.pick) + '%</td>' +
@@ -355,7 +355,7 @@ function patchNotice(model, lang) {
 const heroPath = (h) => `heroes/${h.slug}`;
 /** Heroes are named in English on every page, as in the game (the Russian name is for search and the page title). */
 const heroName = (h) => h.name;
-const portrait = (h, w = 64, eager = false) => `<img src="/heroes/${esc(h.key)}.webp" alt="" width="${w}" height="${Math.round((w * 144) / 256)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" />`;
+const portrait = (h, w = 64, eager = false) => `<img src="/heroes/${w <= 64 ? 'sm/' : ''}${esc(h.key)}.webp" alt="" width="${w}" height="${Math.round((w * 144) / 256)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" />`;
 const dateOf = (model, lang) => new Date(model.generatedAt).toLocaleDateString(TEXT[lang].date, { day: 'numeric', month: 'long', year: 'numeric' });
 const tierBadge = (t) => `<span class="tier t-${t}">${t}</span>`;
 const list = (items) => items.join(', ').replace(/, ([^,]*)$/, ' & $1');
@@ -430,7 +430,7 @@ const COPY = {
 
 function heroCard(model, lang, id, note) {
   const h = model.byId.get(id);
-  return `<a class="hcard" href="${pageUrl(heroPath(h), lang)}">${portrait(h)}<span class="nm">${esc(heroName(h, lang))}</span><span class="note">${note}</span></a>`;
+  return `<a class="hcard" href="${pageUrl(heroPath(h), lang)}">${portrait(h, 128)}<span class="nm">${esc(heroName(h, lang))}</span><span class="note">${note}</span></a>`;
 }
 
 export function renderHeroesIndex(model, lang) {
@@ -1025,7 +1025,7 @@ ${buildSection(lang, buildModel(model, id, pos), pos, draftHref)}
 ${lanes?.rows.length ? `<section><h2>${esc(c.lanes)}</h2><p>${esc(c.lanesLead(h.name, pn, fmt(lang, lanes.avg * 100)))}</p>${pairList(model, lang, lanes.rows, 'lane')}</section>` : ''}
 </div>
 ${otherPos.length ? `<section><h2>${esc(q.otherPos(h.name))}</h2><div class="cards">${otherPos.map((p) => `<a href="${pageUrl(posPath(h, p), lang)}">${esc(lang === 'ru' ? `${h.name} на ${p} позиции` : `${h.name} position ${p}`)}<span>${esc(t.posLong[p])} · ${Math.round((100 * s[p - 1][0]) / tot)}%</span></a>`).join('')}</div></section>` : ''}
-<section><h2>${esc(q.others(pn))}</h2><div class="hgrid">${others.map((x) => { const o = model.byId.get(x.id); return `<a class="hcard" href="${pageUrl(model.mainPositions(o.id).includes(pos) ? posPath(o, pos) : heroPath(o), lang)}">${portrait(o)}<span class="nm">${esc(o.name)}</span><span class="note">${tierBadge(x.tier)} ${fmt(lang, x.wr)}%</span></a>`; }).join('')}</div>
+<section><h2>${esc(q.others(pn))}</h2><div class="hgrid">${others.map((x) => { const o = model.byId.get(x.id); return `<a class="hcard" href="${pageUrl(model.mainPositions(o.id).includes(pos) ? posPath(o, pos) : heroPath(o), lang)}">${portrait(o, 128)}<span class="nm">${esc(o.name)}</span><span class="note">${tierBadge(x.tier)} ${fmt(lang, x.wr)}%</span></a>`; }).join('')}</div>
 <p class="more"><a href="${pageUrl('heroes', lang)}?pos=${pos}">${esc(c.back)} →</a></p></section>
 </main>`;
 

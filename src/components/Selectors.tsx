@@ -139,7 +139,7 @@ export function BanRow({ ids, max, heroById, active, onRemove, onAdd }: {
           if (!h) return null;
           return (
             <span key={id} className="ban-chip fade-up">
-              <span className="h-7 w-7 shrink-0 overflow-hidden rounded-md"><HeroPortrait hero={h} fill variant="small" /></span>
+              <span className="h-7 w-7 shrink-0 overflow-hidden rounded-md"><HeroPortrait hero={h} fill variant="small" square="28px" /></span>
               <span className="max-w-[120px] truncate">{i18n.heroName(h)}</span>
               <button type="button" onClick={() => onRemove(id)} aria-label={t('draft.unban', { name: i18n.heroName(h) })} className="ban-chip-x">×</button>
             </span>

@@ -107,7 +107,7 @@ export function HeroPool({ heroes, taken, onPick, autoFocus = false, inputId, he
                   aria-label={name}
                   className="hero-tile"
                 >
-                  <HeroPortrait hero={h} fill variant="large" />
+                  <HeroPortrait hero={h} fill variant="large" square="(min-width: 1280px) 64px, 20vw" />
                   <span className="name">{name}</span>
                 </button>
               );
