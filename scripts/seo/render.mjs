@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { PAGES, SLUGS, UI } from './content.mjs';
 import { LEGAL, LEGAL_SLUGS } from './legal.mjs';
@@ -9,6 +11,11 @@ import { LEGAL, LEGAL_SLUGS } from './legal.mjs';
  * vercel.json serves /<slug> (English) and /ru/<slug> (Russian).
  */
 export const SITE = 'https://lastpick.pro';
+/**
+ * The stylesheet's address carries a hash of its content: a new version is a
+ * new address, so a browser never pairs fresh HTML with a cached old stylesheet.
+ */
+const CSS_HREF = `/pages/pages.css?v=${createHash('sha256').update(readFileSync(fileURLToPath(new URL('../../public/pages/pages.css', import.meta.url)))).digest('hex').slice(0, 10)}`;
 /** Each language has its own path: /ru/… for Russian, the root for English. */
 export const pageUrl = (slug, lang) => `${lang === 'ru' ? '/ru' : ''}/${slug ?? ''}`;
 export const absUrl = (slug, lang) => `${SITE}${pageUrl(slug, lang)}`;
@@ -86,7 +93,7 @@ export function renderPage(slug, lang, shotsDir) {
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
 ${['inter-latin', 'unbounded-latin', ...(lang === 'ru' ? ['inter-cyrillic', 'unbounded-cyrillic'] : [])].map((f) => `<link rel="preload" href="/fonts/${f}.woff2" as="font" type="font/woff2" crossorigin />`).join('\n')}
 <link rel="stylesheet" href="/fonts/fonts.css" />
-<link rel="stylesheet" href="/pages/pages.css" />
+<link rel="stylesheet" href="${CSS_HREF}" />
 <meta property="og:site_name" content="LastPick" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="${esc(p.title)}" />
@@ -172,7 +179,7 @@ export function renderLegal(slug, lang) {
 <link rel="icon" href="/favicon.ico" sizes="48x48" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="stylesheet" href="/fonts/fonts.css" />
-<link rel="stylesheet" href="/pages/pages.css" />
+<link rel="stylesheet" href="${CSS_HREF}" />
 <meta property="og:site_name" content="LastPick" />
 <meta property="og:title" content="${esc(p.title)}" />
 <meta property="og:description" content="${esc(p.description)}" />
@@ -236,7 +243,7 @@ export function notFoundPage() {
 <link rel="icon" href="/favicon.ico" sizes="48x48" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="stylesheet" href="/fonts/fonts.css" />
-<link rel="stylesheet" href="/pages/pages.css" />
+<link rel="stylesheet" href="${CSS_HREF}" />
 </head>
 <body>
 <main class="wrap">
@@ -283,7 +290,7 @@ export function frame({ lang, slug, section, title, description, ld = [], body, 
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
 ${['inter-latin', 'unbounded-latin', ...(lang === 'ru' ? ['inter-cyrillic', 'unbounded-cyrillic'] : [])].map((f) => `<link rel="preload" href="/fonts/${f}.woff2" as="font" type="font/woff2" crossorigin />`).join('\n')}
 <link rel="stylesheet" href="/fonts/fonts.css" />
-<link rel="stylesheet" href="/pages/pages.css" />
+<link rel="stylesheet" href="${CSS_HREF}" />
 ${extraHead}
 <meta property="og:site_name" content="LastPick" />
 <meta property="og:type" content="website" />
