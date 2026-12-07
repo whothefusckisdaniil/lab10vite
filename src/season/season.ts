@@ -20,9 +20,3 @@ export function newYearOn(search: string, now: Date): boolean {
   if (q === '0') return false;
   return inNewYearSeason(now);
 }
-
-/** The year being greeted, and whether it has already come (from 1 January). */
-export function greetingYear(now: Date): { year: number; arrived: boolean } {
-  const arrived = now.getMonth() === 0;
-  return { year: arrived ? now.getFullYear() : now.getFullYear() + 1, arrived };
-}

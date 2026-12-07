@@ -1155,7 +1155,7 @@ html { scrollbar-gutter: stable; }
   pointer-events: none;
 }
 @media (max-width: 767px) {
-  html.ny .site-header { position: relative; }
+  html.ny .site-header { position: relative; margin-bottom: 14px; }
 }
 .ny-garland {
   position: absolute;
@@ -1182,25 +1182,6 @@ html { scrollbar-gutter: stable; }
 @keyframes nyBulb {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; box-shadow: 0 0 2px 0 var(--c); }
-}
-.ny-greeting {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 6px;
-  padding: 3px 10px 3px 8px;
-  border: 1px solid rgba(159, 208, 255, 0.28);
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(111, 183, 255, 0.12), rgba(255, 180, 58, 0.08));
-  color: #CFE6FF;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-}
-.ny-greeting svg { color: #9FD0FF; flex: none; }
-.ny-snow-btn { flex: none; margin-left: 2px; padding: 2px 8px; border-radius: 999px; background: rgba(159, 208, 255, 0.14); color: #CFE6FF; font-size: 11px; font-weight: 600; }
-@media (max-width: 767px) {
-  .ny-greeting { margin-top: 10px; font-size: 11.5px; }
 }
 /* a colder night sky: the blue glow comes forward */
 html.ny .bg-glow.b {

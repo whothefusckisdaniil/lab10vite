@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { greetingYear, inNewYearSeason, newYearOn } from './season';
+import { inNewYearSeason, newYearOn } from './season';
 
 const day = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12);
 
@@ -21,8 +21,4 @@ describe('New Year season', () => {
     expect(newYearOn('?match=1', day(2026, 7, 1))).toBe(false);
   });
 
-  it('greets the coming year in December, the new one in January', () => {
-    expect(greetingYear(day(2026, 12, 20))).toEqual({ year: 2027, arrived: false });
-    expect(greetingYear(day(2027, 1, 5))).toEqual({ year: 2027, arrived: true });
-  });
 });

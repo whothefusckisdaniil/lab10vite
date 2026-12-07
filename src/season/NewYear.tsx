@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
-import { greetingYear, newYearOn } from './season';
+import { newYearOn } from './season';
 
 /** Whether the New Year look is on for this visit (the season, or ?ny=1 / ?ny=0). */
 export function useNewYear(): boolean {
@@ -100,20 +100,14 @@ export function Garland() {
   );
 }
 
-/** "Happy New Year 2027" over the home heading; on a phone it also holds the snow switch (the header has no room). */
-export function NewYearGreeting({ snow, onSnow }: { snow: boolean; onSnow: (on: boolean) => void }) {
+/** The footer's snow switch: on a phone the header has no room for the snowflake. */
+export function SnowFooterToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   const { t } = useI18n();
-  const { year, arrived } = greetingYear(new Date());
+  if (reducedMotion()) return null;
   return (
-    <p className="ny-greeting">
-      <SnowflakeIcon />
-      <span>{t(arrived ? 'ny.arrived' : 'ny.coming', { year: String(year) })}</span>
-      {!reducedMotion() && (
-        <button type="button" onClick={() => onSnow(!snow)} aria-pressed={snow} className="ny-snow-btn sm:hidden">
-          {t(snow ? 'ny.snowOff' : 'ny.snowOn')}
-        </button>
-      )}
-    </p>
+    <button type="button" onClick={() => onChange(!on)} aria-pressed={on} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink sm:!hidden">
+      <SnowflakeIcon />{t(on ? 'ny.snowOff' : 'ny.snowOn')}
+    </button>
   );
 }
 

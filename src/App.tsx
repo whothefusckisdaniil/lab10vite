@@ -16,7 +16,7 @@ import { ScoreLegend } from './components/CandidateCard';
 import { HeroDetailsDrawer } from './components/HeroDetailsDrawer';
 import { HeroPool } from './components/HeroPool';
 import { TopSupports } from './components/TopSupports';
-import { Garland, NewYearGreeting, Snow, SnowToggle, useNewYear, useSnowSetting } from './season/NewYear';
+import { Garland, Snow, SnowFooterToggle, SnowToggle, useNewYear, useSnowSetting } from './season/NewYear';
 import { WinChance } from './components/WinChance';
 import { BuildPanel } from './components/BuildPanel';
 import { PickerSheet } from './components/PickerSheet';
@@ -309,7 +309,6 @@ export default function App() {
         {showMain && (
           <header className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 md:mb-4">
             <div className="min-w-0 max-w-3xl">
-              {ny && <NewYearGreeting snow={snow} onSnow={setSnow} />}
               <h1 className="font-display text-[16px] font-bold leading-5 text-ink sm:text-[19px] sm:leading-6">{t('seo.h1')}</h1>
               <p className="mt-0.5 text-[13px] leading-[18px] text-muted">{t('seo.lead')}</p>
             </div>
@@ -557,6 +556,7 @@ export default function App() {
               <button type="button" onClick={() => go('profile')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'profile' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.profile')}</button>
               <button type="button" onClick={() => go('match')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'match' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.match')}</button>
               <button type="button" onClick={() => go('about')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'about' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.about')}</button>
+              {ny && <SnowFooterToggle on={snow} onChange={setSnow} />}
               {/* the policies and the contact page are plain pages of their own */}
               <a href={i18n.lang === 'ru' ? '/ru/privacy' : '/privacy'} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink">{t('nav.privacy')}</a>
               <a href={i18n.lang === 'ru' ? '/ru/terms' : '/terms'} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink">{t('legal.terms')}</a>
