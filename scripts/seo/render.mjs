@@ -214,14 +214,18 @@ ${body}
 const appLinks = (html, lang) => (lang === 'ru' ? html.replace('href="/?privacy"', 'href="/ru/?privacy"') : html);
 
 /** sitemap.xml: the home page and every public page, each with its language versions; `extra`: the hero pages (rebuilt with every data refresh). */
-export function sitemap(extra = []) {
+/**
+ * `lastmod` (the data's date, YYYY-MM-DD) goes on the pages rebuilt from the
+ * daily data, so search engines know which of the thousands changed.
+ */
+export function sitemap(extra = [], lastmod = null) {
   const daily = new Set(extra);
   const entry = (slug) => ['en', 'ru'].map((lang) => `  <url>
     <loc>${esc(absUrl(slug, lang))}</loc>
     <xhtml:link rel="alternate" hreflang="en" href="${esc(absUrl(slug, 'en'))}" />
     <xhtml:link rel="alternate" hreflang="ru" href="${esc(absUrl(slug, 'ru'))}" />
     <xhtml:link rel="alternate" hreflang="x-default" href="${esc(absUrl(slug, 'en'))}" />
-    <changefreq>${!slug || daily.has(slug) ? 'daily' : LEGAL_SLUGS.includes(slug) ? 'monthly' : 'weekly'}</changefreq>
+${lastmod && daily.has(slug) ? `    <lastmod>${lastmod}</lastmod>\n` : ''}    <changefreq>${!slug || daily.has(slug) ? 'daily' : LEGAL_SLUGS.includes(slug) ? 'monthly' : 'weekly'}</changefreq>
     <priority>${!slug ? '1.0' : slug === 'heroes' ? '0.9' : slug.includes('-vs-') ? '0.5' : daily.has(slug) ? '0.7' : LEGAL_SLUGS.includes(slug) ? '0.3' : '0.8'}</priority>
   </url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>

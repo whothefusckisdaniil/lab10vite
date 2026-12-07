@@ -143,7 +143,7 @@ async function main() {
     for (const [id, p] of positionPages(model)) await writeFile(path.join(dist, 'pages', lang, 'heroes', `${model.byId.get(id).slug}-pos-${p}.html`), renderPositionPage(model, id, p, lang));
     await writeFile(path.join(dist, 'pages', lang, 'methodology.html'), renderMethodology(lang, { matches: model.matches.ALL, patch: model.patch, generatedAt: model.generatedAt }));
   }
-  await writeFile(path.join(dist, 'sitemap.xml'), sitemap(['heroes', 'methodology', ...heroSlugs(model), ...positionSlugs(model), ...pairSlugs(model)]));
+  await writeFile(path.join(dist, 'sitemap.xml'), sitemap(['heroes', 'methodology', ...heroSlugs(model), ...positionSlugs(model), ...pairSlugs(model)], String(model.generatedAt).slice(0, 10)));
   await writeFile(path.join(dist, '404.html'), notFoundPage());
   console.log(`seo pages: dist/en.html, dist/ru.html, ${(SLUGS.length + LEGAL_SLUGS.length) * 2} public pages, ${(model.heroes.length + 1) * 2} hero pages, ${positionPages(model).length * 2} position pages, ${pairPages(model).size * 2} matchup pages, sitemap.xml`);
 }
