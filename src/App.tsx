@@ -200,7 +200,7 @@ export default function App() {
       <div className="app-shell relative z-[1] mx-auto w-full max-w-[1360px] pb-28 md:pb-10">
         <header className="site-header flex h-14 items-center justify-between gap-3 md:mb-4 md:h-16" data-scrolled={scrolled}>
           <button type="button" onClick={() => go('main')} className="flex min-h-[44px] items-center" aria-label="LASTPICK">
-            <Logo markOnlyNarrow />
+            <Logo markOnlyNarrow hat={ny} />
           </button>
           {page !== 'main' && <h1 className="sr-only">LASTPICK — {t('app.tagline')}</h1>}
           <div className="flex items-center gap-2">
@@ -546,7 +546,7 @@ export default function App() {
         <footer className="mt-12 border-t border-line pt-6 text-[11px] leading-[16px] text-muted">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Logo compact />
+              <Logo compact hat={ny} />
               <span>{t('app.tagline')} · {t('app.notAffiliated')}</span>
             </div>
             <div className="flex flex-wrap items-center gap-1">

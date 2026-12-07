@@ -35,12 +35,29 @@ export function LogoMark({ size = 28, className = '', glow = false }: { size?: n
   );
 }
 
+/** A small Santa hat for the mark's top corner (the New Year look; same drawing as public/favicon-ny.svg). */
+export function SantaHat({ className = '', style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg viewBox="0 0 60 50" aria-hidden="true" className={className} style={style}>
+      <path d="M9 38C13 20 28 6 49 11C43 16 40 24 45 36Z" fill="#E23B3B" />
+      <path d="M28 14C36 9 43 9 49 11C44 14 41 19 41 25C37 20 33 16 28 14Z" fill="#B82A2F" />
+      <rect x="4" y="33" width="45" height="11" rx="5.5" fill="#F4F7FB" />
+      <circle cx="51" cy="11" r="5.5" fill="#F4F7FB" />
+    </svg>
+  );
+}
+
 /** Horizontal logo: mark + LASTPICK (LAST white, PICK amber), Unbounded Bold. */
 /** `markOnlyNarrow`: on very narrow screens (< 440 px) only the mark, so the header fits. */
-export function Logo({ compact = false, markOnlyNarrow = false }: { compact?: boolean; markOnlyNarrow?: boolean }) {
+/** `hat`: the New Year hat on the mark, drawn over it (the logo keeps its size and place). */
+export function Logo({ compact = false, markOnlyNarrow = false, hat = false }: { compact?: boolean; markOnlyNarrow?: boolean; hat?: boolean }) {
+  const size = compact ? 22 : 26;
   return (
     <span className="inline-flex items-center gap-2.5">
-      <LogoMark size={compact ? 22 : 26} glow />
+      <span className="relative inline-flex">
+        <LogoMark size={size} glow />
+        {hat && <SantaHat className="pointer-events-none absolute -rotate-12" style={{ width: size * 0.82, left: size * 0.13, top: -size * 0.38 }} />}
+      </span>
       <span className={`font-display text-[17px] font-bold leading-none tracking-[0.02em] ${markOnlyNarrow ? 'max-[439px]:hidden' : ''}`}>
         <span className="text-[#F2F5FA]">LAST</span>
         <span className="text-accent">PICK</span>

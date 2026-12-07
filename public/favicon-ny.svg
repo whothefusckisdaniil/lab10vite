@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+<defs><linearGradient id="f-g" x1="0" y1="4" x2="0" y2="96" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFC857"/><stop offset="1" stop-color="#FF9F1C"/></linearGradient><mask id="f-m" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="#fff"/><path d="M29 42 L49 42 L49 28 L73 50 L49 72 L49 58 L29 58 Z" transform="rotate(-45 50 50)" fill="#000"/></mask></defs>
+<g transform="translate(11 24) scale(0.78)"><path d="M44.48 9.52 A7.8 7.8 0 0 1 55.52 9.52 L90.48 44.48 A7.8 7.8 0 0 1 90.48 55.52 L55.52 90.48 A7.8 7.8 0 0 1 44.48 90.48 L9.52 55.52 A7.8 7.8 0 0 1 9.52 44.48 Z" fill="url(#f-g)" mask="url(#f-m)"/></g>
+<g transform="translate(50 33) rotate(-12) scale(0.85) translate(-26.5 -38.5)">
+<path d="M9 38C13 20 28 6 49 11C43 16 40 24 45 36Z" fill="#E23B3B"/>
+<path d="M28 14C36 9 43 9 49 11C44 14 41 19 41 25C37 20 33 16 28 14Z" fill="#B82A2F"/>
+<rect x="4" y="33" width="45" height="11" rx="5.5" fill="#F4F7FB"/>
+<circle cx="51" cy="11" r="5.5" fill="#F4F7FB"/>
+</g>
+</svg>

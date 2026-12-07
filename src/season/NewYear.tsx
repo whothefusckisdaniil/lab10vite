@@ -7,7 +7,14 @@ export function useNewYear(): boolean {
   const on = useMemo(() => typeof window !== 'undefined' && newYearOn(window.location.search, new Date()), []);
   useEffect(() => {
     document.documentElement.classList.toggle('ny', on);
-    return () => document.documentElement.classList.remove('ny');
+    // the tab icon wears the hat too
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"][type="image/svg+xml"]');
+    const before = icon?.getAttribute('href');
+    if (on && icon) icon.href = '/favicon-ny.svg';
+    return () => {
+      document.documentElement.classList.remove('ny');
+      if (icon && before) icon.setAttribute('href', before);
+    };
   }, [on]);
   return on;
 }
