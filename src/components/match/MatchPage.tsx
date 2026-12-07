@@ -660,7 +660,10 @@ export default function MatchPage() {
 
   const searchForm = (
     <>
-        <form onSubmit={submit} className="mt-3 flex gap-2">
+        {/* most players do not know a match ID: find the player, then the match */}
+        <MyMatches heroById={heroById} current={id} onPick={pickMine} />
+        <p className="label mt-5">{t('match.byId')}</p>
+        <form onSubmit={submit} className="mt-2 flex gap-2">
           <input
             value={text}
             onChange={(e) => { setText(e.target.value); setInputError(false); }}
@@ -671,10 +674,9 @@ export default function MatchPage() {
             aria-invalid={inputError}
             className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-bg-2 px-3 text-[15px] text-ink placeholder:text-muted focus:border-accent focus:outline-none"
           />
-          <button type="submit" className="btn btn-accent">{t('match.go')}</button>
+          <button type="submit" className="btn btn-ghost">{t('match.go')}</button>
         </form>
         {inputError && <p className="mt-2 text-[13px] text-neg" role="alert">{t('match.badInput')}</p>}
-        <MyMatches heroById={heroById} current={id} onPick={pickMine} />
     </>
   );
   const shown = model && ctx && !waiting ? model : null;
