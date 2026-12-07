@@ -5,7 +5,7 @@ import { WIN_SLOPE } from '../scoring/winChance';
 import { useI18n } from '../i18n';
 import { scoreTone } from './CandidateCard';
 import { HeroPortrait } from './HeroPortrait';
-import { SnowCap, Sparks, useSparkBurst } from '../season/NewYear';
+import { Sparks, useSparkBurst } from '../season/NewYear';
 
 /** Edge points → approximate points of win chance (slope of the logistic at 50%). */
 const toChance = (edge: number) => edge * WIN_SLOPE * 25;
@@ -20,7 +20,7 @@ const SHOWN_PAIRS = 4;
  * the three parts opens its breakdown — the heroes, the 25 matchups, the
  * teammate pairs — and the breakdown adds up to the number on the tile.
  */
-/** `festive`: the New Year look — snow on the card's edge, sparks when the chance goes over 60%. */
+/** `festive`: the New Year look — sparks when the chance goes over 60% (the frost on the card is CSS: html.ny .panel). */
 export function WinChance({ data, heroById, festive = false }: { data: WinChanceData | null; heroById: Map<number, Hero>; festive?: boolean }) {
   const i18n = useI18n();
   const { t } = i18n;
@@ -37,7 +37,6 @@ export function WinChance({ data, heroById, festive = false }: { data: WinChance
   ];
   return (
     <section className="panel fade-up relative mb-5 p-4" aria-labelledby="win-title">
-      {festive && <SnowCap />}
       {festive && burst > 0 && <Sparks key={burst} />}
       <h2 id="win-title" className="label">{t('win.title')}</h2>
       <div className="mt-2 flex items-end justify-between gap-3">

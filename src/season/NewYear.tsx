@@ -139,21 +139,6 @@ function SnowflakeIcon() {
   );
 }
 
-/** Snow piled along the top edge of a card (the win-chance card). The card needs `relative`. */
-export function SnowCap() {
-  return (
-    <svg className="ny-cap" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="ny-cap-g" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="1" stopColor="#CFE2F7" />
-        </linearGradient>
-      </defs>
-      <path d="M0 9C10 2 22 3 30 6C40 1 58 2 66 6C78 0 96 2 104 5C118 1 132 3 140 6C152 1 170 2 178 5C188 2 196 4 200 8L200 12C160 10 140 13 100 11C60 13 40 10 0 12Z" fill="url(#ny-cap-g)" />
-    </svg>
-  );
-}
-
 const SPARK_COLORS = ['#FFB43A', '#FFC857', '#6FB7FF', '#3DDC97', '#FF6B6B', '#EAF4FF'];
 
 /**
