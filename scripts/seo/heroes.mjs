@@ -615,14 +615,16 @@ const HCOPY = {
   },
 };
 
-function pairList(model, lang, rows, kind) {
+function pairList(model, lang, rows, kind, self = null) {
   const c = HCOPY[lang];
   if (!rows.length) return `<p class="dim">${esc(c.na)}</p>`;
   const max = Math.max(...rows.map((x) => x.adv), 1);
   return `<ol class="pairs">${rows.map((x) => {
     const h = model.byId.get(x.id);
     const sub = kind === 'lane' ? `${fmt(lang, x.share)}% ${c.lanesWon} · ${num(lang, x.n)}` : `${fmt(lang, x.wr)}% ${kind === 'ally' ? c.with : c.wr} · ${esc(TEXT[lang].games(num(lang, x.g)))}`;
-    return `<li><a href="${pageUrl(heroPath(h), lang)}">${portrait(h, 56)}<span class="who"><span class="nm">${esc(heroName(h, lang))}</span><span class="sub">${sub}</span></span><span class="adv"><b>${signed(lang, x.adv)}</b><span class="bar"><i style="width:${Math.round((x.adv / max) * 100)}%"></i></span></span></a></li>`;
+    // a matchup with a page of its own links there ("Pudge vs Sniper"), any other to the hero
+    const href = kind === 'vs' && self != null && pairPages(model).has(pairKey(self, x.id)) ? pairPath(model, self, x.id) : heroPath(h);
+    return `<li><a href="${pageUrl(href, lang)}">${portrait(h, 56)}<span class="who"><span class="nm">${esc(heroName(h, lang))}</span><span class="sub">${sub}</span></span><span class="adv"><b>${signed(lang, x.adv)}</b><span class="bar"><i style="width:${Math.round((x.adv / max) * 100)}%"></i></span></span></a></li>`;
   }).join('')}</ol>`;
 }
 
@@ -637,10 +639,10 @@ function rankButton(r, lang) {
 }
 
 /** Rank tabs over prerendered lists (each rank's list is in the HTML; the script only shows one). */
-function rankTabs(model, lang, id, lists, kind) {
+function rankTabs(model, lang, id, lists, kind, self = null) {
   const t = TEXT[lang];
   return `<div class="tabs" data-tabs="${id}"><div class="seg ranks-seg">${RANKS.map((r) => rankButton(r, lang)).join('')}</div>
-${RANKS.map((r) => `<div data-panel="${r}"${r === 'ALL' ? '' : ' hidden'}>${pairList(model, lang, lists[r], kind)}</div>`).join('\n')}</div>`;
+${RANKS.map((r) => `<div data-panel="${r}"${r === 'ALL' ? '' : ' hidden'}>${pairList(model, lang, lists[r], kind, self)}</div>`).join('\n')}</div>`;
 }
 
 const itemIcon = (x, note) => `<span class="item"><img src="${CDN}/items/${esc(x.key)}.png" alt="" width="44" height="32" loading="lazy" decoding="async" /><span><span class="nm">${esc(x.name)}${x.q > 1 ? ` ×${x.q}` : ''}</span><span class="sub">${note}</span></span></span>`;
@@ -708,8 +710,8 @@ ${portrait(h, 160, true)}
 <p class="lead">${esc(c.lead(n, fmt(lang, m.wr), num(lang, m.g), fmt(lang, m.pick), m.tier, posName))} ${esc(curveText)}</p>
 <p class="actions"><a class="btn" href="${esc(counterHref)}">${esc(c.counterBtn(n))}</a> <a class="btn ghost" href="${esc(draftHref)}">${esc(c.buildBtn(n))}</a></p>
 <div class="cols">
-<section><h2>${esc(c.counters(n))}</h2><p>${esc(c.countersLead(n))}</p>${rankTabs(model, lang, 'counters', m.counters, 'vs')}</section>
-<section><h2>${esc(c.victims(n))}</h2><p>${esc(c.victimsLead(n))}</p>${rankTabs(model, lang, 'victims', m.victims, 'vs')}</section>
+<section><h2>${esc(c.counters(n))}</h2><p>${esc(c.countersLead(n))}</p>${rankTabs(model, lang, 'counters', m.counters, 'vs', h.id)}</section>
+<section><h2>${esc(c.victims(n))}</h2><p>${esc(c.victimsLead(n))}</p>${rankTabs(model, lang, 'victims', m.victims, 'vs', h.id)}</section>
 </div>
 <div class="cols">
 <section><h2>${esc(c.positions)}</h2><p>${esc(c.posLead)}</p>${posHtml}</section>
@@ -757,3 +759,145 @@ document.querySelectorAll('[data-tabs]').forEach(function (box) {
 
 /** Every hero page's slug (for the sitemap and vercel.json's rewrite). */
 export const heroSlugs = (model) => model.heroes.map(heroPath);
+/** Every matchup page's path (heroes/<a>-vs-<b>). */
+export const pairSlugs = (model) => [...pairPages(model)].map((k) => { const [a, b] = k.split('-').map(Number); return pairPath(model, a, b); });
+
+/* ------------------------------------------------------------------ */
+/* Matchup pages: /heroes/<a>-vs-<b>                                   */
+/* ------------------------------------------------------------------ */
+
+/** Pairs worth a page: each hero's top 8 counters and top 8 victims at all ranks (~1 400 pairs). */
+const PAIR_TOP = 8;
+const pairKey = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+
+/** The set of pair keys ("12-34", smaller id first), computed once per model. */
+export function pairPages(model) {
+  if (model.pairSet) return model.pairSet;
+  const set = new Set();
+  for (const h of model.heroes) {
+    const p = pairs(model, h.id, 'ALL');
+    const top = (sign) => p.filter((x) => sign * x.adv > 0).sort((a, b) => sign * (b.adv - a.adv)).slice(0, PAIR_TOP);
+    for (const x of [...top(1), ...top(-1)]) set.add(pairKey(h.id, x.id));
+  }
+  model.pairSet = set;
+  return set;
+}
+
+/** One address per pair, whichever side it is opened from: the slugs in alphabetical order. */
+export function pairPath(model, a, b) {
+  const [x, y] = [model.byId.get(a), model.byId.get(b)].sort((u, v) => u.slug.localeCompare(v.slug));
+  return `heroes/${x.slug}-vs-${y.slug}`;
+}
+
+/** A's results against B at a rank: A's win rate, A's advantage (shrunk), games; null if too few games. */
+function duel(model, a, b, rank) {
+  const r = (model.raw.matchups[rank]?.[b] ?? []).find((x) => x.hero_id === a);
+  if (!r || r.games_played < (rank === 'ALL' ? 100 : 40)) return null;
+  const base = model.base[rank];
+  const g = r.games_played;
+  const wr = (100 * (g - r.wins)) / g;
+  const adv = wr - ((base.get(a) ?? 50) - ((base.get(b) ?? 50) - 50));
+  return { g, wr, adv: (adv * g) / (g + SHRINK_K) };
+}
+
+const PCOPY = {
+  en: {
+    titles: (a, b, p) => [`${a} vs ${b} — Dota 2 Matchup & Win Rate (${p}) | LastPick`, `${a} vs ${b} — Dota 2 Matchup (${p}) | LastPick`, `${a} vs ${b} — Dota 2 ${p}`],
+    desc: (a, b, v, p) => `${a} vs ${b} in Dota 2 ${p}: ${v} Win rate and advantage by rank, from recent public matches, updated daily.`,
+    h1: (a, b) => `${a} vs ${b}: who wins the matchup`,
+    beats: (w, l, wr, g, adv) => `${w} beats ${l}: ${wr}% of ${g} matches, ${adv} points more than both heroes' usual win rates predict.`,
+    even: (a, b, wr, g) => `An even matchup: ${a} wins ${wr}% of ${g} matches against ${b}, about what both heroes' usual win rates predict.`,
+    usual: (a, wa, b, wb) => `Usual win rates: ${a} ${wa}%, ${b} ${wb}%.`,
+    byRank: 'By rank',
+    byRankLead: (a, b) => `${a}'s win rate against ${b} and the advantage in each rank bracket.`,
+    col: { rank: 'Rank', wr: (a) => `${a} win rate`, adv: (a) => `${a} advantage`, games: 'Matches' },
+    counter: (n) => `Counter ${n} in the draft`,
+    others: (n) => `Other counters to ${n}`,
+    hero: (n) => `${n}: counters, build and win rate`,
+    qWho: (a, b) => `Who wins, ${a} or ${b}?`,
+    qCounter: (w, l) => `Does ${w} counter ${l}?`,
+    aYes: (w, l, adv) => `Yes, slightly or clearly depending on rank: across all ranks ${w} wins ${adv} points more against ${l} than expected.`,
+    method: 'How the advantage is calculated',
+    na: 'Too few games',
+    faq: 'Questions',
+  },
+  ru: {
+    titles: (a, b, p) => [`${a} против ${b} — кто кого контрит в Dota 2 (${p}) | LastPick`, `${a} против ${b} — матчап Dota 2 (${p}) | LastPick`, `${a} против ${b} — Dota 2 ${p}`],
+    desc: (a, b, v, p) => `${a} против ${b} в Dota 2 ${p}: ${v} Винрейт и преимущество по рангам по свежим публичным матчам, обновляется каждый день.`,
+    h1: (a, b) => `${a} против ${b}: кто кого контрит`,
+    beats: (w, l, wr, g, adv) => `${w} сильнее, чем ${l}: побеждает в ${wr}% из ${g} матчей — на ${adv} п.п. чаще, чем предсказывают обычные винрейты обоих героев.`,
+    even: (a, b, wr, g) => `Равное противостояние: ${a} побеждает ${b} в ${wr}% из ${g} матчей — примерно столько, сколько предсказывают их обычные винрейты.`,
+    usual: (a, wa, b, wb) => `Обычные винрейты: ${a} — ${wa}%, ${b} — ${wb}%.`,
+    byRank: 'По рангам',
+    byRankLead: (a, b) => `Винрейт ${a} против ${b} и преимущество на каждой группе рангов.`,
+    col: { rank: 'Ранг', wr: (a) => `Винрейт ${a}`, adv: (a) => `Преимущество ${a}`, games: 'Матчи' },
+    counter: (n) => `Контрпик к герою ${n}`,
+    others: (n) => `Кто ещё контрит героя ${n}`,
+    hero: (n) => `${n}: контрпики, сборка и винрейт`,
+    qWho: (a, b) => `Кто сильнее: ${a} или ${b}?`,
+    qCounter: (w, l) => `${w} контрит героя ${l}?`,
+    aYes: (w, l, adv) => `Да: на всех рангах вместе ${w} побеждает героя ${l} на ${adv} п.п. чаще ожидаемого; на отдельных рангах перевес разный — смотри таблицу.`,
+    method: 'Как считается преимущество',
+    na: 'Мало игр',
+    faq: 'Вопросы',
+  },
+};
+
+export function renderPairPage(model, key, lang) {
+  const [ia, ib] = key.split('-').map(Number);
+  const [A, B] = [model.byId.get(ia), model.byId.get(ib)].sort((u, v) => u.slug.localeCompare(v.slug));
+  const c = PCOPY[lang], t = TEXT[lang];
+  const patch = model.patch;
+  const slug = pairPath(model, A.id, B.id);
+  const d = duel(model, A.id, B.id, 'ALL');
+  const even = !d || Math.abs(d.adv) < 0.5;
+  const [W, L] = !d || d.adv >= 0 ? [A, B] : [B, A];
+  const dw = d && (W === A ? d : { ...d, wr: 100 - d.wr, adv: -d.adv });
+  const verdict = !d ? '' : even ? c.even(A.name, B.name, fmt(lang, d.wr), num(lang, d.g)) : c.beats(W.name, L.name, fmt(lang, dw.wr), num(lang, d.g), fmt(lang, dw.adv));
+  const baseA = model.base.ALL.get(A.id) ?? 50, baseB = model.base.ALL.get(B.id) ?? 50;
+  const seo = (h) => (lang === 'ru' && h.ru !== h.name ? `${h.name} (${h.ru})` : h.name);
+  const title = c.titles(A.name, B.name, patch).find((x) => x.length <= 70) ?? c.titles(A.name, B.name, patch)[2];
+  const description = c.desc(seo(A), seo(B), verdict, patch);
+
+  const side = (h, wr, adv) => `<a class="duel-side" href="${pageUrl(heroPath(h), lang)}">${portrait(h, 160, true)}<span class="nm">${esc(h.name)}</span><b class="${wr >= 50 ? 'pos' : 'neg'}">${wr == null ? '—' : `${fmt(lang, wr)}%`}</b><small>${adv == null ? '' : `${signed(lang, adv)} ${lang === 'ru' ? 'п.п.' : 'pp'}`}</small></a>`;
+  const rows = RANKS.map((r) => ({ r, x: duel(model, A.id, B.id, r) }));
+  const table = `<div class="tablewrap"><table class="meta duel">
+<thead><tr><th>${esc(c.col.rank)}</th><th class="num">${esc(c.col.wr(A.name))}</th><th class="num">${esc(c.col.adv(A.name))}</th><th class="num opt">${esc(c.col.games)}</th></tr></thead>
+<tbody>${rows.map(({ r, x }) => `<tr><td>${r === 'ALL' ? esc(t.rank.ALL) : `<span class="rk-cell">${MEDALS[r].map((m) => `<img src="/ranks/${m}.webp" alt="" width="24" height="24" />`).join('')}${esc(t.rank[r])}</span>`}</td>${x ? `<td class="num"><span class="wr ${x.wr >= 50 ? 'pos' : 'neg'}">${fmt(lang, x.wr)}%</span></td><td class="num"><b class="${x.adv >= 0 ? 'pos' : 'neg'}">${signed(lang, x.adv)}</b></td><td class="num opt">${num(lang, x.g)}</td>` : `<td class="num dim" colspan="3">${esc(c.na)}</td>`}</tr>`).join('')}</tbody></table></div>`;
+
+  const others = (h, not) => pairs(model, h.id, 'ALL').filter((x) => x.adv > 0 && x.id !== not).sort((a, b) => b.adv - a.adv).slice(0, 5);
+  const faq = d ? [
+    [c.qWho(A.name, B.name), `${verdict} ${c.usual(A.name, fmt(lang, baseA), B.name, fmt(lang, baseB))}`],
+    ...(!even ? [[c.qCounter(W.name, L.name), c.aYes(W.name, L.name, fmt(lang, dw.adv))]] : []),
+  ] : [];
+
+  const body = `<main class="wrap wide">
+<nav class="crumbs" aria-label="breadcrumbs"><a href="${pageUrl('heroes', lang)}">← ${esc(HCOPY[lang].back)}</a></nav>
+<div class="hero">
+<p class="eyebrow">Dota 2 · ${esc(patch)} · ${esc(t.updated(dateOf(model, lang)))}</p>
+<h1>${esc(c.h1(A.name, B.name))}</h1>
+</div>
+<div class="duelbox">${side(A, d?.wr, d?.adv)}<span class="vs">VS</span>${side(B, d ? 100 - d.wr : null, d ? -d.adv : null)}</div>
+<p class="lead">${esc(verdict)} ${esc(c.usual(A.name, fmt(lang, baseA), B.name, fmt(lang, baseB)))}</p>
+<p class="actions"><a class="btn" href="${esc(appLink(`/?enemy=${L.id}`, lang))}">${esc(c.counter(L.name))}</a> <a class="btn ghost" href="${esc(appLink(`/?enemy=${W.id}`, lang))}">${esc(c.counter(W.name))}</a></p>
+<section><h2>${esc(c.byRank)}</h2><p>${esc(c.byRankLead(A.name, B.name))}</p>${table}</section>
+<div class="cols">
+<section><h2>${esc(c.others(A.name))}</h2>${pairList(model, lang, others(A, B.id), 'vs', A.id)}<p class="more"><a href="${pageUrl(heroPath(A), lang)}">${esc(c.hero(A.name))} →</a></p></section>
+<section><h2>${esc(c.others(B.name))}</h2>${pairList(model, lang, others(B, A.id), 'vs', B.id)}<p class="more"><a href="${pageUrl(heroPath(B), lang)}">${esc(c.hero(B.name))} →</a></p></section>
+</div>
+${faq.length ? `<section><h2>${esc(c.faq)}</h2><dl class="faq">${faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl></section>` : ''}
+<p class="more"><a href="${pageUrl('methodology', lang)}#advantage">${esc(c.method)} →</a></p>
+</main>`;
+
+  const url = absUrl(slug, lang);
+  const ld = [
+    { '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url, inLanguage: lang, dateModified: model.generatedAt, isPartOf: { '@type': 'WebSite', name: 'LastPick', url: `${SITE}/` } },
+    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'LastPick', item: absUrl(null, lang) },
+      { '@type': 'ListItem', position: 2, name: t.heroes, item: absUrl('heroes', lang) },
+      { '@type': 'ListItem', position: 3, name: `${A.name} vs ${B.name}`, item: url },
+    ] },
+    ...(faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : []),
+  ];
+  return frame({ lang, slug, section: 'heroes', title, description, ld, body });
+}

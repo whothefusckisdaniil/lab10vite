@@ -215,7 +215,7 @@ export function sitemap(extra = []) {
     <xhtml:link rel="alternate" hreflang="ru" href="${esc(absUrl(slug, 'ru'))}" />
     <xhtml:link rel="alternate" hreflang="x-default" href="${esc(absUrl(slug, 'en'))}" />
     <changefreq>${!slug || daily.has(slug) ? 'daily' : LEGAL_SLUGS.includes(slug) ? 'monthly' : 'weekly'}</changefreq>
-    <priority>${!slug ? '1.0' : slug === 'heroes' ? '0.9' : daily.has(slug) ? '0.7' : LEGAL_SLUGS.includes(slug) ? '0.3' : '0.8'}</priority>
+    <priority>${!slug ? '1.0' : slug === 'heroes' ? '0.9' : slug.includes('-vs-') ? '0.5' : daily.has(slug) ? '0.7' : LEGAL_SLUGS.includes(slug) ? '0.3' : '0.8'}</priority>
   </url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">

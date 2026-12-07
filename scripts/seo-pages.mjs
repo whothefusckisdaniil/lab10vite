@@ -14,7 +14,7 @@ import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { notFoundPage, renderLegal, renderPage, sitemap } from './seo/render.mjs';
 import { LEGAL_SLUGS } from './seo/legal.mjs';
 import { SLUGS } from './seo/content.mjs';
-import { heroSlugs, loadHeroData, renderHeroesIndex, renderHeroPage } from './seo/heroes.mjs';
+import { heroSlugs, loadHeroData, pairPages, pairSlugs, renderHeroesIndex, renderHeroPage, renderPairPage } from './seo/heroes.mjs';
 import { renderMethodology } from './seo/methodology.mjs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -137,11 +137,12 @@ async function main() {
     await mkdir(path.join(dist, 'pages', lang, 'heroes'), { recursive: true });
     await writeFile(path.join(dist, 'pages', lang, 'heroes.html'), renderHeroesIndex(model, lang));
     for (const h of model.heroes) await writeFile(path.join(dist, 'pages', lang, 'heroes', `${h.slug}.html`), renderHeroPage(model, h.id, lang));
+    for (const k of pairPages(model)) { const [ia, ib] = k.split('-').map(Number); const [x, y] = [model.byId.get(ia), model.byId.get(ib)].sort((u, v) => u.slug.localeCompare(v.slug)); await writeFile(path.join(dist, 'pages', lang, 'heroes', `${x.slug}-vs-${y.slug}.html`), renderPairPage(model, k, lang)); }
     await writeFile(path.join(dist, 'pages', lang, 'methodology.html'), renderMethodology(lang, { matches: model.matches.ALL, patch: model.patch, generatedAt: model.generatedAt }));
   }
-  await writeFile(path.join(dist, 'sitemap.xml'), sitemap(['heroes', 'methodology', ...heroSlugs(model)]));
+  await writeFile(path.join(dist, 'sitemap.xml'), sitemap(['heroes', 'methodology', ...heroSlugs(model), ...pairSlugs(model)]));
   await writeFile(path.join(dist, '404.html'), notFoundPage());
-  console.log(`seo pages: dist/en.html, dist/ru.html, ${(SLUGS.length + LEGAL_SLUGS.length) * 2} public pages, ${(model.heroes.length + 1) * 2} hero pages, sitemap.xml`);
+  console.log(`seo pages: dist/en.html, dist/ru.html, ${(SLUGS.length + LEGAL_SLUGS.length) * 2} public pages, ${(model.heroes.length + 1) * 2} hero pages, ${pairPages(model).size * 2} matchup pages, sitemap.xml`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main().catch((e) => { console.error(e.message); process.exit(1); });

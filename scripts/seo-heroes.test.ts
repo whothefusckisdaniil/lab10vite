@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs script
-import { heroSlug, heroSlugs, loadHeroData, metaRows, parseRuNames, renderHeroesIndex, renderHeroPage } from './seo/heroes.mjs';
+import { heroSlug, heroSlugs, loadHeroData, metaRows, pairPages, pairPath, pairSlugs, parseRuNames, renderHeroesIndex, renderHeroPage, renderPairPage } from './seo/heroes.mjs';
 // @ts-expect-error a plain .mjs script
 import { sitemap } from './seo/render.mjs';
 // @ts-expect-error a plain .mjs script
@@ -100,4 +100,33 @@ describe('methodology page', () => {
       expect(lds(page).map((x) => x['@type'])).toEqual(['TechArticle', 'BreadcrumbList']);
     });
   }
+});
+
+describe('matchup pages', () => {
+  const keys = [...pairPages(model)] as string[];
+  it('about 1 400 pairs, one address per pair whichever side, no clash with a hero page', () => {
+    expect(keys.length).toBeGreaterThan(800);
+    expect(new Set(pairSlugs(model)).size).toBe(keys.length);
+    const [a, b] = keys[0].split('-').map(Number);
+    expect(pairPath(model, a, b)).toBe(pairPath(model, b, a));
+    const heroes = new Set(heroSlugs(model));
+    for (const s of pairSlugs(model)) expect(heroes.has(s)).toBe(false);
+  });
+  for (const lang of ['en', 'ru'] as const) {
+    it(`${lang}: every matchup page renders with its head, verdict and rank table`, () => {
+      for (const k of keys) {
+        const page = renderPairPage(model, k, lang);
+        const [a, b] = k.split('-').map(Number);
+        expect(tag(page, /<link rel="canonical" href="([^"]+)"/)).toBe(`https://lastpick.pro${lang === 'ru' ? '/ru' : ''}/${pairPath(model, a, b)}`);
+        expect(page.match(/<h1>/g)).toHaveLength(1);
+        expect(tag(page, /<title>([^<]+)<\/title>/)!.length).toBeLessThanOrEqual(75);
+        expect(page.match(/<tbody>[\s\S]*?<\/tbody>/)![0].match(/<tr>/g)).toHaveLength(5);
+        expect(page).not.toMatch(/NaN|undefined|Infinity/);
+      }
+    });
+  }
+  it('a hero page links its counters to their matchup pages', () => {
+    const pudge = model.heroes.find((h: { slug: string }) => h.slug === 'pudge');
+    expect(renderHeroPage(model, pudge.id, 'en')).toMatch(/href="\/heroes\/[a-z-]*pudge[a-z-]*-vs-|href="\/heroes\/[a-z-]+-vs-pudge"/);
+  });
 });
