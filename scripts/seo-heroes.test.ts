@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs script
-import { heroSlug, heroSlugs, loadHeroData, metaRows, pairPages, pairPath, pairSlugs, parseRuNames, positionPages, positionSlugs, renderHeroesIndex, renderHeroPage, renderPairPage, renderPositionPage } from './seo/heroes.mjs';
+import { heroSlug, heroSlugs, loadHeroData, metaRows, pairPages, pairPath, pairSlugs, parseRuNames, positionPages, positionSlugs, renderHeroesIndex, renderHeroPage, renderPairPage, renderPositionPage, rowHtml } from './seo/heroes.mjs';
 // @ts-expect-error a plain .mjs script
 import { sitemap } from './seo/render.mjs';
 // @ts-expect-error a plain .mjs script
@@ -37,6 +37,14 @@ describe('hero pages', () => {
     for (const x of mid) expect(x.wr).toBeGreaterThan(0);
   });
 
+  it('marks numbers resting on fewer than 2 000 matches', () => {
+    const rows = model.view('ALL', 'all');
+    const L = { loc: 'en-GB', chips: {}, col: { pick: 'Pick', games: 'Matches', curve: 'By rank', roles: 'Roles' }, ranks: ['H', 'C', 'L', 'D'], pp: 'pp', tierWord: 'Tier', few: 'few data', fewTip: 'tip', more: 'Details', spark: () => '' };
+    const h = { id: 1, n: 'X', s: '/x', k: 'x', p: [] };
+    expect(rowHtml({ ...rows[0], g: 1999 }, 0, h, L)).toContain('class="few"');
+    expect(rowHtml({ ...rows[0], g: 2000 }, 0, h, L)).not.toContain('class="few"');
+  });
+
   for (const lang of ['en', 'ru'] as const) {
     it(`${lang}: the meta page — head, table, a working script`, () => {
       const page = renderHeroesIndex(model, lang);
@@ -44,7 +52,13 @@ describe('hero pages', () => {
       expect(tag(page, /<link rel="canonical" href="([^"]+)"/)).toBe(base);
       expect(page.match(/<title>/g)).toHaveLength(1);
       expect(page.match(/<h1>/g)).toHaveLength(1);
-      expect(page.match(/<tbody>[\s\S]*?<\/tbody>/)![0].match(/<tr data-id=/g)).toHaveLength(model.heroes.length);
+      const tbody = page.match(/<tbody>[\s\S]*?<\/tbody>/)![0];
+      expect(tbody.match(/<tr class="row" data-id=/g)).toHaveLength(model.heroes.length);
+      // each hero has a details row (opened by a tap on a phone), the tier is spoken, the rank change has its unit
+      expect(tbody.match(/<tr class="more" data-for=/g)).toHaveLength(model.heroes.length);
+      expect(tbody).toMatch(/class="tier t-[SABCD]" role="img" aria-label="(Tier|Тир) [SABCD]"/);
+      expect(tbody).toContain(lang === 'ru' ? '\u00a0п.п.' : '\u00a0pp');
+      expect(page).toContain(`methodology#tiers`);
       expect(lds(page).map((x) => x['@type'])).toEqual(['WebPage', 'BreadcrumbList', 'ItemList', 'FAQPage']);
       // the inline script parses, and its data is valid JSON
       const script = page.match(/<script>\n([\s\S]*?)<\/script>/)![1];
@@ -63,6 +77,9 @@ describe('hero pages', () => {
         expect(page).toContain(`?enemy=${h.id}`);
         expect(page.match(/data-panel=/g)).toHaveLength(10);
         expect(page).not.toMatch(/NaN|undefined|Infinity/);
+        // the section menu points at sections that exist; lists of 10 start folded
+        for (const href of page.match(/<nav class="secnav"[\s\S]*?<\/nav>/)![0].match(/href="#([a-z]+)"/g)!) expect(page).toContain(`id="${href.slice(7, -1)}"`);
+        if (/<ol class="pairs clip">(<li>[\s\S]*?<\/li>){6}/.test(page)) expect(page).toContain('class="showmore"');
         // names in English on the page; the Russian name only in the title and the description
         const body = page.slice(page.indexOf('<body>'));
         if (h.ru !== h.name) expect(body).not.toContain(h.ru);

@@ -134,31 +134,51 @@ export function metaRows(stats, ids, rank, pos) {
   return sorted;
 }
 
-/** The rank curve: four win rates (null = too few games) as a 64 × 22 line. */
+/**
+ * The rank curve: four dots (Herald–Guardian → Divine–Immortal, null = too few
+ * games) around a dashed 50% line, 64 × 22.
+ */
 export function sparkSvg(curve, trend) {
   const pts = [];
-  curve.forEach((v, i) => { if (v != null) pts.push([6 + i * 17.33, Math.max(2, Math.min(20, 11 - (v - 50) * 1.5))]); });
+  curve.forEach((v, i) => { if (v != null) pts.push([6 + i * 17.33, Math.max(3, Math.min(19, 11 - (v - 50) * 1.5))]); });
   if (pts.length < 2) return '<span class="dim">—</span>';
   const tone = trend == null ? 'flat' : trend >= 1.5 ? 'up' : trend <= -1.5 ? 'down' : 'flat';
   const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('');
   return '<svg class="spark ' + tone + '" viewBox="0 0 64 22" width="64" height="22" aria-hidden="true"><line x1="2" x2="62" y1="11" y2="11" class="mid"/><path d="' + d + '"/>' +
-    pts.map((p) => '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2"/>').join('') + '</svg>';
+    pts.map((p) => '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.6"/>').join('') + '</svg>';
 }
 
-/** One row of the meta table. h: { id, n: name, s: href, k: portrait key, p: main positions }; t: labels. */
+/**
+ * One hero of the meta table: the row (on a phone only Hero, Tier, Win rate)
+ * and its details row, opened by a tap (pick rate, matches, the rank curve with
+ * its four win rates, roles). Fewer than 2 000 matches: marked "few data".
+ * h: { id, n: name, s: href, k: portrait key, p: main positions }; t: labels.
+ */
 export function rowHtml(x, i, h, t) {
+  const FEW = 2000;
   const e = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const f = (v) => v.toLocaleString(t.loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const w = Math.max(0, Math.min(100, (x.wr - 40) * 5));
-  const trend = x.trend == null ? '' : (x.trend >= 0 ? '+' : '−') + f(Math.abs(x.trend));
-  return '<tr data-id="' + x.id + '"><td class="n">' + (i + 1) + '</td>' +
+  const trend = x.trend == null ? '' : (x.trend >= 0 ? '+' : '−') + f(Math.abs(x.trend)) + '\u00a0' + t.pp;
+  const few = x.g < FEW ? '<span class="few" title="' + e(t.fewTip) + '">' + e(t.few) + '</span>' : '';
+  const values = t.ranks.map((r, k) => r + ' ' + (x.curve[k] == null ? '—' : f(x.curve[k]) + '%')).join(' · ');
+  const curve = t.spark(x.curve, x.trend) + (trend ? '<span class="tr">' + trend + '</span>' : '');
+  const roles = h.p.map((p) => '<span class="chip">' + e(t.chips[p]) + '</span>').join('');
+  return '<tr class="row" data-id="' + x.id + '"><td class="n">' + (i + 1) + '</td>' +
     '<td class="hero"><a href="' + e(h.s) + '"><img src="/heroes/sm/' + e(h.k) + '.webp" alt="" width="64" height="36" loading="lazy" decoding="async" /><span>' + e(h.n) + '</span></a></td>' +
-    '<td><span class="tier t-' + x.tier + '">' + x.tier + '</span></td>' +
-    '<td class="num"><span class="wr ' + (x.wr >= 50 ? 'pos' : 'neg') + '">' + f(x.wr) + '%</span><span class="bar"><i style="width:' + w.toFixed(0) + '%"></i></span></td>' +
-    '<td class="num">' + f(x.pick) + '%</td>' +
+    '<td><span class="tier t-' + x.tier + '" role="img" aria-label="' + e(t.tierWord) + ' ' + x.tier + '" title="' + e(t.tierWord) + ' ' + x.tier + '">' + x.tier + '</span></td>' +
+    '<td class="num"><span class="wr ' + (x.wr >= 50 ? 'pos' : 'neg') + '">' + f(x.wr) + '%</span>' + few + '<span class="bar"><i style="width:' + w.toFixed(0) + '%"></i></span></td>' +
+    '<td class="num opt-m">' + f(x.pick) + '%</td>' +
     '<td class="num opt">' + Math.round(x.g).toLocaleString(t.loc) + '</td>' +
-    '<td class="curve" title="' + e(t.curveTitle) + (trend ? ': ' + trend : '') + '">' + t.spark(x.curve, x.trend) + (trend ? '<span class="tr">' + trend + '</span>' : '') + '</td>' +
-    '<td class="opt roles">' + h.p.map((p) => '<span class="chip">' + e(t.chips[p]) + '</span>').join('') + '</td></tr>';
+    '<td class="curve opt-m" title="' + e(values) + '">' + curve + '</td>' +
+    '<td class="opt roles">' + roles + '</td>' +
+    '<td class="exp"><button type="button" aria-expanded="false" aria-label="' + e(t.more + ': ' + h.n) + '"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></td></tr>' +
+    '<tr class="more" data-for="' + x.id + '"><td colspan="9"><dl>' +
+    '<div><dt>' + e(t.col.pick) + '</dt><dd>' + f(x.pick) + '%</dd></div>' +
+    '<div><dt>' + e(t.col.games) + '</dt><dd>' + Math.round(x.g).toLocaleString(t.loc) + few + '</dd></div>' +
+    '<div class="wide"><dt>' + e(t.col.curve) + '</dt><dd>' + curve + '<span class="vals">' + e(values) + '</span></dd></div>' +
+    (roles ? '<div class="wide"><dt>' + e(t.col.roles) + '</dt><dd>' + roles + '</dd></div>' : '') +
+    '</dl></td></tr>';
 }
 
 /* ------------------------------------------------------------------ */
@@ -365,9 +385,23 @@ const listRu = (items) => items.join(', ').replace(/, ([^,]*)$/, ' и $1');
 const rowLabels = (lang) => ({
   loc: TEXT[lang].date,
   chips: TEXT[lang].posChip,
-  curveTitle: lang === 'ru' ? 'Винрейт от Рекрута до Божества, разница' : 'Win rate from Herald to Divine, difference',
+  col: TEXT[lang].col,
+  ranks: BRACKETS.map((b) => TEXT[lang].rankShort[b]),
+  pp: lang === 'ru' ? 'п.п.' : 'pp',
+  tierWord: lang === 'ru' ? 'Тир' : 'Tier',
+  few: FEW_TEXT[lang].few,
+  fewTip: FEW_TEXT[lang].tip,
+  more: lang === 'ru' ? 'Подробнее' : 'Details',
   spark: sparkSvg,
 });
+
+/** The sample-size mark: fewer than 2 000 matches behind a number. */
+export const FEW_GAMES = 2000;
+const FEW_TEXT = {
+  en: { few: 'few data', tip: 'Fewer than 2,000 matches: this number can still move noticeably.' },
+  ru: { few: 'мало данных', tip: 'Меньше 2 000 матчей: цифра ещё может заметно сдвинуться.' },
+};
+const fewMark = (lang, g) => (g < FEW_GAMES ? `<span class="few" title="${esc(FEW_TEXT[lang].tip)}">${esc(FEW_TEXT[lang].few)}</span>` : '');
 
 const COPY = {
   en: {
@@ -384,10 +418,12 @@ const COPY = {
     sleeper: 'Underrated: winning, rarely picked',
     sleeperLead: 'A high win rate, picked in fewer than one match in twenty-five.',
     how: 'How to read the table',
+    tableNote: 'Tap a column header to sort. By rank: win rate in Herald, Crusader, Legend and Divine brackets (four dots, the dashed line is 50%) and the change from first to last in percentage points. “Few data”: under 2,000 matches.',
     howText: [
       'Tier ranks the heroes in the chosen view by win rate, corrected for sample size (a hero with few games is pulled toward 50%): S is the top 10%, then A 20%, B 35%, C 20% and D the rest.',
       'Pick rate is the share of matches with the hero (in the chosen role). A role lists only heroes that really play it — 8% of their games or more.',
-      'By rank: the hero\'s win rate in Herald–Guardian, Crusader–Archon, Legend–Ancient and Divine–Immortal, and the difference between the first and the last.',
+      'By rank: the hero\'s win rate in Herald–Guardian, Crusader–Archon, Legend–Ancient and Divine–Immortal (four dots; the dashed line is 50%), and the difference between the first and the last in percentage points (pp).',
+      'A number marked “few data” rests on fewer than 2,000 matches and can still move noticeably.',
     ],
     source: (n, d, days) => `Source: ${n} ranked and unranked public matches of patch ${d} (STRATZ), the last ${days} days. Rebuilt every day.`,
     faq: 'Questions',
@@ -412,10 +448,12 @@ const COPY = {
     sleeper: 'Недооценённые: побеждают, но их редко берут',
     sleeperLead: 'Высокий винрейт, а пикают реже чем в одном матче из двадцати пяти.',
     how: 'Как читать таблицу',
+    tableNote: 'Нажми на заголовок колонки, чтобы отсортировать. По рангам — винрейт на Рекруте, Рыцаре, Легенде и Божестве (четыре точки, пунктир — 50%) и разница между первым и последним в процентных пунктах. «Мало данных» — меньше 2 000 матчей.',
     howText: [
       'Тир — место героя в выбранном срезе по винрейту с поправкой на объём выборки (герой с малым числом игр тянется к 50%): S — лучшие 10%, затем A 20%, B 35%, C 20% и D остальные.',
       'Пикрейт — доля матчей с этим героем (в выбранной роли). В роли показаны только герои, которые реально на ней играют — от 8% их игр.',
-      'По рангам — винрейт героя на Рекруте–Страже, Рыцаре–Герое, Легенде–Властелине и Божестве–Титане и разница между первым и последним.',
+      'По рангам — винрейт героя на Рекруте–Страже, Рыцаре–Герое, Легенде–Властелине и Божестве–Титане (четыре точки, пунктир — 50%) и разница между первым и последним в процентных пунктах (п.п.).',
+      'Число с пометкой «мало данных» опирается меньше чем на 2 000 матчей и ещё может заметно сдвинуться.',
     ],
     source: (n, d, days) => `Источник: ${n} рейтинговых и обычных публичных матчей патча ${d} (STRATZ) за последние ${days} дней. Пересчитывается каждый день.`,
     faq: 'Вопросы',
@@ -460,8 +498,9 @@ export function renderHeroesIndex(model, lang) {
 </div>`;
   const th = (k, label, cls = '') => `<th${cls ? ` class="${cls}"` : ''}><button type="button" data-sort="${k}">${esc(label)}</button></th>`;
   const table = `<div class="tablewrap"><table class="meta" id="meta">
-<thead><tr><th class="n">#</th>${th('name', t.col.hero, 'hero')}${th('score', t.col.tier)}${th('wr', t.col.wr, 'num')}${th('pick', t.col.pick, 'num')}${th('g', t.col.games, 'num opt')}${th('trend', t.col.curve, 'curve')}<th class="opt">${esc(t.col.roles)}</th></tr></thead>
-<tbody>${body}</tbody></table><p class="empty" hidden>${esc(t.none)}</p></div>`;
+<thead><tr><th class="n">#</th>${th('name', t.col.hero, 'hero')}${th('score', t.col.tier).replace('<th>', '<th aria-sort="descending">')}${th('wr', t.col.wr, 'num')}${th('pick', t.col.pick, 'num opt-m')}${th('g', t.col.games, 'num opt')}${th('trend', `${t.col.curve}, ${labels.pp}`, 'curve opt-m')}<th class="opt">${esc(t.col.roles)}</th><th class="exp"><span class="sr">${esc(labels.more)}</span></th></tr></thead>
+<tbody>${body}</tbody></table><p class="empty" hidden>${esc(t.none)}</p></div>
+<p class="tablenote">${esc(c.tableNote)} <a href="${pageUrl('methodology', lang)}#tiers">${esc(lang === 'ru' ? 'Методология' : 'Methodology')} →</a></p>`;
 
   const topNames = rows.slice(0, 3).map((x) => heroName(model.byId.get(x.id), lang));
   const perRoleText = perRole.map(({ p, top }) => `${t.pos[p]} — ${heroName(model.byId.get(top[0].id), lang)}`).join('; ');
@@ -499,7 +538,7 @@ ${sparkSvg.toString()}
 ${rowHtml.toString()}
 (function () {
   var D = JSON.parse(document.getElementById('meta-data').textContent);
-  var L = ${JSON.stringify({ loc: labels.loc, chips: labels.chips, curveTitle: labels.curveTitle })};
+  var L = ${JSON.stringify({ ...labels, spark: undefined })};
   L.spark = sparkSvg;
   var H = {}; D.heroes.forEach(function (h) { H[h.id] = h; });
   var RP = ${JSON.stringify(RANK_PARAM)}; var PR = {}; for (var k in RP) PR[RP[k]] = k;
@@ -537,6 +576,13 @@ ${rowHtml.toString()}
   });
   document.querySelectorAll('[data-pos]').forEach(function (a) {
     a.addEventListener('click', function (e) { e.preventDefault(); st.pos = a.getAttribute('data-pos'); st.rank = 'ALL'; url(); draw(); document.getElementById('meta').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  });
+  // a tap on a row (not on the hero's link) opens its details: on a phone the table keeps Hero, Tier and Win rate
+  tb.addEventListener('click', function (ev) {
+    if (ev.target.closest('a')) return;
+    var tr = ev.target.closest('tr.row'); if (!tr) return;
+    var open = tr.classList.toggle('open');
+    var b = tr.querySelector('.exp button'); if (b) b.setAttribute('aria-expanded', String(open));
   });
   document.querySelector('.filters .q').addEventListener('input', function (e) { st.text = e.target.value; draw(); });
   if (st.rank !== 'ALL' || st.pos !== 'all') draw();
@@ -599,6 +645,8 @@ const HCOPY = {
     qWr: (n, p) => `What is ${n}'s win rate in ${p}?`,
     aWr: (n, wr, g, curve) => `${wr}% over ${g} recent matches of all ranks. ${curve}`,
     back: 'All heroes',
+    sections: 'Sections',
+    nav: { counters: 'Counters', team: 'Teammates', build: 'Build', positions: 'Roles & ranks' },
   },
   ru: {
     title: (n, p) => `${n}: контрпики, сборка и винрейт (${p}) — LastPick`,
@@ -640,20 +688,26 @@ const HCOPY = {
     qWr: (n, p) => `Какой винрейт у героя ${n} в ${p}?`,
     aWr: (n, wr, g, curve) => `${wr}% по ${g} свежим матчам всех рангов. ${curve}`,
     back: 'Все герои',
+    sections: 'Разделы',
+    nav: { counters: 'Контрпики', team: 'Союзники', build: 'Сборка', positions: 'Роли и ранги' },
   },
 };
+
+/** Lists longer than this show the first rows and a "Show more" button. */
+const LIST_SHOWN = 5;
 
 function pairList(model, lang, rows, kind, self = null) {
   const c = HCOPY[lang];
   if (!rows.length) return `<p class="dim">${esc(c.na)}</p>`;
   const max = Math.max(...rows.map((x) => x.adv), 1);
-  return `<ol class="pairs">${rows.map((x) => {
+  const rest = rows.length - LIST_SHOWN;
+  return `<ol class="pairs${rest > 0 ? ' clip' : ''}">${rows.map((x) => {
     const h = model.byId.get(x.id);
-    const sub = kind === 'lane' ? `${fmt(lang, x.share)}% ${c.lanesWon} · ${num(lang, x.n)}` : `${fmt(lang, x.wr)}% ${kind === 'ally' ? c.with : c.wr} · ${esc(TEXT[lang].games(num(lang, x.g)))}`;
+    const sub = kind === 'lane' ? `${fmt(lang, x.share)}% ${c.lanesWon} · ${esc(lang === 'ru' ? `${num(lang, x.n)} линий` : `${num(lang, x.n)} lanes`)}${fewMark(lang, x.n)}` : `${fmt(lang, x.wr)}% ${kind === 'ally' ? c.with : c.wr} · ${esc(TEXT[lang].games(num(lang, x.g)))}${fewMark(lang, x.g)}`;
     // a matchup with a page of its own links there ("Pudge vs Sniper"), any other to the hero
     const href = kind === 'vs' && self != null && pairPages(model).has(pairKey(self, x.id)) ? pairPath(model, self, x.id) : heroPath(h);
-    return `<li><a href="${pageUrl(href, lang)}">${portrait(h, 56)}<span class="who"><span class="nm">${esc(heroName(h, lang))}</span><span class="sub">${sub}</span></span><span class="adv"><b>${signed(lang, x.adv)}</b><span class="bar"><i style="width:${Math.round((x.adv / max) * 100)}%"></i></span></span></a></li>`;
-  }).join('')}</ol>`;
+    return `<li><a href="${pageUrl(href, lang)}">${portrait(h, 56)}<span class="who"><span class="nm">${esc(heroName(h, lang))}</span><span class="sub">${sub}</span></span><span class="adv"><b>${signed(lang, x.adv)}<small> ${lang === 'ru' ? 'п.п.' : 'pp'}</small></b><span class="bar"><i style="width:${Math.round((x.adv / max) * 100)}%"></i></span></span></a></li>`;
+  }).join('')}</ol>${rest > 0 ? `<button type="button" class="showmore" aria-expanded="false">${esc(lang === 'ru' ? `Показать ещё ${rest}` : `Show ${rest} more`)}</button>` : ''}`;
 }
 
 /** The game's two medals of a bracket (public/ranks, as in the app's rank chip). */
@@ -665,6 +719,27 @@ function rankButton(r, lang) {
   if (r === 'ALL') return `<button type="button" data-v="ALL" aria-pressed="true">${esc(t.rank.ALL)}</button>`;
   return `<button type="button" class="medal" data-v="${r}" aria-pressed="false" aria-label="${esc(t.rank[r])}" data-tip="${esc(t.rank[r])}">${MEDALS[r].map((m) => `<img src="/ranks/${m}.webp" alt="" width="28" height="28" decoding="async" />`).join('')}</button>`;
 }
+
+/** Hero, position and matchup pages: "Show more" under long lists; the section menu marks where the reader is. */
+const PAGE_JS = `<script>
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('.showmore'); if (!b) return;
+  var list = b.previousElementSibling; var open = list.classList.toggle('clip') === false;
+  b.setAttribute('aria-expanded', String(open));
+  b.textContent = open ? b.getAttribute('data-less') : b.getAttribute('data-more');
+});
+document.querySelectorAll('.showmore').forEach(function (b) { b.setAttribute('data-more', b.textContent); b.setAttribute('data-less', document.documentElement.lang === 'ru' ? 'Свернуть' : 'Show less'); });
+(function () {
+  var links = [].slice.call(document.querySelectorAll('.secnav a')); if (!links.length || !('IntersectionObserver' in window)) return;
+  var seen = {};
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (x) { seen[x.target.id] = x.isIntersecting; });
+    var cur = null; links.forEach(function (a) { if (!cur && seen[a.getAttribute('href').slice(1)]) cur = a; });
+    if (cur) links.forEach(function (a) { if (a === cur) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+  }, { rootMargin: '-120px 0px -55% 0px' });
+  links.forEach(function (a) { var el = document.getElementById(a.getAttribute('href').slice(1)); if (el) io.observe(el); });
+})();
+</script>`;
 
 /** Rank tabs over prerendered lists (each rank's list is in the HTML; the script only shows one). */
 function rankTabs(model, lang, id, lists, kind, self = null) {
@@ -711,12 +786,13 @@ export function renderHeroPage(model, id, lang) {
   const draftHref = appLink(`/?hero=${h.id}&pos=${m.pos}`, lang);
 
   const posRows = m.positions.filter((p) => p.share >= 0.02).sort((a, b) => b.g - a.g);
-  const posHtml = `<div class="bars">${posRows.map((p) => `<div class="brow"><span class="lbl">${m.main.includes(p.p) ? `<a href="${pageUrl(posPath(h, p.p), lang)}">${esc(t.pos[p.p])}</a>` : esc(t.pos[p.p])}</span><span class="track"><i style="width:${Math.round(p.share * 100)}%"></i></span><span class="val">${Math.round(p.share * 100)}%</span><span class="val ${p.wr >= 50 ? 'pos' : 'neg'}">${fmt(lang, p.wr)}%</span></div>`).join('')}</div>`;
+  const posHtml = `<div class="bars">${posRows.map((p) => `<div class="brow"><span class="lbl">${m.main.includes(p.p) ? `<a href="${pageUrl(posPath(h, p.p), lang)}">${esc(t.pos[p.p])}</a>` : esc(t.pos[p.p])}</span><span class="track"><i style="width:${Math.round(p.share * 100)}%"></i></span><span class="val">${Math.round(p.share * 100)}%</span><span class="val ${p.wr >= 50 ? 'pos' : 'neg'}" title="${esc(t.games(num(lang, p.g)))}">${fmt(lang, p.wr)}%${p.g < FEW_GAMES ? '<sup class="few-dot" aria-hidden="true">*</sup>' : ''}</span></div>`).join('')}</div>${posRows.some((p) => p.g < FEW_GAMES) ? `<p class="dim small">* ${esc(FEW_TEXT[lang].tip)}</p>` : ''}`;
   const wrs = m.brackets.filter((b) => b.wr != null).map((b) => b.wr);
   const lo = Math.min(...wrs, 48) - 1, hi = Math.max(...wrs, 52) + 1;
-  const rankHtml = `<div class="ranks">${m.brackets.map((b) => `<div class="rk"><span class="col"><i class="${b.wr >= 50 ? 'pos' : 'neg'}" style="height:${b.wr == null ? 0 : Math.round(((b.wr - lo) / (hi - lo)) * 100)}%"></i></span><b class="${b.wr >= 50 ? 'pos' : 'neg'}">${b.wr == null ? '—' : `${fmt(lang, b.wr)}%`}</b><span class="lbl">${esc(t.rank[b.b])}</span><span class="sub">${esc(t.games(num(lang, b.g)))}</span></div>`).join('')}</div><p class="verdict">${esc(curveText)}</p>`;
+  const rankHtml = `<div class="ranks">${m.brackets.map((b) => `<div class="rk"><span class="col"><i class="${b.wr >= 50 ? 'pos' : 'neg'}" style="height:${b.wr == null ? 0 : Math.round(((b.wr - lo) / (hi - lo)) * 100)}%"></i></span><b class="${b.wr >= 50 ? 'pos' : 'neg'}">${b.wr == null ? '—' : `${fmt(lang, b.wr)}%`}</b><span class="lbl">${esc(t.rank[b.b])}</span><span class="sub">${esc(t.games(num(lang, b.g)))}</span>${fewMark(lang, b.g)}</div>`).join('')}</div><p class="verdict">${esc(curveText)}</p>`;
 
   const buildHtml = buildSection(lang, m.build, m.pos, draftHref);
+  const how = (anchor) => `<a class="how" href="${pageUrl('methodology', lang)}#${anchor}">${esc(lang === 'ru' ? 'Как считаем' : 'How we count')}</a>`;
 
   const faq = [
     ...(topCounters.length ? [[c.qCounter(n, patch), c.aCounter(n, join(m.counters.ALL.slice(0, 5).map((x) => `${heroName(model.byId.get(x.id), lang)} (${signed(lang, x.adv)})`)))]] : []),
@@ -736,29 +812,36 @@ ${portrait(h, 160, true)}
 <span>${tierBadge(m.tier)}<small>${esc(t.pos[m.pos])}</small></span>
 <span><b class="${m.wr >= 50 ? 'pos' : 'neg'}">${fmt(lang, m.wr)}%</b><small>${esc(t.col.wr)}</small></span>
 <span><b>${fmt(lang, m.pick)}%</b><small>${esc(t.col.pick)}</small></span>
-<span><b>${num(lang, m.g)}</b><small>${esc(t.col.games)}</small></span>
+<span><b>${num(lang, m.g)}</b><small>${esc(t.col.games)}</small>${fewMark(lang, m.g)}</span>
 </div>
 </div>
 </div>
 <p class="lead">${esc(c.lead(n, fmt(lang, m.wr), num(lang, m.g), fmt(lang, m.pick), m.tier, posName))} ${esc(curveText)}</p>
 ${patchNotice(model, lang)}
 <p class="actions"><a class="btn" href="${esc(counterHref)}">${esc(c.counterBtn(n))}</a> <a class="btn ghost" href="${esc(draftHref)}">${esc(c.buildBtn(n))}</a></p>
-<div class="cols">
-<section><h2>${esc(c.counters(n))}</h2><p>${esc(c.countersLead(n))}</p>${rankTabs(model, lang, 'counters', m.counters, 'vs', h.id)}</section>
+<nav class="secnav" aria-label="${esc(c.sections)}">${[
+    ['counters', c.nav.counters],
+    ...(m.allies.length || m.lanes?.rows.length ? [['team', c.nav.team]] : []),
+    ...(buildHtml ? [['build', c.nav.build]] : []),
+    ['positions', c.nav.positions],
+    ['faq', c.faq],
+  ].map(([k, label]) => `<a href="#${k}">${esc(label)}</a>`).join('')}</nav>
+<div class="cols" id="counters">
+<section><h2>${esc(c.counters(n))}</h2><p>${esc(c.countersLead(n))} ${how('advantage')}</p>${rankTabs(model, lang, 'counters', m.counters, 'vs', h.id)}</section>
 <section><h2>${esc(c.victims(n))}</h2><p>${esc(c.victimsLead(n))}</p>${rankTabs(model, lang, 'victims', m.victims, 'vs', h.id)}</section>
 </div>
-<div class="cols">
-<section><h2>${esc(c.positions)}</h2><p>${esc(c.posLead)}</p>${posHtml}</section>
-<section><h2>${esc(c.byRank)}</h2><p>${esc(c.byRankLead)}</p>${rankHtml}</section>
-</div>
-<div class="cols">
-${m.allies.length ? `<section><h2>${esc(c.allies)}</h2><p>${esc(c.alliesLead(n))}</p>${pairList(model, lang, m.allies, 'ally')}</section>` : ''}
+${m.allies.length || m.lanes?.rows.length ? `<div class="cols" id="team">
+${m.allies.length ? `<section><h2>${esc(c.allies)}</h2><p>${esc(c.alliesLead(n))} ${how('builds')}</p>${pairList(model, lang, m.allies, 'ally')}</section>` : ''}
 ${m.lanes?.rows.length ? `<section><h2>${esc(c.lanes)}</h2><p>${esc(c.lanesLead(n, t.pos[m.pos], fmt(lang, m.lanes.avg * 100)))}</p>${pairList(model, lang, m.lanes.rows, 'lane')}</section>` : ''}
+</div>` : ''}
+${buildHtml.replace('<section>', '<section id="build">')}
+<div class="cols" id="positions">
+<section><h2>${esc(c.positions)}</h2><p>${esc(c.posLead)}</p>${posHtml}</section>
+<section><h2>${esc(c.byRank)}</h2><p>${esc(c.byRankLead)} ${how('tiers')}</p>${rankHtml}</section>
 </div>
-${buildHtml}
 <section><h2>${esc(c.similar(t.pos[m.pos]))}</h2><div class="hgrid">${m.similar.map((sid) => { const x = model.view('ALL', m.pos).find((y) => y.id === sid); return heroCard(model, lang, sid, `${tierBadge(x.tier)} ${fmt(lang, x.wr)}%`); }).join('')}</div>
 <p class="more"><a href="${pageUrl('heroes', lang)}?pos=${m.pos}">${esc(c.back)} →</a></p></section>
-<section><h2>${esc(c.faq)}</h2><dl class="faq">${faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl><p class="more"><a href="${pageUrl('methodology', lang)}#advantage">${esc(lang === 'ru' ? 'Как считается преимущество' : 'How the advantage is calculated')} →</a></p></section>
+<section id="faq"><h2>${esc(c.faq)}</h2><dl class="faq">${faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl><p class="more"><a href="${pageUrl('methodology', lang)}#advantage">${esc(lang === 'ru' ? 'Как считается преимущество' : 'How the advantage is calculated')} →</a></p></section>
 <div class="cta"><p>${esc(c.counterBtn(n))}</p><a class="btn" href="${esc(counterHref)}">${esc(COPY[lang].ctaBtn)}</a></div>
 </main>`;
 
@@ -772,7 +855,7 @@ document.querySelectorAll('[data-tabs]').forEach(function (box) {
     });
   });
 });
-</script>`;
+</script>${PAGE_JS}`;
 
   const url = absUrl(slug, lang);
   const ld = [
@@ -897,7 +980,7 @@ export function renderPairPage(model, key, lang) {
   const rows = RANKS.map((r) => ({ r, x: duel(model, A.id, B.id, r) }));
   const table = `<div class="tablewrap"><table class="meta duel">
 <thead><tr><th>${esc(c.col.rank)}</th><th class="num">${esc(c.col.wr(A.name))}</th><th class="num">${esc(c.col.adv(A.name))}</th><th class="num opt">${esc(c.col.games)}</th></tr></thead>
-<tbody>${rows.map(({ r, x }) => `<tr><td>${r === 'ALL' ? esc(t.rank.ALL) : `<span class="rk-cell">${MEDALS[r].map((m) => `<img src="/ranks/${m}.webp" alt="" width="24" height="24" />`).join('')}${esc(t.rank[r])}</span>`}</td>${x ? `<td class="num"><span class="wr ${x.wr >= 50 ? 'pos' : 'neg'}">${fmt(lang, x.wr)}%</span></td><td class="num"><b class="${x.adv >= 0 ? 'pos' : 'neg'}">${signed(lang, x.adv)}</b></td><td class="num opt">${num(lang, x.g)}</td>` : `<td class="num dim" colspan="3">${esc(c.na)}</td>`}</tr>`).join('')}</tbody></table></div>`;
+<tbody>${rows.map(({ r, x }) => `<tr><td>${r === 'ALL' ? esc(t.rank.ALL) : `<span class="rk-cell">${MEDALS[r].map((m) => `<img src="/ranks/${m}.webp" alt="" width="24" height="24" />`).join('')}${esc(t.rank[r])}</span>`}</td>${x ? `<td class="num"><span class="wr ${x.wr >= 50 ? 'pos' : 'neg'}">${fmt(lang, x.wr)}%</span>${fewMark(lang, x.g)}</td><td class="num"><b class="${x.adv >= 0 ? 'pos' : 'neg'}">${signed(lang, x.adv)}</b></td><td class="num opt">${num(lang, x.g)}</td>` : `<td class="num dim" colspan="3">${esc(c.na)}</td>`}</tr>`).join('')}</tbody></table></div>`;
 
   const others = (h, not) => pairs(model, h.id, 'ALL').filter((x) => x.adv > 0 && x.id !== not).sort((a, b) => b.adv - a.adv).slice(0, 5);
   const faq = d ? [
@@ -934,7 +1017,7 @@ ${faq.length ? `<section><h2>${esc(c.faq)}</h2><dl class="faq">${faq.map(([q, a]
     ] },
     ...(faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : []),
   ];
-  return frame({ lang, slug, section: 'heroes', title, description, ld, body });
+  return frame({ lang, slug, section: 'heroes', title, description, ld, body, script: PAGE_JS });
 }
 
 /* ------------------------------------------------------------------ */
@@ -996,7 +1079,7 @@ export function renderPositionPage(model, id, pos, lang) {
   const brackets = BRACKETS.map((b) => { const x = model.raw.roles[b][id]?.[pos - 1] ?? [0, 0]; return { b, g: x[0], wr: x[0] >= 100 ? (100 * x[1]) / x[0] : null }; });
   const wrs = brackets.filter((b) => b.wr != null).map((b) => b.wr);
   const lo = Math.min(...wrs, 48) - 1, hi = Math.max(...wrs, 52) + 1;
-  const rankHtml = `<div class="ranks">${brackets.map((b) => `<div class="rk"><span class="col"><i class="${b.wr >= 50 ? 'pos' : 'neg'}" style="height:${b.wr == null ? 0 : Math.round(((b.wr - lo) / (hi - lo)) * 100)}%"></i></span><b class="${b.wr >= 50 ? 'pos' : 'neg'}">${b.wr == null ? '—' : `${fmt(lang, b.wr)}%`}</b><span class="lbl">${esc(t.rank[b.b])}</span><span class="sub">${esc(t.games(num(lang, b.g)))}</span></div>`).join('')}</div>`;
+  const rankHtml = `<div class="ranks">${brackets.map((b) => `<div class="rk"><span class="col"><i class="${b.wr >= 50 ? 'pos' : 'neg'}" style="height:${b.wr == null ? 0 : Math.round(((b.wr - lo) / (hi - lo)) * 100)}%"></i></span><b class="${b.wr >= 50 ? 'pos' : 'neg'}">${b.wr == null ? '—' : `${fmt(lang, b.wr)}%`}</b><span class="lbl">${esc(t.rank[b.b])}</span><span class="sub">${esc(t.games(num(lang, b.g)))}</span>${fewMark(lang, b.g)}</div>`).join('')}</div>`;
   const lanes = laneModel(model, id, pos);
   const otherPos = model.mainPositions(id).filter((p) => p !== pos);
   const others = view.filter((x) => x.id !== id).slice(0, 8);
@@ -1039,5 +1122,5 @@ ${otherPos.length ? `<section><h2>${esc(q.otherPos(h.name))}</h2><div class="car
       { '@type': 'ListItem', position: 4, name: `${h.name} · ${pn}`, item: url },
     ] },
   ];
-  return frame({ lang, slug, section: 'heroes', title, description, ld, body, extraHead: `<link rel="preload" as="image" href="/heroes/${esc(h.key)}.webp" />` });
+  return frame({ lang, slug, section: 'heroes', title, description, ld, body, script: PAGE_JS, extraHead: `<link rel="preload" as="image" href="/heroes/${esc(h.key)}.webp" />` });
 }

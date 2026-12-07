@@ -98,8 +98,53 @@ h3 { font-size: 15px; margin: 20px 0 8px; color: var(--ink); }
 table.meta { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .meta th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 0 8px; height: 40px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .meta th button { font: inherit; color: inherit; background: none; border: 0; padding: 6px 0; cursor: pointer; }
-.meta th[aria-sort="descending"] button::after { content: " ↓"; color: var(--accent); }
-.meta th[aria-sort="ascending"] button::after { content: " ↑"; color: var(--accent); }
+.meta th button { display: inline-flex; align-items: center; gap: 3px; min-height: 32px; }
+.meta th button:hover { color: var(--ink); }
+/* every sortable header shows it can be sorted; the active one its direction */
+.meta th button::after { content: "↕"; font-size: 11px; opacity: 0.45; }
+.meta th[aria-sort="descending"] button::after { content: "↓"; color: var(--accent); opacity: 1; }
+.meta th[aria-sort="ascending"] button::after { content: "↑"; color: var(--accent); opacity: 1; }
+/* the hero column stays put when the table scrolls sideways */
+.meta th.hero, .meta td.hero { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.meta tbody tr:hover td.hero { background: var(--surface-2); }
+.meta td.hero { box-shadow: 1px 0 0 var(--line); }
+.meta .exp { display: none; width: 36px; padding: 0 4px; text-align: right; }
+.meta .exp button { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.meta .exp svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+.meta tr.open .exp svg { transform: rotate(180deg); }
+.meta tr.more { display: none; }
+.meta tr.more td { background: var(--surface-2); padding: 10px 12px 12px; }
+.meta tr.more dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 0; }
+.meta tr.more dl > div { margin: 0; min-width: 0; }
+.meta tr.more dl > .wide { grid-column: 1 / -1; }
+.meta tr.more dt { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.meta tr.more dd { margin: 2px 0 0; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.meta tr.more .vals { flex-basis: 100%; font-size: 12px; font-weight: 400; color: var(--muted); }
+.meta tr.more .tr { margin-left: 0; font-size: 13px; color: var(--ink); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tablenote { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+.tablenote a, a.how { color: var(--accent); text-decoration: none; white-space: nowrap; }
+a.how { font-size: 14px; }
+a.how::after { content: " →"; }
+/* the sample-size mark */
+.few { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid rgba(255, 180, 58, 0.45); border-radius: 6px; color: var(--accent); font-size: 10px; font-weight: 600; line-height: 16px; white-space: nowrap; vertical-align: middle; cursor: help; }
+.meta .num .few { display: block; width: max-content; margin: 3px 0 0 auto; }
+.rk .few { margin: 0; }
+.stats .few { margin: 2px 0 0; }
+.few-dot { color: var(--accent); }
+.small { font-size: 12px; margin-top: 8px; }
+/* long lists: the first rows, then "Show more" */
+.pairs.clip li:nth-child(n+6) { display: none; }
+.showmore { display: block; width: 100%; margin-top: 8px; padding: 9px 12px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.showmore:hover { background: var(--surface-2); }
+.pairs .adv small { font-size: 11px; font-weight: 600; color: var(--muted); }
+/* the hero page's section menu */
+.secnav { position: sticky; top: 60px; z-index: 6; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 8px -4px 8px; padding: 8px 4px; background: rgba(9, 11, 15, 0.94); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.secnav::-webkit-scrollbar { display: none; }
+.secnav a { flex: none; padding: 7px 12px; border-radius: 9px; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.secnav a:hover { color: var(--ink); }
+.secnav a[aria-current="true"] { color: var(--ink); background: var(--surface-2); }
+#counters, #team, #build, #positions, #faq { scroll-margin-top: 124px; }
 .meta td { padding: 6px 8px; border-bottom: 1px solid rgba(35, 43, 56, 0.6); vertical-align: middle; }
 .meta tr:last-child td { border-bottom: 0; }
 .meta tbody tr:hover { background: var(--surface-2); }
@@ -203,7 +248,14 @@ table.meta { width: 100%; border-collapse: collapse; font-size: 14px; font-varia
   .meta .n { display: none; }
   .meta td, .meta th { padding-left: 6px; padding-right: 6px; }
   .meta .hero img { width: 44px; height: 25px; }
-  .meta .curve .tr { display: none; }
+  .secnav { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); padding-right: 40px; }
+  /* a phone: Hero, Tier, Win rate; the rest opens under the row */
+  .meta .opt-m { display: none; }
+  .meta .exp { display: table-cell; }
+  .meta tr.row { cursor: pointer; }
+  .meta tr.open + tr.more { display: table-row; }
+  .meta tr.open td { background: var(--surface-2); }
+  .meta .hero a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
   .filters { position: static; }
   .seg { width: 100%; }
   .seg button { padding: 6px 8px; font-size: 12px; }
