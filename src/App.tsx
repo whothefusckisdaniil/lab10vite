@@ -180,7 +180,6 @@ export default function App() {
   const ready = d.loadState.kind === 'ready';
   const hasDraft = d.enemies.length > 0 || d.allies.length > 0;
   const exampleNames = ny ? WINTER_ENEMIES : EXAMPLE_ENEMIES;
-  const exampleEnemies = useMemo(() => exampleNames.map((n) => heroByName.get(n.toLowerCase())).filter((x): x is number => x !== undefined), [heroByName, exampleNames]);
   const resultsKey = [d.enemies.join(), d.allies.join(), d.bans.join(), d.position, d.rank].join('|');
   const name = (id: number) => { const h = d.heroById.get(id); return h ? i18n.heroName(h) : `#${id}`; };
   const showMain = page === 'main' && !(SHOW_PLAYGROUND && view !== 'draft');
@@ -355,12 +354,6 @@ export default function App() {
               <h1 className="font-display text-[16px] font-bold leading-5 text-ink sm:text-[19px] sm:leading-6">{t('seo.h1')}</h1>
               <p className="mt-0.5 text-[13px] leading-[18px] text-muted">{t('seo.lead')}</p>
             </div>
-            {/* the first thing to do, in five seconds: see it work on a ready enemy team */}
-            {ready && !hasDraft && exampleEnemies.length === 5 && (
-              <button type="button" onClick={() => d.loadDraft({ enemies: exampleEnemies })} className="btn btn-accent btn-sm !min-h-[38px] shrink-0">
-                {t('seo.example')} →
-              </button>
-            )}
           </header>
         )}
         {/* LastPick Wrapped 2026: 15 Dec 2026 – 15 Jan 2027 (or a ?wr=1 preview before it) */}

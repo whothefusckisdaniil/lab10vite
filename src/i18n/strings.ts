@@ -211,7 +211,6 @@ const en = {
 
   'title.base': 'LastPick — Dota 2 Stats, Match Analysis & Draft Assistant',
   'seo.h1': 'Dota 2 counter picks against the whole enemy team',
-  'seo.example': 'Try an example',
   'seo.lead': 'Pick the enemy heroes and get the ones that do best against all of them, for your role and rank. With both teams picked: the draft win chance.',
   'title.draft': 'Counters to {names} — LASTPICK',
 
@@ -1647,7 +1646,6 @@ const ru: Record<StringKey, string> = {
 
   'title.base': 'LastPick — Статистика Dota 2, анализ матчей и контрпики',
   'seo.h1': 'Контрпики Дота 2 против всей вражеской команды',
-  'seo.example': 'Попробовать на примере',
   'seo.lead': 'Выбери вражеских героев — получишь тех, кто лучше всего играет против них всех на твоей роли и ранге. Когда обе команды собраны — шанс на победу драфта.',
   'title.draft': 'Контрпики против {names} — LASTPICK',
 
