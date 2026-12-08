@@ -1,9 +1,10 @@
+import { PromoScene, PromoWinter } from './season/PromoWinter';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { HeroPortrait } from './components/HeroPortrait';
 import { rankProp, resetOnce, trackOnce } from './analytics';
 import { useDraftData } from './data/useDraftData';
 import { freshness } from './data/dataset';
-import { freshnessText, langPath, useI18n } from './i18n';
+import { freshnessText, langPath, useI18n, type Lang } from './i18n';
 import type { StringKey } from './i18n/strings';
 import { APP_CONFIG, type PositionFilter } from './config';
 import type { CandidateScore, Hero } from './types';
@@ -20,25 +21,29 @@ import { Garland, Snow, SnowFooterToggle, SnowToggle, useNewYear, useSnowSetting
 import { WinChance } from './components/WinChance';
 import { BuildPanel } from './components/BuildPanel';
 import { PickerSheet } from './components/PickerSheet';
-import { DiamondLoader, EmptyDiamonds, Logo } from './components/Brand';
+import { DiamondLoader, EmptyDiamonds, Logo, LogoMark } from './components/Brand';
 import { ScoringPlayground } from './components/ScoringPlayground';
 import { DraftValidation } from './components/DraftValidation';
 import { MatchErrorBoundary } from './components/match/MatchErrorBoundary';
 import { Avatar, PoolChip, PoolResults } from './components/player/PoolResults';
 import { SteamDataControls } from './components/player/SteamAccount';
 import { setPoolOn, useMe } from './player/usePlayer';
+import { isWrappedPath, isWrappedUrl, WRAPPED_YEAR, wrappedPath, wrappedPreview, wrappedPromoOn } from './wrapped/entry';
 
 const SHOW_PLAYGROUND = import.meta.env.DEV;
 // Match analysis: its own chunk, the draft page does not download it.
 const MatchPage = lazy(() => import('./components/match/MatchPage'));
 // Player profile: its own chunk too.
 const ProfilePage = lazy(() => import('./components/player/ProfilePage'));
+// LastPick Wrapped (seasonal, full screen): its own chunk with its own CSS.
+const WrappedPage = lazy(() => import('./wrapped/WrappedPage'));
 
-type Page = 'main' | 'about' | 'privacy' | 'match' | 'profile';
+type Page = 'main' | 'about' | 'privacy' | 'match' | 'profile' | 'wrapped';
 
-/** The page the address points at: `?match…` or `?profile` / `?player=ID`. */
+/** The page the address points at: /wrapped, `?match…` or `?profile` / `?player=ID`. */
 function pageFromUrl(): Page | null {
   try {
+    if (isWrappedUrl(window.location.pathname, window.location.search)) return 'wrapped';
     const p = new URLSearchParams(window.location.search);
     if (p.has('match')) return 'match';
     if (p.has('profile') || p.has('player')) return 'profile';
@@ -48,18 +53,37 @@ function pageFromUrl(): Page | null {
   return null;
 }
 
-/** Enter / leave the match or profile page: a flag in the address, a history entry for Back. */
-function setPageUrl(page: Page) {
+/** Enter / leave the match, profile or Wrapped page: a flag (or /wrapped) in the address, a history entry for Back. */
+function setPageUrl(page: Page, lang: Lang) {
   try {
-    const p = new URLSearchParams(window.location.search);
+    const { pathname, search, hash } = window.location;
+    const inWrapped = isWrappedUrl(pathname, search);
+    if (page === 'wrapped') {
+      if (inWrapped) return;
+      const onRoot = pathname === '/' || pathname === '/ru' || pathname === '/ru/';
+      window.history.pushState(null, '', onRoot ? wrappedPath(lang) : `${pathname}?wrapped`);
+      return;
+    }
+    const p = new URLSearchParams(search);
+    let base = pathname;
+    if (inWrapped) {
+      // Wrapped's own parameters go with it
+      for (const k of ['wrapped', 'player', 'mode']) p.delete(k);
+      if (isWrappedPath(pathname)) base = langPath(lang);
+    }
     const want = page === 'match' ? 'match' : page === 'profile' ? 'profile' : null;
     const now = p.has('match') ? 'match' : p.has('profile') || p.has('player') ? 'profile' : null;
-    if (want === now) return;
+    if (want === now && !inWrapped) return;
     for (const k of ['match', 'me', 'profile', 'player']) p.delete(k);
     if (want) p.set(want, '');
     const qs = p.toString().replace(/%2C/gi, ',').replace(/(match|profile)=(&|$)/, '$1$2');
-    window.history.pushState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`);
+    window.history.pushState(null, '', `${base}${qs ? `?${qs}` : ''}${hash}`);
   } catch { /* sandboxed */ }
+}
+
+/** How Wrapped was opened, for its "opened" event (never the player). */
+function wrappedFrom(): 'link' | 'direct' {
+  try { return new URLSearchParams(window.location.search).has('player') ? 'link' : 'direct'; } catch { return 'direct'; }
 }
 
 const TRY_EXAMPLES = ['Puck', 'Tidehunter', 'Juggernaut'];
@@ -98,6 +122,11 @@ export default function App() {
   const { t } = i18n;
   const [view, setView] = useState<'draft' | 'lab' | 'validate'>('draft');
   const [page, setPage] = useState<Page>(() => pageFromUrl() ?? 'main');
+  const [openedFrom, setOpenedFrom] = useState<'home' | 'link' | 'direct'>(wrappedFrom);
+  const wrappedYear = WRAPPED_YEAR;
+  // ?wr=1 before the season: kept for the whole visit (the address loses it on the way to /wrapped)
+  const wrappedPreviewOn = useMemo(() => wrappedPreview(window.location.search), []);
+  const wrappedPromo = useMemo(() => wrappedPromoOn(window.location.search, new Date()), []);
   const [details, setDetails] = useState<{ c: CandidateScore; lane: Exclude<PositionFilter, 'all'> } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -117,7 +146,7 @@ export default function App() {
   useEffect(() => setDetails(null), [d.enemies, d.allies, d.bans]);
   useEffect(() => setDetails(null), [page]);
   useEffect(() => {
-    const onPop = () => setPage((p) => pageFromUrl() ?? (p === 'match' || p === 'profile' ? 'main' : p));
+    const onPop = () => setPage((p) => pageFromUrl() ?? (p === 'match' || p === 'profile' || p === 'wrapped' ? 'main' : p));
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -129,7 +158,7 @@ export default function App() {
   }, [d.heroes]);
 
   function go(next: Page) {
-    setPageUrl(next);
+    setPageUrl(next, i18n.lang);
     setPage(next);
     window.scrollTo({ top: 0 });
   }
@@ -189,6 +218,17 @@ export default function App() {
     labels: { enemies: t('draft.title'), counters: t('results.title'), slogan: t('app.slogan'), notAffiliated: t('app.notAffiliated') },
     site: window.location.host,
   });
+
+  // Wrapped is a full-screen story of its own: nothing of the draft page behind it
+  if (page === 'wrapped') {
+    return (
+      <MatchErrorBoundary text={t('match.crash')} reset={t('match.crashReset')}>
+        <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-bg"><DiamondLoader label={t('wrapped.loading')} /></div>}>
+          <WrappedPage from={openedFrom} preview={wrappedPreviewOn} onExit={() => go('main')} />
+        </Suspense>
+      </MatchErrorBoundary>
+    );
+  }
 
   return (
     <div className="relative min-h-screen bg-bg text-ink">
@@ -322,6 +362,21 @@ export default function App() {
               </button>
             )}
           </header>
+        )}
+        {/* LastPick Wrapped 2026: 15 Dec 2026 – 15 Jan 2027 (or a ?wr=1 preview before it) */}
+        {showMain && wrappedPromo && (
+          <button type="button" onClick={() => { setOpenedFrom('home'); go('wrapped'); }} className="wrapped-promo winter mb-3 flex w-full items-center gap-3 rounded-2xl px-3 text-left sm:px-4 md:mb-4">
+            <PromoWinter />
+            <span className="wrapped-promo-logo">
+              <LogoMark size={36} className="wrapped-promo-mark" />
+            </span>
+            <span className="wrapped-promo-text min-w-0 flex-1">
+              <span className="block font-display text-[14px] font-bold leading-5 text-ink sm:text-[16px]">{t('wrapped.promo.title', { year: wrappedYear })}</span>
+              <span className="block text-[12px] leading-4 text-muted sm:text-[13px]">{t('wrapped.promo.lead')}</span>
+            </span>
+            <PromoScene />
+            <span className="btn btn-accent btn-sm wrapped-promo-cta !min-h-[36px] shrink-0">{t('wrapped.promo.cta')}</span>
+          </button>
         )}
         {showMain && d.loadState.kind === 'loading' && (
           <div className="mx-auto mt-10 max-w-xl">
@@ -559,6 +614,7 @@ export default function App() {
               <button type="button" onClick={() => go('profile')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'profile' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.profile')}</button>
               <button type="button" onClick={() => go('match')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'match' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.match')}</button>
               <button type="button" onClick={() => go('about')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'about' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.about')}</button>
+              {wrappedPromo && <button type="button" onClick={() => { setOpenedFrom('home'); go('wrapped'); }} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink">Wrapped {wrappedYear}</button>}
               {ny && <SnowFooterToggle on={snow} onChange={setSnow} />}
               {/* the policies and the contact page are plain pages of their own */}
               <a href={i18n.lang === 'ru' ? '/ru/privacy' : '/privacy'} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink">{t('nav.privacy')}</a>

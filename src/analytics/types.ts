@@ -112,6 +112,22 @@ export interface EventProps {
     /** Why not (negative only; absent when skipped). */
     reason?: FeedbackReason;
   };
+  /** Wrapped: the page opened — from the home banner, a shared link or typed directly. */
+  wrapped_opened: { from: 'home' | 'link' | 'direct' };
+  /** Wrapped: a story started. own = the viewer's own profile (Steam sign-in or marked as theirs). */
+  wrapped_started: { mode: 'all' | 'normal' | 'turbo'; own: boolean; music: boolean; stale: boolean };
+  /** Wrapped: a screen shown (its kind, never its numbers). */
+  wrapped_slide_viewed: {
+    slide:
+      | 'intro' | 'section' | 'grind' | 'main' | 'strength' | 'best' | 'rhythm' | 'legendary' | 'rivals' | 'evolution' | 'legacy'
+      | 'quizMore' | 'quizHero' | 'kda' | 'damage' | 'economy' | 'pool' | 'months' | 'heroFacts' | 'items' | 'clock'
+      | 'moments' | 'marathon' | 'squad' | 'typical' | 'badges';
+    index: number;
+  };
+  /** Wrapped: the last screen reached. */
+  wrapped_completed: { mode: 'all' | 'normal' | 'turbo'; slides: number };
+  /** Wrapped: a poster saved / shared or the link copied — only when it succeeded. */
+  wrapped_shared: { kind: 'image' | 'native' | 'link'; format: 'story' | 'post' | 'none' };
   /** A link copied or a card image saved / shared — only when it succeeded. */
   share_created: {
     surface: ShareSurface;

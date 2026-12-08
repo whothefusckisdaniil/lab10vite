@@ -23,6 +23,11 @@ export const EVENTS: { [E in EventName]: readonly (keyof EventProps[E])[] } = {
   match_map_player_picked: ['own'],
   recommendation_feedback_submitted: ['recommendationType', 'variant', 'rating', 'reason'],
   app_error: ['kind', 'type', 'where', 'page', 'text'],
+  wrapped_opened: ['from'],
+  wrapped_started: ['mode', 'own', 'music', 'stale'],
+  wrapped_slide_viewed: ['slide', 'index'],
+  wrapped_completed: ['mode', 'slides'],
+  wrapped_shared: ['kind', 'format'],
 };
 
 export const EVENT_NAMES = Object.keys(EVENTS) as EventName[];

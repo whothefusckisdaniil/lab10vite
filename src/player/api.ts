@@ -105,7 +105,8 @@ function failedKind(): PlayerErrorKind {
   return typeof navigator !== 'undefined' && navigator.onLine === false ? 'network' : 'server';
 }
 
-async function get<T>(path: string): Promise<T> {
+/** GET an OpenDota path: the shared timeout, 429 / 404 / 5xx → PlayerError. Also used by Wrapped (src/wrapped/api.ts). */
+export async function get<T>(path: string): Promise<T> {
   let res: Response;
   const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(FETCH_TIMEOUT_MS) : undefined;
   try { res = await fetch(`${API}${path}`, { signal }); } catch { throw new PlayerError(failedKind()); }

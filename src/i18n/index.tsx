@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { CandidateScore, Hero } from '../types';
 import type { Freshness } from '../data/dataset';
 import { STRINGS, type StringKey } from './strings';
+import { isWrappedPath, wrappedPath } from '../wrapped/entry';
 
 export type Lang = 'en' | 'ru';
 export const LANGS: Lang[] = ['en', 'ru'];
@@ -17,8 +18,8 @@ const RU_LOCALES = /^(ru|uk|be|kk|ky|uz|tg|hy|az|ka)\b/i;
 export const langPath = (lang: Lang) => (lang === 'ru' ? '/ru/' : '/');
 /** /ru, /ru/, /ru/… → Russian; anything else says nothing. */
 export const pathLang = (pathname: string): Lang | null => (/^\/ru(\/|$)/.test(pathname) ? 'ru' : null);
-/** The app's own pages: the root of each language (the public pages are static HTML). */
-const isAppRoot = (pathname: string) => pathname === '/' || pathname === '/ru' || pathname === '/ru/';
+/** The app's own pages: the root of each language and Wrapped (the public pages are static HTML). */
+const isAppRoot = (pathname: string) => pathname === '/' || pathname === '/ru' || pathname === '/ru/' || isWrappedPath(pathname);
 
 /** URL `?lang=` (old links) → the /ru/ path → stored choice → browser language → English. */
 export function detectLang(search: string, stored: string | null, browserLangs: readonly string[], pathname = '/'): Lang {
@@ -142,9 +143,10 @@ export function syncLangUrl(lang: Lang) {
     const p = new URLSearchParams(search);
     const hadLang = p.has('lang');
     p.delete('lang');
-    if (!hadLang && (pathname === langPath(lang) || (lang === 'en' && pathname === '/'))) return;
+    const target = isWrappedPath(pathname) ? wrappedPath(lang) : langPath(lang);
+    if (!hadLang && (pathname === target || (lang === 'en' && pathname === '/'))) return;
     const qs = p.toString().replace(/%2C/gi, ',').replace(/(match|profile)=(&|$)/g, '$1$2');
-    window.history.replaceState(window.history.state, '', `${langPath(lang)}${qs ? `?${qs}` : ''}${hash}`);
+    window.history.replaceState(window.history.state, '', `${target}${qs ? `?${qs}` : ''}${hash}`);
   } catch { /* sandboxed */ }
 }
 
