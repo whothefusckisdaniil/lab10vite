@@ -69,10 +69,11 @@ export function accumulateHero(raw, response, positions, brackets, weight = 1) {
       }
       for (const r of h[`f_${k}`] ?? []) {
         if ((r.instance ?? 0) !== 0) continue; // first copy only
-        const c = cell.full.get(r.itemId) ?? { g: 0, w: 0, minutes: new Map() };
+        const c = cell.full.get(r.itemId) ?? { g: 0, w: 0, minutes: new Map(), wins: new Map() };
         c.g += weight * r.matchCount;
         c.w += weight * r.winCount;
         c.minutes.set(r.time, (c.minutes.get(r.time) ?? 0) + weight * r.matchCount);
+        c.wins.set(r.time, (c.wins.get(r.time) ?? 0) + weight * r.winCount);
         cell.full.set(r.itemId, c);
       }
       for (const r of h[`t_${k}`] ?? []) {
@@ -111,9 +112,10 @@ export function addAllRanks(raw, brackets) {
       for (const [k, v] of c.start) { const a = all.start.get(k) ?? [0, 0]; a[0] += v[0]; a[1] += v[1]; all.start.set(k, a); }
       for (const [k, v] of c.boots) { const a = all.boots.get(k) ?? { g: 0, w: 0, t: 0 }; a.g += v.g; a.w += v.w; a.t += v.t; all.boots.set(k, a); }
       for (const [k, v] of c.full) {
-        const a = all.full.get(k) ?? { g: 0, w: 0, minutes: new Map() };
+        const a = all.full.get(k) ?? { g: 0, w: 0, minutes: new Map(), wins: new Map() };
         a.g += v.g; a.w += v.w;
         for (const [m, g] of v.minutes) a.minutes.set(m, (a.minutes.get(m) ?? 0) + g);
+        for (const [m, w] of v.wins ?? []) a.wins.set(m, (a.wins.get(m) ?? 0) + w);
         all.full.set(k, a);
       }
       for (const [k, v] of c.talent) { const a = all.talent.get(k) ?? [0, 0]; a[0] += v[0]; a[1] += v[1]; all.talent.set(k, a); }
@@ -146,6 +148,51 @@ function weightedMedian(hist) {
 }
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
+
+/** Price groups for the effect baseline: a 5000-gold item at minute 30 is compared with other big items at 30, not with a Shard. */
+export const EFFECT_BANDS = [2500, 4500];
+const bandOf = (cost) => EFFECT_BANDS.filter((b) => cost >= b).length;
+
+/**
+ * Item effect, in win-rate points: how much more often the buyers won than
+ * other buyers of the hero (same position and rank) who bought an item of the
+ * same price group at the same minute. Raw win rate is no use here — a late
+ * item "wins" because the game went well enough to afford it; comparing at the
+ * same minute and price takes most of that out (checked on 10 heroes: the
+ * link with price fell from 0.36 to 0.09). Still a correlation, not a cause:
+ * reactive items (BKB, MKB) come out low because they are bought in hard
+ * games. The app only lets it nudge popularity (src/scoring/idealBuild.ts).
+ * Items under 1000 gold and consumables are not counted. Map itemId → points.
+ */
+export function itemEffects(cell, ctx, bootIds = new Set()) {
+  const ok = (id) => {
+    const meta = ctx.items.get(id);
+    return meta && meta.qual !== 'consumable' && meta.cost >= 1000 && !bootIds.has(id);
+  };
+  const G = new Map();
+  const W = new Map();
+  for (const [id, v] of cell.full) {
+    if (!ok(id) || !v.wins) continue;
+    const band = bandOf(ctx.items.get(id).cost);
+    for (const [t, g] of v.minutes) {
+      const k = `${t}:${band}`;
+      G.set(k, (G.get(k) ?? 0) + g);
+      W.set(k, (W.get(k) ?? 0) + (v.wins.get(t) ?? 0));
+    }
+  }
+  const out = new Map();
+  for (const [id, v] of cell.full) {
+    if (!ok(id) || !v.wins || !(v.g > 0)) continue;
+    const band = bandOf(ctx.items.get(id).cost);
+    let expected = 0;
+    for (const [t, g] of v.minutes) {
+      const k = `${t}:${band}`;
+      expected += G.get(k) ? (g * W.get(k)) / G.get(k) : 0;
+    }
+    out.set(id, Math.round((1000 * (v.w - expected)) / v.g) / 10);
+  }
+  return out;
+}
 const r1 = (x) => Math.round(x * 10) / 10;
 
 export const BUILD_LIMITS = {
@@ -164,7 +211,7 @@ export const BUILD_LIMITS = {
  *   m        matches in the item population
  *   start    [itemId, pct, qty]       qty = copies bought by most players
  *   boots    [itemId, pct, minute]
- *   items    [itemId, pct, medianMinute, winrate]
+ *   items    [itemId, pct, medianMinute, winrate, effect?]  effect: itemEffects
  *   talents  [heroLevel, [id, pct, wr], [id, pct, wr]] (pct/wr null: no picks yet)
  *   skills   [abilityId, medianLevelMaxed, pctMaxed]  in maxing order
  */
@@ -196,13 +243,16 @@ export function summarizeBuild(cell, ctx) {
     .filter((b) => b[1] >= BUILD_LIMITS.bootsMinPct)
     .sort((a, b) => b[1] - a[1]);
 
+  const effect = itemEffects(cell, ctx, bootIds);
   const items = [];
   for (const [id, v] of cell.full) {
     const meta = ctx.items.get(id);
     if (!meta || meta.qual === 'consumable' || !(meta.cost > 0) || bootIds.has(id)) continue;
     const pct = v.g / m;
     if (pct < BUILD_LIMITS.itemMinPct) continue;
-    items.push([id, r3(Math.min(1, pct)), weightedMedian(v.minutes), r1(v.g ? (100 * v.w) / v.g : 0)]);
+    const row = [id, r3(Math.min(1, pct)), weightedMedian(v.minutes), r1(v.g ? (100 * v.w) / v.g : 0)];
+    if (effect.has(id)) row.push(effect.get(id));
+    items.push(row);
   }
   items.sort((a, b) => a[2] - b[2] || b[1] - a[1]);
 

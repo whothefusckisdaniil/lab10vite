@@ -60,7 +60,7 @@ export interface IdealBuild {
   shard: { id: number; pct: number; minute: number } | null;
 }
 
-export const IDEAL = { slots: 6, corePct: 0.35, solidCorePct: 0.5, laningMinute: 12, laningCost: 1000, earlyMinPct: 0.2, earlyMax: 3, draftSlots: 3, teamSlots: 2, teamMinPct: 0.05, upgradeRatio: 0.5, shardMinPct: 0.1, onDemandMinPct: 0.05 } as const;
+export const IDEAL = { effectPrior: 2000, effectCap: 10, effectScale: 20, slots: 6, corePct: 0.35, solidCorePct: 0.5, laningMinute: 12, laningCost: 1000, earlyMinPct: 0.2, earlyMax: 3, draftSlots: 3, teamSlots: 2, teamMinPct: 0.05, upgradeRatio: 0.5, shardMinPct: 0.1, onDemandMinPct: 0.05 } as const;
 
 /** Bought for the early game and usually sold or replaced once the core is done. */
 export const TRANSITIONAL = new Set([
@@ -77,6 +77,20 @@ export const PARTS = new Set([
   'ring_of_health', 'broadsword', 'claymore', 'quarterstaff', 'chainmail', 'specialists_array', 'diadem', 'crown',
   'helm_of_iron_will', 'belt_of_strength', 'boots_of_elves', 'robe', 'gloves', 'lifesteal', 'blight_stone', 'wind_lace',
 ]);
+
+/**
+ * How much an item's effect (BuildItem[4]: win-rate points vs same-price
+ * buyers at the same minute, scripts/stratz/builds.mjs) moves its popularity
+ * when items compete: shrunk by the number of games (2 000 games count half),
+ * capped at ±10 points, at most ×1.5 / ×0.5. It only nudges — it is a
+ * correlation, and reactive items (BKB) look worse than they are — so core
+ * (≥ 35%) stays decided by popularity alone.
+ */
+export function effectFactor(effect: number | undefined, games: number): number {
+  if (effect == null || !(games > 0)) return 1;
+  const shrunk = (effect * games) / (games + IDEAL.effectPrior);
+  return 1 + Math.max(-IDEAL.effectCap, Math.min(IDEAL.effectCap, shrunk)) / IDEAL.effectScale;
+}
 
 /**
  * Where an item belongs in the ideal build:
@@ -143,6 +157,8 @@ export function idealBuild(
 ): IdealBuild {
   const key = (id: number) => itemOf(id)?.[0] ?? '';
   const stage = (x: Build['items'][number]) => itemStage(key(x[0]), costOf(x[0]), x[2]);
+  // popularity nudged by the item's effect: decides between alternatives
+  const score = (x: Build['items'][number]) => x[1] * effectFactor(x[4], x[1] * build.m);
   // Levels of one item take one slot: the base row stays (first purchase,
   // its share), the levels go into `upTo` — the highest level at least half
   // of its buyers reach.
@@ -168,9 +184,10 @@ export function idealBuild(
   // second Perseverance for Linken's after Battle Fury is normal.
   const boughtKeys = new Set(allLater.filter((x) => !PARTS.has(key(x[0]))).map((x) => key(x[0])));
   // Alternative upgrades of one intermediate (Dragon Lance → Hurricane Pike
-  // OR Hydra's Breath) need it twice to have both: keep the more popular one.
+  // OR Hydra's Breath) need it twice to have both: keep the stronger one —
+  // popularity nudged by the effect (effectFactor).
   const later = allLater.filter((x) => !allLater.some((y) => y !== x
-    && (y[1] > x[1] || (y[1] === x[1] && y[0] < x[0]))
+    && (score(y) > score(x) || (score(y) === score(x) && y[0] < x[0]))
     && comps(x[0]).some((c) => boughtKeys.has(c) && comps(y[0]).includes(c))));
 
   // Drop a component when its upgrades together are bought by at least half
@@ -190,7 +207,7 @@ export function idealBuild(
   const keptKeys = new Set(finished.filter((x) => !PARTS.has(key(x[0]))).map((x) => key(x[0])));
   const pool = finished.filter((x) => !PARTS.has(key(x[0])))
     .filter((x) => !FARM_ALTERNATIVES.has(key(x[0])) || x[1] >= IDEAL.corePct
-    || !farm.some((y) => y !== x && (y[1] > x[1] || (y[1] === x[1] && y[0] < x[0]))))
+    || !farm.some((y) => y !== x && (score(y) > score(x) || (score(y) === score(x) && y[0] < x[0]))))
     .filter((x) => !comps(x[0]).some((c) => keptKeys.has(c)));
 
   // What the draft asks for (itemRules: only items this hero buys). It is
@@ -241,7 +258,7 @@ export function idealBuild(
   // the rest: popular items, the ones the team needs first — never a
   // counter-only item the draft did not ask for
   const filler = (x: (typeof pool)[number]) => !(key(x[0]) in COUNTER_ONLY);
-  [...byPct].filter(filler).sort((a, b) => (needOf(b) ? 1.5 : 1) * b[1] - (needOf(a) ? 1.5 : 1) * a[1]).forEach((x) => add(x, 'situational'));
+  [...byPct].filter(filler).sort((a, b) => (needOf(b) ? 1.5 : 1) * score(b) - (needOf(a) ? 1.5 : 1) * score(a)).forEach((x) => add(x, 'situational'));
   const onDemand = byPct
     .filter((x) => !filler(x) && !chosen.has(x[0]) && x[1] >= IDEAL.onDemandMinPct)
     .map((x) => ({ id: x[0], key: key(x[0]), pct: x[1], minute: x[2] }));

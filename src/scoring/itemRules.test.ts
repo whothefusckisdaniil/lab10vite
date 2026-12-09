@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import heroesRaw from '../../public/data/heroes.json';
 import type { Hero } from '../types';
-import { HERO_TAGS, parseTags } from '../data/heroTags';
+import { counterTagsFor, HERO_TAGS, parseTags } from '../data/heroTags';
 import { enemyProfile, suggestItems } from './itemRules';
 import type { Build } from '../data/dataset';
 
@@ -89,5 +89,48 @@ describe('enemy-draft item rules', () => {
   it('returns nothing without enemies or without a trigger', () => {
     expect(suggestItems({ hero: byKey('lion'), position: 5, enemies: [], build: null, itemKeyOf: () => undefined })).toEqual([]);
     expect(suggestItems({ hero: byKey('lion'), position: 5, enemies: team('axe'), build: null, itemKeyOf: () => undefined })).toEqual([]);
+  });
+});
+
+describe('counter rules: Break, dispel, single-target spells, burst', () => {
+  const none = { build: null, itemKeyOf: () => undefined };
+  it('counter tags stay apart from the play-style flags (hero similarity uses those)', () => {
+    expect(counterTagsFor('npc_dota_hero_bristleback').has('brk')).toBe(true);
+    expect(HERO_TAGS.bristleback.flags.size).toBe(0);
+  });
+
+  it('Silver Edge against a hero on passives, even one', () => {
+    const s = suggestItems({ hero: byKey('sven'), position: 1, enemies: team('bristleback'), ...none });
+    const se = s.find((x) => x.key === 'silver_edge');
+    expect(se?.reasons[0].rule).toBe('break');
+    expect(se?.reasons[0].heroes.map((h) => h.name)).toEqual(['Bristleback']);
+  });
+
+  it('Nullifier against dispellable saves', () => {
+    const s = suggestItems({ hero: byKey('juggernaut'), position: 1, enemies: team('omniknight'), ...none });
+    expect(s.map((x) => x.key)).toContain('nullifier');
+  });
+
+  it("Linken's for a core and Lotus for an offlaner against two key single-target spells", () => {
+    const enemies = team('lion', 'doom_bringer');
+    expect(suggestItems({ hero: byKey('antimage'), position: 1, enemies, ...none }).map((x) => x.key)).toContain('sphere');
+    expect(suggestItems({ hero: byKey('axe'), position: 3, enemies, ...none }).map((x) => x.key)).toContain('lotus_orb');
+    // one is not enough
+    expect(suggestItems({ hero: byKey('antimage'), position: 1, enemies: team('doom_bringer'), ...none }).map((x) => x.key)).not.toContain('sphere');
+  });
+
+  it('Aeon Disk against two burst heroes, not to supports', () => {
+    const enemies = team('lina', 'zuus');
+    expect(suggestItems({ hero: byKey('storm_spirit'), position: 2, enemies, ...none }).map((x) => x.key)).toContain('aeon_disk');
+    expect(suggestItems({ hero: byKey('lion'), position: 5, enemies, ...none }).map((x) => x.key)).not.toContain('aeon_disk');
+  });
+
+  it('every counter-only condition of the ideal build has a rule that can ask for it', async () => {
+    const { COUNTER_ONLY } = await import('./idealBuild');
+    const { RULES } = await import('./itemRules');
+    const asked = new Set(RULES.flatMap((r) => r.items.map((i) => i.key)));
+    const consumable = new Set(['gem', 'dust', 'ward_sentry']);
+    const never = Object.keys(COUNTER_ONLY).filter((k) => !asked.has(k) && !consumable.has(k));
+    expect(never).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import type { Hero } from '../types';
 import type { Build } from '../data/dataset';
-import { tagsFor, type HeroTags, type TagFlag } from '../data/heroTags';
+import { counterTagsFor, tagsFor, type CounterFlag, type HeroTags, type TagFlag } from '../data/heroTags';
 
 /**
  * Enemy-draft item suggestions — RULES, not statistics.
@@ -19,6 +19,8 @@ export interface EnemyProfile {
   disables: number;
   /** Heroes per flag. */
   flags: Record<TagFlag, Hero[]>;
+  /** Heroes per counter flag (Break, dispel, single-target spells, burst). */
+  counters: Record<CounterFlag, Hero[]>;
   /** Right-click carries dealing physical damage. */
   physCarries: Hero[];
   magicHeroes: Hero[];
@@ -35,7 +37,9 @@ export function enemyProfile(enemies: Hero[]): EnemyProfile {
   const magicHeroes: Hero[] = [];
   const disablers: Hero[] = [];
   const untagged: Hero[] = [];
+  const counters = { brk: [], buff: [], tgt: [], bur: [] } as Record<CounterFlag, Hero[]>;
   for (const h of enemies) {
+    for (const f of counterTagsFor(h.key)) counters[f].push(h);
     const t: HeroTags | undefined = tagsFor(h.key);
     if (!t) { untagged.push(h); continue; }
     magic += t.damage === 'magic' ? 1 : t.damage === 'mixed' ? 0.5 : 0;
@@ -46,10 +50,10 @@ export function enemyProfile(enemies: Hero[]): EnemyProfile {
     if (t.flags.has('carry') && t.damage !== 'magic') physCarries.push(h);
   }
   const tagged = enemies.length - untagged.length;
-  return { count: enemies.length, magicShare: tagged ? magic / tagged : 0, disables, flags, physCarries, magicHeroes, disablers, untagged };
+  return { count: enemies.length, magicShare: tagged ? magic / tagged : 0, disables, flags, counters, physCarries, magicHeroes, disablers, untagged };
 }
 
-export type RuleId = 'disables' | 'magic' | 'invis' | 'heal' | 'evasion' | 'physical' | 'illusions' | 'mobile' | 'silence';
+export type RuleId = 'disables' | 'magic' | 'invis' | 'heal' | 'evasion' | 'physical' | 'illusions' | 'mobile' | 'silence' | 'break' | 'dispel' | 'targeted' | 'burst';
 type Pos = 1 | 2 | 3 | 4 | 5;
 
 interface Rule {
@@ -154,6 +158,30 @@ export const RULES: Rule[] = [
       { key: 'cyclone', pos: [2, 4, 5] },
     ],
   },
+  {
+    // one Bristleback or Phantom Assassin is already reason enough
+    id: 'break',
+    test: (p) => (p.counters.brk.length ? { strength: 0.75 * p.counters.brk.length, heroes: p.counters.brk, n: p.counters.brk.length } : null),
+    items: [{ key: 'silver_edge', pos: [1, 2, 3] }],
+  },
+  {
+    id: 'dispel',
+    test: (p) => (p.counters.buff.length ? { strength: 0.75 * p.counters.buff.length, heroes: p.counters.buff, n: p.counters.buff.length } : null),
+    items: [{ key: 'nullifier', pos: [1, 2] }],
+  },
+  {
+    id: 'targeted',
+    test: (p) => (p.counters.tgt.length >= 2 ? { strength: p.counters.tgt.length / 2, heroes: p.counters.tgt, n: p.counters.tgt.length } : null),
+    items: [
+      { key: 'sphere', pos: [1, 2, 3] },
+      { key: 'lotus_orb', pos: [3, 4] },
+    ],
+  },
+  {
+    id: 'burst',
+    test: (p) => (p.counters.bur.length >= 2 ? { strength: p.counters.bur.length / 2, heroes: p.counters.bur, n: p.counters.bur.length } : null),
+    items: [{ key: 'aeon_disk', pos: [1, 2] }],
+  },
 ];
 
 /** English names for rule items (item keys = Valve/OpenDota keys, also the image names). */
@@ -165,7 +193,7 @@ export const RULE_ITEM_NAMES: Record<string, string> = {
   force_staff: 'Force Staff', crimson_guard: 'Crimson Guard', heavens_halberd: "Heaven's Halberd", blade_mail: 'Blade Mail',
   mjollnir: 'Mjollnir', bfury: 'Battle Fury', orchid: 'Orchid Malevolence', abyssal_blade: 'Abyssal Blade',
   rod_of_atos: 'Rod of Atos', gungir: 'Gleipnir', sheepstick: 'Scythe of Vyse', manta: 'Manta Style',
-  cyclone: "Eul's Scepter of Divinity",
+  cyclone: "Eul's Scepter of Divinity", silver_edge: 'Silver Edge', nullifier: 'Nullifier', sphere: "Linken's Sphere",
 };
 
 export interface ItemSuggestion {

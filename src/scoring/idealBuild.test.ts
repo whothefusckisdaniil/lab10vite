@@ -274,3 +274,29 @@ describe('what may take a slot: by the item, not by the minute', () => {
     expect(ib.slots.map((s) => s.key)).toEqual(['black_king_bar']);
   });
 });
+
+describe('item effect nudges popularity between alternatives', () => {
+  it('effectFactor: shrunk by games, capped', async () => {
+    const { effectFactor } = await import('./idealBuild');
+    expect(effectFactor(undefined, 5000)).toBe(1);
+    expect(effectFactor(10, 2000)).toBeCloseTo(1.25); // 2 000 games count half
+    expect(effectFactor(40, 1e9)).toBeCloseTo(1.5); // capped at +10 points
+    expect(effectFactor(-40, 1e9)).toBeCloseTo(0.5);
+    expect(effectFactor(8, 50)).toBeLessThan(1.01); // a handful of games says little
+  });
+
+  it("picks the stronger of two close alternatives (Manta vs Sange and Yasha)", () => {
+    const ITEMS4: Record<number, [string, string, string[]?]> = {
+      170: ['yasha', 'Yasha'], 147: ['manta', 'Manta Style', ['yasha', 'ultimate_orb']],
+      154: ['sange_and_yasha', 'Sange and Yasha', ['yasha', 'sange']], 116: ['black_king_bar', 'Black King Bar'],
+    };
+    const build = (mantaEff: number, syEff: number) => ({
+      m: 20000, low: false, start: [], talents: [], skills: [], boots: [],
+      items: [[170, 0.58, 15, 52, 0], [147, 0.27, 21, 53, mantaEff], [154, 0.26, 22, 56, syEff], [116, 0.71, 25, 50, -3]],
+    } as unknown as Build);
+    const keys = (b: Build) => idealBuild(b, (id) => ITEMS4[id]).slots.map((s) => s.key);
+    expect(keys(build(0, 0))).toContain('manta'); // equal effect: the more popular
+    expect(keys(build(-4, 3))).toContain('sange_and_yasha');
+    expect(keys(build(-4, 3))).not.toContain('manta');
+  });
+});

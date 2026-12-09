@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accumulateHero, addAllRanks, buildHeroQuery, summarizeBuild, validateBuilds } from './builds.mjs';
+import { accumulateHero, addAllRanks, buildHeroQuery, itemEffects, summarizeBuild, validateBuilds } from './builds.mjs';
 import { abilityDisplayName, abilityIdMap, itemCosts, queryWithRetry, rebuildReason } from '../update-builds-stratz.mjs';
 
 const B = ['HERALD_GUARDIAN', 'DIVINE_IMMORTAL'];
@@ -71,7 +71,7 @@ describe('hero builds from STRATZ purchase statistics', () => {
     expect(b.boots).toEqual([[214, 0.95, 7]]);
     // consumables and boots are not items; first copies only; sorted by minute
     expect(b.items.map((x) => x[0])).toEqual([36, 1, 254]);
-    expect(b.items[1]).toEqual([1, 0.9, 20, 53.3]);
+    expect(b.items[1]).toEqual([1, 0.9, 20, 53.3, 0]); // the only item of its price at those minutes: no effect
     expect(b.talents).toEqual([[10, [90, 0.7, 57.1], [91, 0.3, 46.7]]]);
     expect(b.skills.map((s) => s[0])).toEqual([10, 12, 11]);
     expect(b.low).toBe(false);
@@ -149,5 +149,44 @@ describe('item costs in the builds index', () => {
     const items = { 1: ['blink', 'Blink Dagger'], 36: ['magic_wand', 'Magic Wand'], 42: ['ward_observer', 'Observer Ward'], 7: ['gone', 'Gone'] };
     const od = { blink: { cost: 2250 }, magic_wand: { cost: 450 }, ward_observer: { cost: 0 } };
     expect(itemCosts(items, od)).toEqual({ 1: 2250, 36: 450 });
+  });
+});
+
+describe('item effect: buyers at the same minute and price', () => {
+  const its = new Map<number, { qual: string; cost: number }>([
+    [1, { qual: 'rare', cost: 2200 }], [2, { qual: 'rare', cost: 2400 }], [3, { qual: 'epic', cost: 5000 }], [4, { qual: 'common', cost: 450 }],
+  ]);
+  const cellOf = (rows: [number, number, number, number][]) => {
+    const full = new Map<number, { g: number; w: number; minutes: Map<number, number>; wins: Map<number, number> }>();
+    for (const [id, t, g, w] of rows) {
+      const c = full.get(id) ?? { g: 0, w: 0, minutes: new Map(), wins: new Map() };
+      c.g += g; c.w += w;
+      c.minutes.set(t, (c.minutes.get(t) ?? 0) + g);
+      c.wins.set(t, (c.wins.get(t) ?? 0) + w);
+      full.set(id, c);
+    }
+    return { full };
+  };
+
+  it('is the win-rate gap to the same-price buyers at the same minute', () => {
+    const e = itemEffects(cellOf([[1, 20, 100, 60], [2, 20, 100, 40], [3, 20, 100, 90], [4, 20, 100, 10]]), { items: its });
+    expect(e.get(1)).toBe(10);
+    expect(e.get(2)).toBe(-10);
+    expect(e.get(3)).toBe(0); // alone in its price group: compared with itself
+    expect(e.has(4)).toBe(false); // under 1000 gold: not counted
+  });
+
+  it('a late item is not credited for the minute it is bought at', () => {
+    // item 1 wins 70% at minute 40, but everyone of its price wins 70% there
+    const e = itemEffects(cellOf([[1, 40, 100, 70], [2, 40, 100, 70], [2, 15, 100, 40]]), { items: its });
+    expect(e.get(1)).toBe(0);
+  });
+
+  it('survives the rank merge (wins per minute are summed too)', () => {
+    const raw = accumulateHero({}, response('DIVINE_IMMORTAL', 5), [5], B);
+    accumulateHero(raw, response('HERALD_GUARDIAN', 5), [5], B);
+    addAllRanks(raw, B);
+    const all = (raw as Record<number, Record<string, { full: Map<number, { wins: Map<number, number> }> }>>)[5].ALL;
+    expect(all.full.get(1)!.wins.get(20)).toBe(520);
   });
 });

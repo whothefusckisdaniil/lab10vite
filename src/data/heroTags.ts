@@ -181,3 +181,40 @@ export const HERO_TAGS: Record<string, HeroTags> = Object.fromEntries(
 export function tagsFor(heroKey: string): HeroTags | undefined {
   return HERO_TAGS[heroKey.replace('npc_dota_hero_', '')];
 }
+
+/**
+ * What a counter item answers on an enemy (src/scoring/itemRules.ts) — kept
+ * apart from the play-style flags above, which also feed hero similarity.
+ * HAND-AUTHORED like the tags above, to be reviewed by a strong player.
+ *
+ *   brk   the hero leans on passives that Break turns off (Silver Edge)
+ *   buff  strong dispellable saves or buffs on itself / allies (Nullifier)
+ *   tgt   a key single-target spell worth blocking (Linken's Sphere, Lotus Orb)
+ *   bur   kills in an instant combo (Aeon Disk)
+ */
+export type CounterFlag = 'brk' | 'buff' | 'tgt' | 'bur';
+const COUNTER_RAW: Record<CounterFlag, string[]> = {
+  brk: [
+    'bristleback', 'phantom_assassin', 'spectre', 'huskar', 'slark', 'faceless_void', 'antimage', 'ursa', 'chaos_knight',
+    'tidehunter', 'viper', 'life_stealer', 'dragon_knight', 'necrolyte', 'riki', 'phantom_lancer', 'troll_warlord',
+    'abaddon', 'spirit_breaker', 'skeleton_king', 'axe', 'mars',
+  ],
+  buff: ['omniknight', 'abaddon', 'ogre_magi', 'legion_commander', 'treant', 'lich', 'wisp', 'oracle', 'ember_spirit'],
+  tgt: [
+    'lion', 'lina', 'doom_bringer', 'legion_commander', 'bane', 'shadow_shaman', 'batrider', 'beastmaster', 'necrolyte',
+    'bloodseeker', 'grimstroke', 'rubick', 'primal_beast', 'sniper', 'skywrath_mage', 'obsidian_destroyer', 'pugna',
+    'huskar', 'vengefulspirit', 'pudge', 'axe', 'viper', 'lich', 'silencer', 'enigma', 'disruptor', 'shadow_demon',
+  ],
+  bur: ['lina', 'lion', 'zuus', 'tinker', 'skywrath_mage', 'nyx_assassin', 'phantom_assassin', 'templar_assassin', 'necrolyte', 'queenofpain', 'storm_spirit'],
+};
+const COUNTERS = new Map<string, Set<CounterFlag>>();
+for (const [flag, keys] of Object.entries(COUNTER_RAW) as [CounterFlag, string[]][]) {
+  for (const k of keys) {
+    if (!(k in RAW)) throw new Error(`counter tag for an unknown hero "${k}"`);
+    if (!COUNTERS.has(k)) COUNTERS.set(k, new Set());
+    COUNTERS.get(k)!.add(flag);
+  }
+}
+export function counterTagsFor(heroKey: string): Set<CounterFlag> {
+  return COUNTERS.get(heroKey.replace('npc_dota_hero_', '')) ?? new Set();
+}

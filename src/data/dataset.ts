@@ -174,7 +174,8 @@ export function loadRoleStats(): Promise<RoleStats | null> {
 }
 
 /** Hero builds (public/builds, scripts/update-builds-stratz.mjs). */
-export type BuildItem = [itemId: number, pct: number, minute: number, winrate: number];
+/** effect: win-rate points vs other buyers of the same price group at the same minute (scripts/stratz/builds.mjs itemEffects); missing in older builds. */
+export type BuildItem = [itemId: number, pct: number, minute: number, winrate: number, effect?: number];
 /** pct / wr are null for a pair nobody has picked yet (new talents early in a patch). */
 export type BuildTalent = [heroLevel: number, a: [id: number, pct: number | null, wr: number | null], b: [id: number, pct: number | null, wr: number | null]];
 export interface Build {
