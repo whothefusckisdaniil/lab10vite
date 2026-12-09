@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Hero } from '../types';
 import { rankProp, trackOnce } from '../analytics';
 import type { PositionProp } from '../analytics/types';
-import { chooseBuild, loadBuildIndex, loadHeroBuild, type Build, type BuildIndex, type HeroBuilds } from '../data/dataset';
+import { chooseBuild, loadBuildIndex, loadHeroBuild, type Build, type BuildIndex, type FinalInventory, type HeroBuilds } from '../data/dataset';
 import { useI18n } from '../i18n';
 import type { StringKey } from '../i18n/strings';
 import { HeroPortrait } from './HeroPortrait';
@@ -144,7 +144,7 @@ export function BuildPanel({ hero, preferLane, onLane, onClose, enemies = [], al
               ))}
             </div>
           )}
-          <IdealRow build={build} itemOf={item} costOf={cost} suggestions={suggestions} needs={teamNeeds(allies, Number(lane) as 1 | 2 | 3 | 4 | 5)} />
+          <IdealRow build={build} final={lane ? state.builds?.final?.[lane] : undefined} itemOf={item} costOf={cost} suggestions={suggestions} needs={teamNeeds(allies, Number(lane) as 1 | 2 | 3 | 4 | 5)} />
           <Adaptation suggestions={suggestions} enemies={enemies} />
           <h3 className="mt-6 border-t border-line pt-4 font-display text-[13px] font-bold uppercase tracking-[0.06em] text-muted">{t('build.details')}</h3>
           <BuildBody build={build} itemOf={item} costOf={cost} abilityOf={ability} abilityName={abilityName} highlight={new Set(suggestions.map((x) => x.key))} />
@@ -352,8 +352,9 @@ function Adaptation({ suggestions, enemies }: { suggestions: ItemSuggestion[]; e
 }
 
 /** Boots + 6 slots in buying order (src/scoring/idealBuild.ts). */
-function IdealRow({ build, itemOf, costOf, suggestions, needs }: {
+function IdealRow({ build, final, itemOf, costOf, suggestions, needs }: {
   build: Build;
+  final?: FinalInventory;
   itemOf: (id: number) => [string, string, string[]?] | undefined;
   costOf: (id: number) => number | undefined;
   suggestions: ItemSuggestion[];
@@ -361,7 +362,7 @@ function IdealRow({ build, itemOf, costOf, suggestions, needs }: {
 }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const ib = useMemo(() => idealBuild(build, itemOf, suggestions, needs, costOf), [build, itemOf, suggestions, needs, costOf]);
+  const ib = useMemo(() => idealBuild(build, itemOf, suggestions, needs, costOf, final), [build, itemOf, suggestions, needs, costOf, final]);
   const needTag = (n?: TeamNeed) => (n ? t(`team.tag.${n.role}` as StringKey) : t('build.kindSituational'));
   const needText = (n: TeamNeed) => t(`team.${n.id}` as StringKey, { names: n.heroes.slice(0, 3).map((h) => i18n.heroName(h)).join(', ') });
   if (!ib.slots.length) return null;
@@ -394,7 +395,10 @@ function IdealRow({ build, itemOf, costOf, suggestions, needs }: {
             bottom={t('build.min', { min: sl.minute })}
             hot={sl.kind === 'draft'}
             tag={sl.kind === 'core' ? t('build.kindCore') : sl.kind === 'draft' ? t('build.kindDraft') : sl.kind === 'team' ? needTag(sl.need) : t('build.kindSituational')}
-            tagTitle={sl.kind === 'draft' ? vs(sl.suggestion) : sl.kind === 'team' && sl.need ? needText(sl.need) : undefined}
+            tagTitle={[
+              sl.kind === 'draft' ? vs(sl.suggestion) : sl.kind === 'team' && sl.need ? needText(sl.need) : '',
+              sl.held != null ? t(sl.fromFinals ? 'build.heldNew' : 'build.held', { pct: Math.round(sl.held * 100) }) : '',
+            ].filter(Boolean).join(' · ') || undefined}
             tagHot={sl.kind === 'draft'}
             tagTeam={sl.kind === 'team'}
             note={sl.upTo ? t('build.upTo', { level: sl.upTo.level }) : undefined}

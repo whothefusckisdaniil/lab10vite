@@ -300,3 +300,67 @@ describe('item effect nudges popularity between alternatives', () => {
     expect(keys(build(-4, 3))).not.toContain('manta');
   });
 });
+
+describe('what winners end with (final inventories)', () => {
+  const I: Record<number, [string, string, string[]?]> = {
+    1: ['blink', 'Blink Dagger'], 1001: ['swift_blink', 'Swift Blink', ['blink', 'eagle']],
+    116: ['black_king_bar', 'Black King Bar'], 158: ['mjollnir', 'Mjollnir'], 140: ['bloodthorn', 'Bloodthorn'],
+    65: ['mask_of_madness', 'Mask of Madness'], 151: ['armlet', 'Armlet of Mordiggian'],
+    1953: ['berserkers_sabatons', 'Sabatons of Mordiggian', ['phase_boots', 'armlet']], 50: ['phase_boots', 'Phase Boots'],
+    104: ['dagon', 'Dagon'], 201: ['dagon_2', 'Dagon'], 203: ['dagon_4', 'Dagon'], 160: ['skadi', 'Eye of Skadi'],
+  };
+  const COST: Record<number, number> = { 1: 2250, 1001: 6800, 116: 4050, 158: 5500, 140: 6600, 65: 1900, 151: 2500, 1953: 5950, 104: 2700, 201: 3950, 203: 6450, 160: 5300 };
+  const of = (id: number) => I[id];
+  const cost = (id: number) => COST[id];
+  const B = (items: number[][], boots: number[][] = []) => ({ m: 50000, low: false, start: [], talents: [], skills: [], boots, items } as unknown as Build);
+  const fin = (items: [number, number][], n = 150) => ({ n, items });
+
+  it('core when bought OR held by ≥ 35%; too few games → ignored', () => {
+    const b = B([[116, 0.76, 25, 50], [158, 0.32, 19, 52], [140, 0.2, 30, 51]]);
+    const kinds = (f?: ReturnType<typeof fin>) => Object.fromEntries(idealBuild(b, of, [], [], cost, f).slots.map((s) => [s.key, s.kind]));
+    expect(kinds()).toEqual({ black_king_bar: 'core', mjollnir: 'situational', bloodthorn: 'situational' });
+    expect(kinds(fin([[116, 0.67], [158, 0.5], [140, 0.1]]))).toEqual({ black_king_bar: 'core', mjollnir: 'core', bloodthorn: 'situational' });
+    expect(kinds(fin([[158, 0.5]], 20))).toEqual(kinds()); // 20 games say little
+    const slot = idealBuild(b, of, [], [], cost, fin([[158, 0.5]])).slots.find((s) => s.key === 'mjollnir');
+    expect(slot?.held).toBe(0.5);
+  });
+
+  it('an "early game" item most winners keep takes a slot (Mask of Madness on Sven)', () => {
+    const b = B([[65, 0.97, 10, 50], [116, 0.84, 24, 50]]);
+    expect(idealBuild(b, of, [], [], cost).early.map((x) => x.key)).toEqual(['mask_of_madness']);
+    const ib = idealBuild(b, of, [], [], cost, fin([[65, 0.51], [116, 0.85]]));
+    expect(ib.early).toEqual([]);
+    expect(ib.slots.map((s) => s.key)).toEqual(['mask_of_madness', 'black_king_bar']);
+    // kept by a few: still the early row
+    expect(idealBuild(b, of, [], [], cost, fin([[65, 0.2]])).early.map((x) => x.key)).toEqual(['mask_of_madness']);
+  });
+
+  it('a slot shows the upgrade winners end with more often than the item (Blink → Swift Blink)', () => {
+    const b = B([[1, 0.9, 17, 50], [1001, 0.3, 37, 55], [116, 0.84, 24, 50]]);
+    const ib = idealBuild(b, of, [], [], cost, fin([[1, 0.45], [1001, 0.47], [116, 0.85]]));
+    const s = ib.slots.find((x) => x.key === 'swift_blink');
+    expect(ib.slots.map((x) => x.key)).not.toContain('blink');
+    expect(s).toMatchObject({ kind: 'core', pct: 0.47, minute: 37, held: 0.47 });
+    expect(s?.fromFinals).toBeFalsy();
+    // held less than the item: Blink stays
+    expect(idealBuild(b, of, [], [], cost, fin([[1, 0.6], [1001, 0.2]])).slots.map((x) => x.key)).toContain('blink');
+  });
+
+  it('items the purchase statistics miss enter from the inventories, minute after their components', () => {
+    const b = B([[151, 0.23, 29, 50], [116, 0.84, 24, 50]], [[50, 0.3, 8]]);
+    const ib = idealBuild(b, of, [], [], cost, fin([[116, 0.85], [1953, 0.23], [151, 0.01]]));
+    const s = ib.slots.find((x) => x.key === 'berserkers_sabatons');
+    expect(s).toMatchObject({ pct: 0.23, held: 0.23, fromFinals: true, minute: 33 });
+    expect(ib.slots.map((x) => x.key)).not.toContain('armlet'); // completed into Sabatons
+    // rare in the inventories: not added
+    expect(idealBuild(b, of, [], [], cost, fin([[116, 0.85], [1953, 0.05]])).slots.map((x) => x.key)).not.toContain('berserkers_sabatons');
+  });
+
+  it('levels of one item count for the base item (Dagon 2 + Dagon 4)', () => {
+    const b = B([[104, 0.25, 20, 50], [201, 0.2, 24, 50], [116, 0.37, 29, 50], [160, 0.3, 30, 50]]);
+    const ib = idealBuild(b, of, [], [], cost, fin([[201, 0.15], [203, 0.23], [116, 0.45], [160, 0.1]]));
+    const d = ib.slots.find((x) => x.key === 'dagon');
+    expect(d).toMatchObject({ kind: 'core', held: 0.38 });
+    expect(ib.slots.map((x) => x.key)).not.toContain('dagon_4');
+  });
+});

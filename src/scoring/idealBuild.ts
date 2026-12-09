@@ -1,4 +1,4 @@
-import type { Build } from '../data/dataset';
+import type { Build, FinalInventory } from '../data/dataset';
 import type { ItemSuggestion } from './itemRules';
 import type { TeamNeed } from './teamNeeds';
 import { itemHasRole } from '../data/itemTags';
@@ -33,6 +33,15 @@ import { itemHasRole } from '../data/itemTags';
  * Oblivion Staff, Crystalys…) never stand in the final six on their own. A key
  * item bought early (Blink on Earthshaker at minute 11, Kaya and Meteor Hammer
  * on Invoker) is a slot like any other.
+ *
+ * What winners end with (FinalInventory: the six main slots at the end of won
+ * high-rank games, when known): an item is core when it is bought OR held in
+ * ≥ 35% of games (Mjollnir on Razor: bought 32%, held by 50% of winners);
+ * items compete by purchases and holding together; an "early game" item that
+ * most winners keep is a slot (Mask of Madness on Sven, Soul Ring on
+ * Earthshaker); a slot shows the upgrade winners hold more often than the item
+ * itself (Blink → Swift Blink); and items the purchase statistics do not track
+ * (new ones: Starforge, Sabatons of Mordiggian) enter from the inventories.
  */
 export type SlotKind = 'core' | 'draft' | 'team' | 'situational';
 
@@ -45,6 +54,10 @@ export interface IdealSlot {
   suggestion?: ItemSuggestion;
   /** For kind 'team': the team need it answers. */
   need?: TeamNeed;
+  /** Share of won high-rank games that end with it in the main slots (when known). */
+  held?: number;
+  /** Not in the purchase statistics — known only from the final inventories (minute estimated). */
+  fromFinals?: boolean;
   /** A leveled item (Dagon 1–5): the level most of its buyers reach, and when. */
   upTo?: { level: number; minute: number; pct: number };
 }
@@ -60,7 +73,7 @@ export interface IdealBuild {
   shard: { id: number; pct: number; minute: number } | null;
 }
 
-export const IDEAL = { effectPrior: 2000, effectCap: 10, effectScale: 20, slots: 6, corePct: 0.35, solidCorePct: 0.5, laningMinute: 12, laningCost: 1000, earlyMinPct: 0.2, earlyMax: 3, draftSlots: 3, teamSlots: 2, teamMinPct: 0.05, upgradeRatio: 0.5, shardMinPct: 0.1, onDemandMinPct: 0.05 } as const;
+export const IDEAL = { finalMinGames: 50, finalNewMinPct: 0.1, finalUpgradeMinPct: 0.1, finalUpgradeMinutes: 4, effectPrior: 2000, effectCap: 10, effectScale: 20, slots: 6, corePct: 0.35, solidCorePct: 0.5, laningMinute: 12, laningCost: 1000, earlyMinPct: 0.2, earlyMax: 3, draftSlots: 3, teamSlots: 2, teamMinPct: 0.05, upgradeRatio: 0.5, shardMinPct: 0.1, onDemandMinPct: 0.05 } as const;
 
 /** Bought for the early game and usually sold or replaced once the core is done. */
 export const TRANSITIONAL = new Set([
@@ -145,6 +158,19 @@ export function itemLevel(key: string, itemOf: (id: number) => [string, string, 
   return itemOf(baseId)?.[1] === itemOf(selfId)?.[1] ? { base: m[1], level: Number(m[2]) } : null;
 }
 
+/** Final shares with the levels of an item (dagon_2…) added to its base (dagon). */
+function heldByBase(final: FinalInventory, itemOf: (id: number) => [string, string, string[]?] | undefined, build: Build): Map<number, number> {
+  const ids = [...build.items.map((x) => x[0]), ...final.items.map((x) => x[0])];
+  const idOfKey = (k: string) => ids.find((id) => itemOf(id)?.[0] === k);
+  const out = new Map<number, number>();
+  for (const [id, h] of final.items) {
+    const lv = itemLevel(itemOf(id)?.[0] ?? '', itemOf, idOfKey);
+    const to = lv ? idOfKey(lv.base) ?? id : id;
+    out.set(to, Math.min(1, (out.get(to) ?? 0) + h));
+  }
+  return out;
+}
+
 export function idealBuild(
   build: Build,
   /** itemId → [key, name, components?] (builds index). */
@@ -154,17 +180,46 @@ export function idealBuild(
   needs: TeamNeed[] = [],
   /** itemId → gold cost (builds index); unknown → the old minute rule. */
   costOf: (id: number) => number | undefined = () => undefined,
+  /** What winners of this hero/position end with; too few games → ignored. */
+  final?: FinalInventory,
 ): IdealBuild {
   const key = (id: number) => itemOf(id)?.[0] ?? '';
-  const stage = (x: Build['items'][number]) => itemStage(key(x[0]), costOf(x[0]), x[2]);
-  // popularity nudged by the item's effect: decides between alternatives
-  const score = (x: Build['items'][number]) => x[1] * effectFactor(x[4], x[1] * build.m);
+  const comps = (id: number) => itemOf(id)?.[2] ?? [];
+  // Levels of one item (Dagon 3, Dagon 5) are held as separate ids: they
+  // count for the base item, which is what the build lists.
+  const heldMap = final && final.n >= IDEAL.finalMinGames ? heldByBase(final, itemOf, build) : null;
+  const held = (id: number) => heldMap?.get(id) ?? 0;
+  const stage = (x: Build['items'][number]) => {
+    const s = itemStage(key(x[0]), costOf(x[0]), x[2]);
+    // bought for the early game, but most winners still have it at the end
+    return s === 'early' && held(x[0]) >= IDEAL.corePct ? 'main' : s;
+  };
+  // popularity nudged by the item's effect, and — when known — averaged with
+  // how often winners hold it at the end: decides between alternatives
+  const score = (x: Build['items'][number]) => {
+    const bought = x[1] * effectFactor(x[4], x[1] * build.m);
+    return heldMap ? (bought + held(x[0])) / 2 : bought;
+  };
+  // core / solid core: bought or held by that many
+  const share = (x: Build['items'][number]) => Math.max(x[1], held(x[0]));
+  // Items winners hold that the purchase statistics do not have (new items
+  // STRATZ does not track yet): their share is the held share, the minute an
+  // estimate — a few minutes after the latest of their components.
+  const bought = new Set([...build.items, ...build.boots].map((x) => x[0]));
+  const fromFinals: Build['items'] = [...(heldMap ?? [])]
+    .filter(([id, s]) => s >= IDEAL.finalNewMinPct && !bought.has(id) && itemOf(id) && (costOf(id) ?? 0) >= IDEAL.laningCost)
+    .map(([id, s]) => {
+      const after = comps(id).map((c) => build.items.find((x) => key(x[0]) === c)?.[2] ?? build.boots.find((x) => key(x[0]) === c)?.[2] ?? 0);
+      const minute = Math.max(0, ...after);
+      return [id, s, minute ? minute + IDEAL.finalUpgradeMinutes : Math.round(Math.max(...build.items.map((x) => x[2]), 30)), 0];
+    });
+  const synthetic = new Set(fromFinals.map((x) => x[0]));
   // Levels of one item take one slot: the base row stays (first purchase,
   // its share), the levels go into `upTo` — the highest level at least half
   // of its buyers reach.
   const idOfKey = (k: string) => build.items.find((x) => key(x[0]) === k)?.[0];
   const levels = new Map<string, { level: number; pct: number; minute: number }[]>();
-  const items = build.items.filter((x) => {
+  const items = [...build.items, ...fromFinals].filter((x) => {
     const lv = itemLevel(key(x[0]), itemOf, idOfKey);
     if (!lv) return true;
     levels.set(lv.base, [...(levels.get(lv.base) ?? []), { level: lv.level, pct: x[1], minute: x[2] }]);
@@ -178,7 +233,6 @@ export function idealBuild(
     return reached ? { level: reached.level, minute: reached.minute, pct: reached.pct } : undefined;
   };
   const allLater = items.filter((x) => (stage(x) === 'main' || stage(x) === 'part') && !NO_SLOT.has(key(x[0])));
-  const comps = (id: number) => itemOf(id)?.[2] ?? [];
   // Intermediate items: bought on their own here and part of another recipe
   // (Dragon Lance, Maelstrom, Yasha, Kaya…). Cheap parts are not: buying a
   // second Perseverance for Linken's after Battle Fury is normal.
@@ -206,7 +260,7 @@ export function idealBuild(
   // however rare, is what the slot is for.
   const keptKeys = new Set(finished.filter((x) => !PARTS.has(key(x[0]))).map((x) => key(x[0])));
   const pool = finished.filter((x) => !PARTS.has(key(x[0])))
-    .filter((x) => !FARM_ALTERNATIVES.has(key(x[0])) || x[1] >= IDEAL.corePct
+    .filter((x) => !FARM_ALTERNATIVES.has(key(x[0])) || share(x) >= IDEAL.corePct
     || !farm.some((y) => y !== x && (score(y) > score(x) || (score(y) === score(x) && y[0] < x[0]))))
     .filter((x) => !comps(x[0]).some((c) => keptKeys.has(c)));
 
@@ -234,24 +288,27 @@ export function idealBuild(
   const add = (x: (typeof pool)[number], kind: SlotKind, suggestion?: ItemSuggestion, need?: TeamNeed) => {
     if (chosen.size >= IDEAL.slots || chosen.has(x[0])) return;
     if (kind !== 'draft' && replacedByDraft.has(key(x[0]))) return;
-    chosen.set(x[0], { id: x[0], key: key(x[0]), pct: x[1], minute: x[2], kind, suggestion, need, upTo: upToOf(x[0]) });
+    chosen.set(x[0], {
+      id: x[0], key: key(x[0]), pct: x[1], minute: x[2], kind, suggestion, need, upTo: upToOf(x[0]),
+      ...(heldMap ? { held: held(x[0]) } : {}), ...(synthetic.has(x[0]) ? { fromFinals: true } : {}),
+    });
   };
   const needOf = (x: (typeof pool)[number]) => needs.find((n) => itemHasRole(key(x[0]), n.role));
 
-  const byPct = [...pool].filter((x) => !replacedByDraft.has(key(x[0]))).sort((a, b) => b[1] - a[1]);
-  const core = byPct.filter((x) => x[1] >= IDEAL.corePct);
+  const byPct = [...pool].filter((x) => !replacedByDraft.has(key(x[0]))).sort((a, b) => share(b) - share(a) || b[1] - a[1]);
+  const core = byPct.filter((x) => share(x) >= IDEAL.corePct);
   // Solid core (≥ 50%: BKB, the main damage) is never displaced; draft items
   // take the free slots and then those of the weakest core (35–50%).
-  const solid = core.filter((x) => x[1] >= IDEAL.solidCorePct);
+  const solid = core.filter((x) => share(x) >= IDEAL.solidCorePct);
   const room = Math.max(0, IDEAL.slots - solid.length);
   const draftFit = draft.slice(0, room);
   solid.forEach((x) => add(x, 'core'));
-  core.filter((x) => x[1] < IDEAL.solidCorePct).slice(0, room - draftFit.length).forEach((x) => add(x, 'core'));
+  core.filter((x) => share(x) < IDEAL.solidCorePct).slice(0, room - draftFit.length).forEach((x) => add(x, 'core'));
   draftFit.forEach(({ s, x }) => add(x, 'draft', s));
   // Team slots: the slots left after core and draft (core is never displaced)
   // go first to items this hero buys (≥ 5%) that answer what the team lacks.
   byPct
-    .filter((x) => x[1] < IDEAL.corePct && x[1] >= IDEAL.teamMinPct && needOf(x) && !(key(x[0]) in COUNTER_ONLY))
+    .filter((x) => share(x) < IDEAL.corePct && x[1] >= IDEAL.teamMinPct && needOf(x) && !(key(x[0]) in COUNTER_ONLY))
     .slice(0, IDEAL.teamSlots)
     .forEach((x) => add(x, 'team', undefined, needOf(x)));
   // the rest: popular items, the ones the team needs first
@@ -262,6 +319,24 @@ export function idealBuild(
   const onDemand = byPct
     .filter((x) => !filler(x) && !chosen.has(x[0]) && x[1] >= IDEAL.onDemandMinPct)
     .map((x) => ({ id: x[0], key: key(x[0]), pct: x[1], minute: x[2] }));
+
+  // The upgrade winners end with more often than the item itself takes its
+  // slot (Blink Dagger → Swift Blink): the same slot, finished.
+  if (heldMap) {
+    const shown = new Set([...chosen.values()].map((sl) => sl.id));
+    for (const [id, sl] of [...chosen]) {
+      const up = [...heldMap]
+        .filter(([u, h]) => h >= IDEAL.finalUpgradeMinPct && h > held(id) && !shown.has(u) && itemOf(u) && comps(u).includes(sl.key))
+        .sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+      if (!up) continue;
+      shown.add(up[0]);
+      const row = items.find((x) => x[0] === up[0]);
+      chosen.set(id, {
+        ...sl, id: up[0], key: key(up[0]), pct: Math.max(row?.[1] ?? 0, up[1]), minute: Math.max(row?.[2] ?? 0, sl.minute), held: up[1], upTo: undefined,
+        ...(row && !synthetic.has(up[0]) ? { fromFinals: undefined } : { fromFinals: true }),
+      });
+    }
+  }
 
   const upgraded = build.boots.filter(([id]) => key(id) !== 'boots');
   const b = (upgraded.length ? upgraded : build.boots)[0];

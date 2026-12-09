@@ -206,6 +206,13 @@ export interface HeroBuilds {
   heroId: number;
   /** position '1'..'5' → 'ALL' | bracket → build */
   positions: Record<string, Record<string, Build>>;
+  /** position → what winners hold at the end (scripts/stratz/finals.mjs). Missing in old files. */
+  final?: Record<string, FinalInventory>;
+}
+/** Final main slots of the hero in n won high-rank games: [itemId, share of those games][], most held first. */
+export interface FinalInventory {
+  n: number;
+  items: [itemId: number, share: number][];
 }
 export interface BuildIndex {
   generatedAt: string;

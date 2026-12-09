@@ -4,7 +4,9 @@
  *
  *   public/builds/index.json      window, patch, names/keys of every item and
  *                                 ability the builds reference (EN + RU)
- *   public/builds/<heroId>.json   { heroId, positions: { pos: { ALL | bracket: Build } } }
+ *   public/builds/<heroId>.json   { heroId, positions: { pos: { ALL | bracket: Build } },
+ *                                   final?: { pos: { n, items: [itemId, share][] } } }
+ *                                 final = what winners hold at the end (stratz/finals.mjs)
  *   public/builds/norms/<rank>.json  averages at minutes 10–50 per hero,
  *                                 position and rank (scripts/stratz/norms.mjs),
  *                                 for the match recap
@@ -15,8 +17,9 @@
  *
  * Runs daily after the data refresh but rebuilds only when due: no builds yet,
  * a new patch, the builds are ≥ 7 days old, the roster changed, or --force.
- * ~1 request per hero per weekly bucket (~640, ~25 min) — well inside the
- * token's limits (8/s, 150/min, 1 500/h). Written to builds.__next and swapped
+ * ~1 request per hero per weekly bucket (~640, ~25 min) plus ~1 + 1 per
+ * position for the final inventories (~425) — inside the token's limits
+ * (8/s, 150/min, 1 500/h). Written to builds.__next and swapped
  * in only after the whole set passes validateBuilds; on any error the old
  * builds stay untouched.
  *
@@ -29,6 +32,7 @@ import { StratzTransport, loadToken, BUCKET_SEC, BRACKETS, UpstreamEmptyError, u
 import { POSITION_ELIGIBILITY } from './stratz/eligibility.mjs';
 import { accumulateHero, addAllRanks, buildHeroQuery, summarizeBuild, summarizeLanes, validateBuilds } from './stratz/builds.mjs';
 import { fetchNorms, normsFiles } from './stratz/norms.mjs';
+import { fetchFinals } from './stratz/finals.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'public', 'data');
@@ -283,9 +287,12 @@ async function main() {
         if (byRank.ALL) out.positions[p] = byRank;
         if (lanesByRank.ALL) laneOut.positions[p] = lanesByRank;
       }
+      // what winners end the game with (a failure only leaves it out)
+      const finals = await fetchFinals((q) => queryWithRetry(transport, q), hero.id, Object.keys(out.positions).map(Number), itemMeta);
+      if (Object.keys(finals).length) out.final = finals;
       if (Object.keys(out.positions).length) builds[hero.id] = out;
       if (Object.keys(laneOut.positions).length) lanes[hero.id] = laneOut;
-      console.log(`    [${n}/${list.length}] ${hero.name}: positions ${pos.join(',')} in ${Date.now() - t0}ms`);
+      console.log(`    [${n}/${list.length}] ${hero.name}: positions ${pos.join(',')}, finals ${Object.keys(finals).join(',') || 'none'} in ${Date.now() - t0}ms`);
     }
 
     validateBuilds(builds, { minHeroes: only ? 1 : 100 });
@@ -303,6 +310,7 @@ async function main() {
           for (const s of build.skills) usedAbilities.add(s[0]);
         }
       }
+      for (const f of Object.values(b.final ?? {})) for (const [id] of f.items) usedItems.add(id);
     }
     const items = {};
     for (const id of usedItems) {
