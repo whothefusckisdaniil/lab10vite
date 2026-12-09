@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { accumulateHero, addAllRanks, buildHeroQuery, summarizeBuild, validateBuilds } from './builds.mjs';
-import { abilityDisplayName, abilityIdMap, queryWithRetry, rebuildReason } from '../update-builds-stratz.mjs';
+import { abilityDisplayName, abilityIdMap, itemCosts, queryWithRetry, rebuildReason } from '../update-builds-stratz.mjs';
 
 const B = ['HERALD_GUARDIAN', 'DIVINE_IMMORTAL'];
 const items = new Map<number, { qual: string; cost: number }>([
@@ -141,5 +141,13 @@ describe('STRATZ busy retry', () => {
     expect(n).toBe(3);
     const broken = { query: async () => { throw new Error('HTTP 401'); } };
     await expect(queryWithRetry(broken, 'q', { sleep: async () => {}, log: () => {} })).rejects.toThrow('401');
+  });
+});
+
+describe('item costs in the builds index', () => {
+  it('keeps known costs by item id and leaves unknown ones out', () => {
+    const items = { 1: ['blink', 'Blink Dagger'], 36: ['magic_wand', 'Magic Wand'], 42: ['ward_observer', 'Observer Ward'], 7: ['gone', 'Gone'] };
+    const od = { blink: { cost: 2250 }, magic_wand: { cost: 450 }, ward_observer: { cost: 0 } };
+    expect(itemCosts(items, od)).toEqual({ 1: 2250, 36: 450 });
   });
 });

@@ -120,6 +120,16 @@ export function itemEntry(key, od) {
   return comps.length ? [key, od?.dname ?? key, comps] : [key, od?.dname ?? key];
 }
 
+/** itemId → gold cost for the index items (OpenDota constants; 0 / missing = unknown, left out). */
+export function itemCosts(items, odItems) {
+  const out = {};
+  for (const [id, entry] of Object.entries(items)) {
+    const cost = Number(odItems?.[entry[0]]?.cost);
+    if (cost > 0) out[id] = cost;
+  }
+  return out;
+}
+
 /** STRATZ answers "analytics database is at capacity" (GraphQL SERVER_BUSY,
  *  HTTP 200) under load. The transport already waits ~4 min for that; this
  *  adds a couple of longer rounds for the long build run. */
@@ -170,6 +180,7 @@ async function main() {
       for (const id of Object.keys(idx.abilities)) idx.abilities[id] = nameOf(id);
       const odItems = await getJson(`${OPEN_DOTA}/constants/items`);
       for (const [id, entry] of Object.entries(idx.items)) idx.items[id] = itemEntry(entry[0], odItems[entry[0]]);
+      idx.costs = itemCosts(idx.items, odItems);
     } finally {
       await tr.close();
     }
@@ -298,6 +309,7 @@ async function main() {
       const m = itemMeta.get(id);
       if (m) items[id] = itemEntry(m.key, odItems[m.key]);
     }
+    const costs = itemCosts(items, odItems);
     const abilities = {};
     for (const id of usedAbilities) abilities[id] = nameOf(id);
     const newIndex = {
@@ -307,6 +319,8 @@ async function main() {
       brackets: BRACKETS,
       heroes: Object.keys(builds).map(Number).sort((a, b) => a - b),
       items,
+      /** itemId → gold cost: the ideal build tells laning items and parts from slots by it. */
+      costs,
       abilities,
       /** heroId → position → rank → lane win share (won / (won + lost)) with any partner. */
       laneAvg: Object.fromEntries(Object.entries(lanes).map(([id, l]) => [id, Object.fromEntries(
@@ -324,6 +338,7 @@ async function main() {
     if (only && index) {
       newIndex.heroes = [...new Set([...index.heroes, ...newIndex.heroes])].sort((a, b) => a - b);
       newIndex.items = { ...index.items, ...newIndex.items };
+      newIndex.costs = { ...(index.costs ?? {}), ...newIndex.costs };
       newIndex.abilities = { ...index.abilities, ...newIndex.abilities };
       newIndex.laneAvg = { ...(index.laneAvg ?? {}), ...newIndex.laneAvg };
       newIndex.generatedAt = index.generatedAt; // a partial run does not make the rest fresh

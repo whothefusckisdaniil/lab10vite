@@ -25,6 +25,14 @@ import { itemHasRole } from '../data/itemTags';
  * see FARM_ALTERNATIVES.
  * Aghanim's Shard / Blessing and boots do not take a slot; the shard is
  * reported separately (shown after the slots as "no slot"). Order = typical purchase minute.
+ *
+ * What may take a slot is decided by the item, not by the minute (itemStage):
+ * cheap laning items (under 1000 gold: Wand, Bracer…) never; items bought for
+ * the early game and usually sold later (Mask of Madness, Midas, Soul Ring…)
+ * go to a separate "early game" row; bare parts of bigger items (Perseverance,
+ * Oblivion Staff, Crystalys…) never stand in the final six on their own. A key
+ * item bought early (Blink on Earthshaker at minute 11, Kaya and Meteor Hammer
+ * on Invoker) is a slot like any other.
  */
 export type SlotKind = 'core' | 'draft' | 'team' | 'situational';
 
@@ -43,6 +51,8 @@ export interface IdealSlot {
 
 export interface IdealBuild {
   boots: { id: number; pct: number; minute: number } | null;
+  /** Bought for the early game and usually sold or replaced later (MoM, Midas…): shown before the slots. */
+  early: { id: number; key: string; pct: number; minute: number }[];
   /** Counter items this hero buys that this draft does not call for (shown
    *  apart with their condition, not in a slot). */
   onDemand: { id: number; key: string; pct: number; minute: number }[];
@@ -50,7 +60,40 @@ export interface IdealBuild {
   shard: { id: number; pct: number; minute: number } | null;
 }
 
-export const IDEAL = { slots: 6, corePct: 0.35, solidCorePct: 0.5, laningMinute: 12, draftSlots: 3, teamSlots: 2, teamMinPct: 0.05, upgradeRatio: 0.5, shardMinPct: 0.1, onDemandMinPct: 0.05 } as const;
+export const IDEAL = { slots: 6, corePct: 0.35, solidCorePct: 0.5, laningMinute: 12, laningCost: 1000, earlyMinPct: 0.2, earlyMax: 3, draftSlots: 3, teamSlots: 2, teamMinPct: 0.05, upgradeRatio: 0.5, shardMinPct: 0.1, onDemandMinPct: 0.05 } as const;
+
+/** Bought for the early game and usually sold or replaced once the core is done. */
+export const TRANSITIONAL = new Set([
+  'mask_of_madness', 'hand_of_midas', 'soul_ring', 'falcon_blade', 'essence_distiller', 'orb_of_corrosion',
+  'urn_of_shadows', 'vanguard',
+]);
+
+/** Parts of bigger items: bought on the way, never a finished slot on their own. */
+export const PARTS = new Set([
+  'pers', 'oblivion_staff', 'lesser_crit', 'headdress', 'buckler', 'point_booster', 'soul_booster', 'ultimate_orb',
+  'mystic_staff', 'reaver', 'eagle', 'relic', 'hyperstone', 'demon_edge', 'platemail', 'ogre_axe', 'blade_of_alacrity',
+  'staff_of_wizardry', 'talisman_of_evasion', 'javelin', 'mithril_hammer', 'blitz_knuckles', 'vitality_booster',
+  'energy_booster', 'cornucopia', 'tiara_of_selemene', 'ring_of_tarrasque', 'voodoo_mask', 'shadow_amulet', 'void_stone',
+  'ring_of_health', 'broadsword', 'claymore', 'quarterstaff', 'chainmail', 'specialists_array', 'diadem', 'crown',
+  'helm_of_iron_will', 'belt_of_strength', 'boots_of_elves', 'robe', 'gloves', 'lifesteal', 'blight_stone', 'wind_lace',
+]);
+
+/**
+ * Where an item belongs in the ideal build:
+ *   laning  cheap (under 1000 gold) — not a slot
+ *   early   bought for the early game, sold later — the "early game" row
+ *   part    a component of a bigger item — never a slot on its own
+ *   main    may take one of the six slots
+ * Without a known cost (an old index) the old rule stands: bought before
+ * minute 12 = laning.
+ */
+export type ItemStage = 'laning' | 'early' | 'part' | 'main';
+export function itemStage(key: string, cost: number | undefined, minute: number): ItemStage {
+  if (PARTS.has(key)) return 'part';
+  if (TRANSITIONAL.has(key)) return 'early';
+  if (cost != null && cost > 0) return cost < IDEAL.laningCost ? 'laning' : 'main';
+  return minute < IDEAL.laningMinute ? 'laning' : 'main';
+}
 
 const NO_SLOT = new Set(['aghanims_shard', 'ultimate_scepter_2']);
 
@@ -95,8 +138,11 @@ export function idealBuild(
   suggestions: ItemSuggestion[] = [],
   /** What your team lacks (teamNeeds.ts): up to 2 slots go to items for it. */
   needs: TeamNeed[] = [],
+  /** itemId → gold cost (builds index); unknown → the old minute rule. */
+  costOf: (id: number) => number | undefined = () => undefined,
 ): IdealBuild {
   const key = (id: number) => itemOf(id)?.[0] ?? '';
+  const stage = (x: Build['items'][number]) => itemStage(key(x[0]), costOf(x[0]), x[2]);
   // Levels of one item take one slot: the base row stays (first purchase,
   // its share), the levels go into `upTo` — the highest level at least half
   // of its buyers reach.
@@ -115,11 +161,12 @@ export function idealBuild(
     const reached = ls.filter((l) => l.pct >= row[1] * IDEAL.upgradeRatio).sort((a, b) => b.level - a.level)[0];
     return reached ? { level: reached.level, minute: reached.minute, pct: reached.pct } : undefined;
   };
-  const allLater = items.filter((x) => x[2] >= IDEAL.laningMinute && !NO_SLOT.has(key(x[0])));
+  const allLater = items.filter((x) => (stage(x) === 'main' || stage(x) === 'part') && !NO_SLOT.has(key(x[0])));
   const comps = (id: number) => itemOf(id)?.[2] ?? [];
   // Intermediate items: bought on their own here and part of another recipe
-  // (Dragon Lance, Maelstrom, Yasha, Kaya…).
-  const boughtKeys = new Set(allLater.map((x) => key(x[0])));
+  // (Dragon Lance, Maelstrom, Yasha, Kaya…). Cheap parts are not: buying a
+  // second Perseverance for Linken's after Battle Fury is normal.
+  const boughtKeys = new Set(allLater.filter((x) => !PARTS.has(key(x[0]))).map((x) => key(x[0])));
   // Alternative upgrades of one intermediate (Dragon Lance → Hurricane Pike
   // OR Hydra's Breath) need it twice to have both: keep the more popular one.
   const later = allLater.filter((x) => !allLater.some((y) => y !== x
@@ -138,8 +185,11 @@ export function idealBuild(
   // A component that stayed (its upgrade is rare: Skull Basher 41% vs Abyssal
   // 19%) already fills that slot — the upgrade is the same slot later, not
   // another item, so it does not get a slot of its own.
-  const keptKeys = new Set(finished.map((x) => key(x[0])));
-  const pool = finished.filter((x) => !FARM_ALTERNATIVES.has(key(x[0])) || x[1] >= IDEAL.corePct
+  // A bare part (Crystalys without Daedalus) is no slot: then its upgrade,
+  // however rare, is what the slot is for.
+  const keptKeys = new Set(finished.filter((x) => !PARTS.has(key(x[0]))).map((x) => key(x[0])));
+  const pool = finished.filter((x) => !PARTS.has(key(x[0])))
+    .filter((x) => !FARM_ALTERNATIVES.has(key(x[0])) || x[1] >= IDEAL.corePct
     || !farm.some((y) => y !== x && (y[1] > x[1] || (y[1] === x[1] && y[0] < x[0]))))
     .filter((x) => !comps(x[0]).some((c) => keptKeys.has(c)));
 
@@ -200,8 +250,16 @@ export function idealBuild(
   const b = (upgraded.length ? upgraded : build.boots)[0];
   const shardRow = build.items.find((x) => key(x[0]) === 'aghanims_shard');
 
+  const early = items
+    .filter((x) => stage(x) === 'early' && x[1] >= IDEAL.earlyMinPct && !NO_SLOT.has(key(x[0])))
+    .sort((a, c) => c[1] - a[1])
+    .slice(0, IDEAL.earlyMax)
+    .sort((a, c) => a[2] - c[2])
+    .map((x) => ({ id: x[0], key: key(x[0]), pct: x[1], minute: x[2] }));
+
   return {
     boots: b ? { id: b[0], pct: b[1], minute: b[2] } : null,
+    early,
     onDemand,
     slots: [...chosen.values()].sort((a, b) => a.minute - b.minute),
     // Purchases only: a shard from a Tormentor is free and invisible here, so

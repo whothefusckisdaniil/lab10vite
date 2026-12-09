@@ -212,6 +212,8 @@ export interface BuildIndex {
   heroes: number[];
   /** itemId → [key, English name, component keys?] */
   items: Record<string, [string, string, string[]?]>;
+  /** itemId → gold cost (what may take a slot of the ideal build). Missing in old indexes. */
+  costs?: Record<string, number>;
   /** abilityId → [key, English name, Russian name] */
   abilities: Record<string, [string, string, string]>;
   /** heroId → position → rank → usual lane win share (0..1). */

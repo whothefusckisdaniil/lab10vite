@@ -228,3 +228,49 @@ describe('leveled items (Dagon 1–5)', () => {
     expect(itemLevel('blink', (id) => IT[id], idOf)).toBeNull();
   });
 });
+
+describe('what may take a slot: by the item, not by the minute', () => {
+  const ITEMS3: Record<number, [string, string, string[]?]> = {
+    36: ['magic_wand', 'Magic Wand'], 1: ['blink', 'Blink Dagger'], 259: ['kaya', 'Kaya', ['staff_of_wizardry', 'robe']],
+    223: ['meteor_hammer', 'Meteor Hammer', ['kaya', 'crown']], 65: ['mask_of_madness', 'Mask of Madness', ['lifesteal', 'quarterstaff']],
+    69: ['pers', 'Perseverance'], 149: ['lesser_crit', 'Crystalys', ['claymore', 'blades_of_attack']],
+    140: ['greater_crit', 'Daedalus', ['lesser_crit', 'demon_edge']], 116: ['black_king_bar', 'Black King Bar'],
+    77: ['wraith_band', 'Wraith Band'], 108: ['ultimate_scepter', "Aghanim's Scepter"],
+  };
+  const COST: Record<number, number> = { 36: 450, 1: 2250, 259: 2000, 223: 2750, 65: 1800, 69: 1700, 149: 2000, 140: 5100, 116: 4050, 77: 505, 108: 4200 };
+  const costOf = (id: number) => COST[id];
+  const B = (items: number[][]) => ({ m: 1000, low: false, start: [], talents: [], skills: [], boots: [], items } as unknown as Build);
+
+  it('keeps a key item bought before minute 12 (Blink at 11, Meteor Hammer at 11)', () => {
+    const ib = idealBuild(B([[36, 0.6, 3, 50], [259, 0.78, 10, 50], [223, 0.76, 11, 50], [1, 0.9, 11, 50], [116, 0.5, 28, 50]]), (id) => ITEMS3[id], [], [], costOf);
+    const keys = ib.slots.map((s) => s.key);
+    expect(keys).toContain('blink');
+    expect(keys).toContain('meteor_hammer'); // Kaya is finished into it
+    expect(keys).not.toContain('kaya');
+    expect(keys).not.toContain('magic_wand'); // cheap laning item
+  });
+
+  it('a cheap item bought late is still no slot', () => {
+    const ib = idealBuild(B([[77, 0.4, 14, 50], [116, 0.6, 25, 50]]), (id) => ITEMS3[id], [], [], costOf);
+    expect(ib.slots.map((s) => s.key)).toEqual(['black_king_bar']);
+  });
+
+  it('early items sold later (Mask of Madness) go to the early row, not the slots', () => {
+    const ib = idealBuild(B([[65, 0.97, 10, 50], [1, 0.9, 17, 50], [116, 0.84, 24, 50]]), (id) => ITEMS3[id], [], [], costOf);
+    expect(ib.early.map((x) => x.key)).toEqual(['mask_of_madness']);
+    expect(ib.slots.map((s) => s.key)).not.toContain('mask_of_madness');
+  });
+
+  it('a bare part never takes a slot; its rare upgrade does', () => {
+    const ib = idealBuild(B([[69, 0.16, 21, 50], [149, 0.33, 32, 50], [140, 0.1, 38, 50], [116, 0.7, 25, 50]]), (id) => ITEMS3[id], [], [], costOf);
+    const keys = ib.slots.map((s) => s.key);
+    expect(keys).not.toContain('pers');
+    expect(keys).not.toContain('lesser_crit');
+    expect(keys).toContain('greater_crit');
+  });
+
+  it('without costs (an old index) the minute rule stands', () => {
+    const ib = idealBuild(B([[1, 0.9, 11, 50], [116, 0.5, 28, 50]]), (id) => ITEMS3[id]);
+    expect(ib.slots.map((s) => s.key)).toEqual(['black_king_bar']);
+  });
+});

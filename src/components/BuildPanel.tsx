@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Hero } from '../types';
 import { rankProp, trackOnce } from '../analytics';
 import type { PositionProp } from '../analytics/types';
@@ -8,7 +8,7 @@ import type { StringKey } from '../i18n/strings';
 import { HeroPortrait } from './HeroPortrait';
 import { DiamondLoader } from './Brand';
 import { suggestItems, type ItemSuggestion } from '../scoring/itemRules';
-import { COUNTER_ONLY, itemLevel, idealBuild } from '../scoring/idealBuild';
+import { COUNTER_ONLY, itemLevel, itemStage, idealBuild } from '../scoring/idealBuild';
 import { teamNeeds, type TeamNeed } from '../scoring/teamNeeds';
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react';
@@ -19,7 +19,6 @@ const SHORT_NAMES: Record<string, string> = { ultimate_scepter: 'Scepter', aghan
 
 /** Core = bought in at least this share of games (after the laning items). */
 const CORE_PCT = 0.35;
-const LANING_MINUTE = 12;
 
 type State = { index: BuildIndex | null; builds: HeroBuilds | null; status: 'loading' | 'ready' | 'none' | 'error' };
 
@@ -78,6 +77,7 @@ export function BuildPanel({ hero, preferLane, onLane, onClose, enemies = [], al
   }, [shown, hero.id, lane, shownRank]);
 
   const item = (id: number) => ix?.items[id];
+  const cost = useCallback((id: number) => ix?.costs?.[id], [ix]);
   const suggestions = useMemo<ItemSuggestion[]>(
     () => (lane && build
       ? suggestItems({
@@ -144,10 +144,10 @@ export function BuildPanel({ hero, preferLane, onLane, onClose, enemies = [], al
               ))}
             </div>
           )}
-          <IdealRow build={build} itemOf={item} suggestions={suggestions} needs={teamNeeds(allies, Number(lane) as 1 | 2 | 3 | 4 | 5)} />
+          <IdealRow build={build} itemOf={item} costOf={cost} suggestions={suggestions} needs={teamNeeds(allies, Number(lane) as 1 | 2 | 3 | 4 | 5)} />
           <Adaptation suggestions={suggestions} enemies={enemies} />
           <h3 className="mt-6 border-t border-line pt-4 font-display text-[13px] font-bold uppercase tracking-[0.06em] text-muted">{t('build.details')}</h3>
-          <BuildBody build={build} itemOf={item} abilityOf={ability} abilityName={abilityName} highlight={new Set(suggestions.map((x) => x.key))} />
+          <BuildBody build={build} itemOf={item} costOf={cost} abilityOf={ability} abilityName={abilityName} highlight={new Set(suggestions.map((x) => x.key))} />
           <p className="mt-5 text-[11px] leading-[14px] text-muted">{t('build.note')}</p>
         </>
       )}
@@ -204,21 +204,25 @@ function Row({ title, children }: { title: string; children: React.ReactNode }) 
   );
 }
 
-function BuildBody({ build, itemOf, abilityOf, abilityName, highlight }: {
+function BuildBody({ build, itemOf, costOf, abilityOf, abilityName, highlight }: {
   build: Build;
+  costOf: (id: number) => number | undefined;
   highlight: Set<string>;
   itemOf: (id: number) => [string, string, string[]?] | undefined;
   abilityOf: (id: number) => [string, string, string] | undefined;
   abilityName: (id: number) => string;
 }) {
   const { t } = useI18n();
-  const laning = build.items.filter((x) => x[2] < LANING_MINUTE);
+  // the same split as the ideal build: by the item, not by the minute
+  const stageOf = (x: Build['items'][number]) => itemStage(itemOf(x[0])?.[0] ?? '', costOf(x[0]), x[2]);
+  const isLaning = (x: Build['items'][number]) => stageOf(x) === 'laning' || stageOf(x) === 'early';
+  const laning = build.items.filter(isLaning);
   // Plain Boots of Speed is the component of every upgrade: shown only when
   // the hero usually keeps them (no upgraded boots in the list).
   const upgraded = build.boots.filter(([id]) => itemOf(id)?.[0] !== 'boots');
   const boots = upgraded.length ? upgraded : build.boots;
-  const core = build.items.filter((x) => x[2] >= LANING_MINUTE && x[1] >= CORE_PCT);
-  const situational = build.items.filter((x) => x[2] >= LANING_MINUTE && x[1] < CORE_PCT).sort((a, b) => b[1] - a[1]);
+  const core = build.items.filter((x) => !isLaning(x) && x[1] >= CORE_PCT);
+  const situational = build.items.filter((x) => !isLaning(x) && x[1] < CORE_PCT).sort((a, b) => b[1] - a[1]);
   const pctLabel = (x: number) => `${pct(x)}%`;
   const minLabel = (m: number) => t('build.min', { min: m });
   const hot = (id: number) => highlight.has(itemOf(id)?.[0] ?? '');
@@ -348,15 +352,16 @@ function Adaptation({ suggestions, enemies }: { suggestions: ItemSuggestion[]; e
 }
 
 /** Boots + 6 slots in buying order (src/scoring/idealBuild.ts). */
-function IdealRow({ build, itemOf, suggestions, needs }: {
+function IdealRow({ build, itemOf, costOf, suggestions, needs }: {
   build: Build;
   itemOf: (id: number) => [string, string, string[]?] | undefined;
+  costOf: (id: number) => number | undefined;
   suggestions: ItemSuggestion[];
   needs: TeamNeed[];
 }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const ib = useMemo(() => idealBuild(build, itemOf, suggestions, needs), [build, itemOf, suggestions, needs]);
+  const ib = useMemo(() => idealBuild(build, itemOf, suggestions, needs, costOf), [build, itemOf, suggestions, needs, costOf]);
   const needTag = (n?: TeamNeed) => (n ? t(`team.tag.${n.role}` as StringKey) : t('build.kindSituational'));
   const needText = (n: TeamNeed) => t(`team.${n.id}` as StringKey, { names: n.heroes.slice(0, 3).map((h) => i18n.heroName(h)).join(', ') });
   if (!ib.slots.length) return null;
@@ -364,6 +369,17 @@ function IdealRow({ build, itemOf, suggestions, needs }: {
   return (
     <div className="mt-4">
       <h3 className="label mb-2 text-ink">{t('build.ideal')}</h3>
+      {ib.early.length > 0 && (
+        <>
+          <h4 className="label mb-1.5">{t('build.idealEarly')}</h4>
+          <ol className="mb-3 flex flex-wrap gap-x-1 gap-y-3">
+            {ib.early.map((x) => (
+              <ItemTile key={x.id} id={x.id} meta={itemOf(x.id)} top={`${Math.round(x.pct * 100)}%`} bottom={t('build.min', { min: x.minute })} tag={t('build.kindEarly')} tagTitle={t('build.kindEarlyHint')} />
+            ))}
+          </ol>
+          <h4 className="label mb-1.5">{t('build.idealFinal')}</h4>
+        </>
+      )}
       {/* wraps instead of scrolling: the whole build must be visible at once */}
       <ol className="flex flex-wrap gap-x-1 gap-y-3">
         {ib.boots && (
