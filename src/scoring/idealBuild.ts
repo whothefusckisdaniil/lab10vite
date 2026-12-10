@@ -237,12 +237,19 @@ export function idealBuild(
   // (Dragon Lance, Maelstrom, Yasha, Kaya…). Cheap parts are not: buying a
   // second Perseverance for Linken's after Battle Fury is normal.
   const boughtKeys = new Set(allLater.filter((x) => !PARTS.has(key(x[0]))).map((x) => key(x[0])));
+  // …and any item that has a recipe of its own, however cheap: Urn of Shadows
+  // (875 gold, a laning item) goes into Spirit Vessel OR Essence Distiller.
+  const known = [...build.start, ...build.items, ...build.boots, ...fromFinals].map((x) => x[0]);
+  const recipeKeys = new Set(known.filter((id) => comps(id).some(Boolean) && !PARTS.has(key(id))).map(key));
+  const intermediate = (c: string) => boughtKeys.has(c) || recipeKeys.has(c);
+  /** Both are built from the same intermediate: one of them, not both. */
+  const rivals = (a: number, b: number) => a !== b && comps(a).some((c) => intermediate(c) && comps(b).includes(c));
   // Alternative upgrades of one intermediate (Dragon Lance → Hurricane Pike
   // OR Hydra's Breath) need it twice to have both: keep the stronger one —
   // popularity nudged by the effect (effectFactor).
   const later = allLater.filter((x) => !allLater.some((y) => y !== x
     && (score(y) > score(x) || (score(y) === score(x) && y[0] < x[0]))
-    && comps(x[0]).some((c) => boughtKeys.has(c) && comps(y[0]).includes(c))));
+    && rivals(x[0], y[0])));
 
   // Drop a component when its upgrades together are bought by at least half
   // as many: Dragon Lance 86% → Pike 42% + Hydra 28% = 70% (each alone is
@@ -283,11 +290,15 @@ export function idealBuild(
     .filter((d, i, all) => all.findIndex((o) => o.x[0] === d.x[0]) === i)
     .slice(0, IDEAL.draftSlots);
   const replacedByDraft = new Set(draft.flatMap((d) => comps(d.x[0])));
+  // An item built from the same intermediate as a draft item is its
+  // alternative (Essence Distiller when the draft asks for Spirit Vessel —
+  // both need the Urn): the draft item takes that slot.
+  const draftRival = (x: (typeof pool)[number]) => draft.some((d) => rivals(x[0], d.x[0]));
 
   const chosen = new Map<number, IdealSlot>();
   const add = (x: (typeof pool)[number], kind: SlotKind, suggestion?: ItemSuggestion, need?: TeamNeed) => {
     if (chosen.size >= IDEAL.slots || chosen.has(x[0])) return;
-    if (kind !== 'draft' && replacedByDraft.has(key(x[0]))) return;
+    if (kind !== 'draft' && (replacedByDraft.has(key(x[0])) || draftRival(x))) return;
     chosen.set(x[0], {
       id: x[0], key: key(x[0]), pct: x[1], minute: x[2], kind, suggestion, need, upTo: upToOf(x[0]),
       ...(heldMap ? { held: held(x[0]) } : {}), ...(synthetic.has(x[0]) ? { fromFinals: true } : {}),
@@ -295,7 +306,7 @@ export function idealBuild(
   };
   const needOf = (x: (typeof pool)[number]) => needs.find((n) => itemHasRole(key(x[0]), n.role));
 
-  const byPct = [...pool].filter((x) => !replacedByDraft.has(key(x[0]))).sort((a, b) => share(b) - share(a) || b[1] - a[1]);
+  const byPct = [...pool].filter((x) => !replacedByDraft.has(key(x[0])) && !draftRival(x)).sort((a, b) => share(b) - share(a) || b[1] - a[1]);
   const core = byPct.filter((x) => share(x) >= IDEAL.corePct);
   // Solid core (≥ 50%: BKB, the main damage) is never displaced; draft items
   // take the free slots and then those of the weakest core (35–50%).
@@ -326,7 +337,8 @@ export function idealBuild(
     const shown = new Set([...chosen.values()].map((sl) => sl.id));
     for (const [id, sl] of [...chosen]) {
       const up = [...heldMap]
-        .filter(([u, h]) => h >= IDEAL.finalUpgradeMinPct && h > held(id) && !shown.has(u) && itemOf(u) && comps(u).includes(sl.key))
+        .filter(([u, h]) => h >= IDEAL.finalUpgradeMinPct && h > held(id) && !shown.has(u) && itemOf(u) && comps(u).includes(sl.key)
+          && ![...chosen.values()].some((o) => o.id !== sl.id && rivals(u, o.id)))
         .sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
       if (!up) continue;
       shown.add(up[0]);
@@ -343,7 +355,8 @@ export function idealBuild(
   const shardRow = build.items.find((x) => key(x[0]) === 'aghanims_shard');
 
   const early = items
-    .filter((x) => stage(x) === 'early' && x[1] >= IDEAL.earlyMinPct && !NO_SLOT.has(key(x[0])))
+    // not the alternative of a slot (Essence Distiller when Spirit Vessel holds one)
+    .filter((x) => stage(x) === 'early' && x[1] >= IDEAL.earlyMinPct && !NO_SLOT.has(key(x[0])) && ![...chosen.values()].some((o) => rivals(x[0], o.id)))
     .sort((a, c) => c[1] - a[1])
     .slice(0, IDEAL.earlyMax)
     .sort((a, c) => a[2] - c[2])

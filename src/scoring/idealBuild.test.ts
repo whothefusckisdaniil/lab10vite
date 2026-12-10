@@ -363,4 +363,31 @@ describe('what winners end with (final inventories)', () => {
     expect(d).toMatchObject({ kind: 'core', held: 0.38 });
     expect(ib.slots.map((x) => x.key)).not.toContain('dagon_4');
   });
+
+  it('two items built from one cheap intermediate are alternatives, and a draft item takes its rival\'s slot', () => {
+    const items: Record<number, [string, string, string[]?]> = {
+      ...ITEMS,
+      92: ['urn_of_shadows', 'Urn of Shadows', ['sobi_mask', 'ring_of_protection', 'circlet']],
+      1852: ['essence_distiller', 'Essence Distiller', ['urn_of_shadows', 'chainmail', 'wizard_hat']],
+      267: ['spirit_vessel', 'Spirit Vessel', ['urn_of_shadows', 'diadem']],
+    };
+    const of = (id: number) => items[id];
+    const costs: Record<number, number> = { 92: 875, 1852: 1775, 267: 2725 };
+    const cost = (id: number) => costs[id] ?? 3000;
+    const support = {
+      ...BUILD,
+      items: [...BUILD.items, [92, 0.6, 6, 50], [1852, 0.55, 14, 51], [267, 0.4, 16, 52]],
+    } as unknown as Build;
+    const keys = (sug: ItemSuggestion[] = []) => {
+      const ib = idealBuild(support, of, sug, [], cost);
+      return [...ib.slots, ...ib.early].map((s) => s.key);
+    };
+    // the Urn (875 gold) goes into one of them: the more popular stays
+    expect(keys()).toContain('essence_distiller');
+    expect(keys()).not.toContain('spirit_vessel');
+    // the draft asks for Spirit Vessel (healers): it takes the Distiller's place
+    const vessel = { key: 'spirit_vessel', name: 'Spirit Vessel', score: 3, buildPct: 0.4, reasons: [] } as ItemSuggestion;
+    expect(keys([vessel])).toContain('spirit_vessel');
+    expect(keys([vessel])).not.toContain('essence_distiller');
+  });
 });
