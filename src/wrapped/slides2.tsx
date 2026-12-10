@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { localPortraitUrl } from '../components/HeroPortrait';
 import type { Slide } from './story';
-import { BADGE_RULES } from './story';
+import { topBadges, type BadgeId } from './story';
 import type { Moment, Sum } from './extras';
 import { CountUp, d, EnemyCard, Kicker, PersonCard, Quip, type SlideCtx } from './slides';
 import type { WrappedKey } from './strings';
@@ -45,6 +45,11 @@ function Stat({ label, children, delay, hl, wide }: { label: string; children: R
 
 /* ───────────── quizzes ───────────── */
 
+/** "Guess!" — big enough that nobody takes the quiz for one more stat. */
+function GuessTag({ c }: { c: SlideCtx }) {
+  return <div className="wr-guess wr-pop" style={d(0)}><span aria-hidden="true">🎯</span>{c.fmt.t('quiz.kicker')}</div>;
+}
+
 export function QuizMore({ s, c }: S<'quizMore'>) {
   const { fmt } = c;
   const [pick, setPick] = useState<'more' | 'less' | null>(null);
@@ -52,7 +57,7 @@ export function QuizMore({ s, c }: S<'quizMore'>) {
   const show = (n: number) => (s.metric === 'heroDamage' ? fmt.compact(n) : fmt.int(n));
   return (
     <div className="wr-inner wr-center">
-      <Kicker>{fmt.t('quiz.kicker')}</Kicker>
+      <GuessTag c={c} />
       <h2 className="wr-title wr-a" style={d(150)}>{fmt.t(`quiz.more.${s.metric}` as WrappedKey, { g: show(s.guess) })}</h2>
       <div className="wr-actions wr-a" style={d(350)} data-nav="ignore">
         {(['more', 'less'] as const).map((k) => (
@@ -83,7 +88,7 @@ export function QuizHero({ s, c }: S<'quizHero'>) {
   const answer = heroById.get(s.answer);
   return (
     <div className="wr-inner wr-center">
-      <Kicker>{fmt.t('quiz.kicker')}</Kicker>
+      <GuessTag c={c} />
       <h2 className="wr-title wr-a" style={d(150)}>{fmt.t('quiz.hero')}</h2>
       <div className="wr-quizgrid" data-nav="ignore">
         {s.options.map((id, i) => {
@@ -128,14 +133,16 @@ export function Kda({ s, c }: S<'kda'>) {
         {card(fmt.t('kda.deaths'), s.deaths, 'wr-neg', 420)}
         {card(fmt.t('kda.assists'), s.assists, 'wr-gold', 540)}
       </div>
-      <Quip c={c} family="kills" value={s.kills.total} delay={800} />
-      <Quip c={c} family="deaths" value={s.deaths.total} delay={950} />
+      {s.deathless >= 20
+        ? <Quip c={c} family="deathless" value={s.deathless} delay={750} />
+        : s.deaths.total > s.kills.total
+          ? <Quip c={c} family="deaths" value={s.deaths.total} delay={750} />
+          : <Quip c={c} family="kills" value={s.kills.total} delay={750} />}
       {s.deathlessN > 0 && (
         <div className="wr-actions wr-a" style={d(1100)}>
           <span className="wr-chip"><b>{fmt.t('kda.deathless', { n: fmt.int(s.deathless) }, { n: s.deathless })}</b></span>
         </div>
       )}
-      {s.deathlessN > 0 && <Quip c={c} family="deathless" value={s.deathless} delay={1200} />}
       {s.worst && s.worst.deaths != null && (
         <p className="wr-sub wr-a" style={{ fontSize: 14, ...d(1350) }}>{fmt.t('kda.worst', { d: fmt.int(s.worst.deaths), hero: heroName(c, s.worst.heroId) }, { d: s.worst.deaths })}</p>
       )}
@@ -147,6 +154,9 @@ export function Kda({ s, c }: S<'kda'>) {
 export function Damage({ s, c }: S<'damage'>) {
   const { fmt, instant } = c;
   const moon = s.heroDamage.total / 384400;
+  // one caption per screen: mostly the Moon; a big healer or pusher sometimes hears about that instead
+  const side = s.healing.n > 0 && s.healing.total >= 200000 && c.seed % 3 === 0 ? 'healing'
+    : s.towerDamage.n > 0 && s.towerDamage.total >= 300000 && c.seed % 3 === 1 ? 'towerDamage' : null;
   return (
     <div className="wr-inner wr-center">
       <Kicker>{fmt.t('damage.kicker')}</Kicker>
@@ -154,13 +164,12 @@ export function Damage({ s, c }: S<'damage'>) {
         <CountUp value={s.heroDamage.total} format={(n) => fmt.int(Math.round(n))} delay={150} duration={1800} instant={instant} />
       </div>
       <h2 className="wr-title wr-a" style={{ fontSize: 'clamp(20px,5vw,30px)', ...d(300) }}>{fmt.t('damage.title')}</h2>
-      <Quip c={c} family="heroDamage" value={moon} delay={600} vars={{ v: fmt.pct(moon, moon < 10 ? 1 : 0) }} nums={{ v: moon < 10 ? Math.round(moon * 10) / 10 : Math.round(moon) }} />
+      {!side && <Quip c={c} family="heroDamage" value={moon} delay={600} vars={{ v: fmt.pct(moon, moon < 10 ? 1 : 0) }} nums={{ v: moon < 10 ? Math.round(moon * 10) / 10 : Math.round(moon) }} />}
       <div className="wr-stats two">
         {s.towerDamage.n > 0 && <Stat label={fmt.t('damage.towers')} delay={800}>{fmt.int(Math.round(s.towerDamage.total))}</Stat>}
         {s.healing.n > 0 && <Stat label={fmt.t('damage.healing')} delay={900}>{fmt.int(Math.round(s.healing.total))}</Stat>}
       </div>
-      {s.towerDamage.n > 0 && <Quip c={c} family="towerDamage" value={s.towerDamage.total} delay={1100} />}
-      {s.healing.n > 0 && <Quip c={c} family="healing" value={s.healing.total} delay={1200} />}
+      {side && <Quip c={c} family={side} value={side === 'healing' ? s.healing.total : s.towerDamage.total} delay={1050} />}
       <ByN c={c} sum={s.heroDamage} total={c.data.stats.totals.matches} delay={1300} />
     </div>
   );
@@ -168,6 +177,9 @@ export function Damage({ s, c }: S<'damage'>) {
 
 export function Economy({ s, c }: S<'economy'>) {
   const { fmt, instant } = c;
+  // one caption: about the gold, or (under the cards) about creeps when that is the bigger story
+  const side = s.denies.n > 0 && s.denies.total >= 5000 && c.seed % 2 === 0 ? 'denies'
+    : s.lastHits.n > 0 && (s.gold.n === 0 || (s.lastHits.total >= 50000 && c.seed % 3 === 1)) ? 'lastHits' : null;
   return (
     <div className="wr-inner wr-center">
       <Kicker>{fmt.t('eco.kicker')}</Kicker>
@@ -178,7 +190,7 @@ export function Economy({ s, c }: S<'economy'>) {
           </div>
           <h2 className="wr-title wr-a" style={{ fontSize: 'clamp(20px,5vw,30px)', ...d(300) }}>{fmt.t('eco.title')}</h2>
           <p className="wr-note wr-a" style={d(400)}>{fmt.t('eco.approx')}</p>
-          <Quip c={c} family="gold" value={s.gold.total} delay={600} />
+          {!side && <Quip c={c} family="gold" value={s.gold.total} delay={600} />}
         </>
       )}
       <div className="wr-stats">
@@ -186,8 +198,7 @@ export function Economy({ s, c }: S<'economy'>) {
         {s.lastHits.n > 0 && <Stat label={fmt.t('eco.lastHits')} delay={900}>{fmt.int(s.lastHits.total)}</Stat>}
         {s.denies.n > 0 && <Stat label={fmt.t('eco.denies')} delay={1000}>{fmt.int(s.denies.total)}</Stat>}
       </div>
-      {s.lastHits.n > 0 && <Quip c={c} family="lastHits" value={s.lastHits.total} delay={1200} />}
-      {s.denies.n > 0 && <Quip c={c} family="denies" value={s.denies.total} delay={1300} />}
+      {side && <Quip c={c} family={side} value={side === 'denies' ? s.denies.total : s.lastHits.total} delay={1100} />}
       <ByN c={c} sum={s.gold.n ? s.gold : s.lastHits} total={c.data.stats.totals.matches} delay={1400} />
     </div>
   );
@@ -203,11 +214,11 @@ export function Pool({ s, c }: S<'pool'>) {
   const shown = s.all.slice(0, 60);
   const attrTotal = Math.max(1, s.attrs.str + s.attrs.agi + s.attrs.int + s.attrs.all);
   const atk = Math.max(1, s.melee + s.ranged);
-  const share = c.data.stats.heroes.top1Share ?? 0;
   return (
     <div className="wr-inner wr-center">
       <Kicker>{fmt.t('pool.kicker')}</Kicker>
       <h2 className="wr-title wr-a" style={d(120)}>{fmt.t('pool.title', { n: fmt.int(s.unique) }, { n: s.unique })}</h2>
+      <Quip c={c} family="pool" value={s.unique} delay={220} />
       <div className="wr-pool">
         {shown.map((h, i) => {
           const hero = c.heroById.get(h.heroId);
@@ -234,8 +245,6 @@ export function Pool({ s, c }: S<'pool'>) {
         <span className="wr-chip">{fmt.t('pool.ranged')}: <b>{Math.round((100 * s.ranged) / atk)}%</b></span>
         {s.once > 0 && <span className="wr-chip"><b>{fmt.t('pool.once', { n: fmt.int(s.once) }, { n: s.once })}</b></span>}
       </div>
-      <Quip c={c} family="pool" value={s.unique} delay={1600} />
-      {share > 0 && <Quip c={c} family="loyal" value={share} delay={1700} />}
     </div>
   );
 }
@@ -316,7 +325,7 @@ export function Items({ s, c }: S<'items'>) {
       <div className="wr-label wr-a" style={d(300)}>{fmt.t('items.favourite')}</div>
       <h2 className="wr-title wr-a" style={d(350)}>{itemName(c, fav.itemId)}</h2>
       <p className="wr-sub wr-a" style={{ fontSize: 15, ...d(450) }}>{fmt.t('items.favLine', { n: fmt.int(fav.matches), wr: fmt.pct(fav.winrate ?? 0) }, { n: fav.matches })}</p>
-      <Quip c={c} family="item" value={fav.matches} delay={550} />
+      {!rapier && <Quip c={c} family="item" value={fav.matches} delay={550} />}
       <div className="wr-stats two wr-pair" style={{ width: '100%' }}>
         {s.winner && (
           <div className="wr-card hl wr-a wr-row2" style={d(700)}>
@@ -331,7 +340,6 @@ export function Items({ s, c }: S<'items'>) {
           </div>
         )}
       </div>
-      {s.trap && <Quip c={c} family="trap" value={s.trap.matches} delay={900} />}
       {s.rare.length > 0 && (
         <>
           <div className="wr-label wr-a" style={d(1000)}>{fmt.t('items.rare')}</div>
@@ -340,9 +348,9 @@ export function Items({ s, c }: S<'items'>) {
               <span key={r.itemId} className="wr-chip"><ItemIcon c={c} id={r.itemId} size={18} /> {itemName(c, r.itemId)} <b>{fmt.t('items.times', { n: fmt.int(r.matches) })}</b></span>
             ))}
           </div>
+          {rapier && <Quip c={c} family="rapier" value={rapier.matches} delay={1150} />}
         </>
       )}
-      {rapier && <Quip c={c} family="rapier" value={rapier.matches} delay={1150} />}
       {s.neutral && (
         <div className="wr-chip wr-a" style={d(1250)}><ItemIcon c={c} id={s.neutral.itemId} size={18} /> {fmt.t('items.neutral')}: <b>{itemName(c, s.neutral.itemId)}</b> {fmt.t('items.times', { n: fmt.int(s.neutral.matches) })}</div>
       )}
@@ -376,8 +384,9 @@ export function Clock({ s, c }: S<'clock'>) {
         {latest && <Stat label={fmt.t('clock.latest')} delay={600} hl={latest.night}>{fmt.time(latest.start, tz)}</Stat>}
         {s.dayStreak && <Stat label={fmt.t('clock.streak')} delay={700}>{fmt.int(s.dayStreak.days)}</Stat>}
       </div>
-      {latest && <Quip c={c} family={latest.night ? 'night' : 'evening'} value={0} delay={850} vars={{ v: fmt.time(latest.start, tz) }} />}
-      {s.dayStreak && <Quip c={c} family="dayStreak" value={s.dayStreak.days} delay={950} />}
+      {s.dayStreak && s.dayStreak.days >= 30
+        ? <Quip c={c} family="dayStreak" value={s.dayStreak.days} delay={850} />
+        : latest && <Quip c={c} family={latest.night ? 'night' : 'evening'} value={0} delay={850} vars={{ v: fmt.time(latest.start, tz) }} />}
     </div>
   );
 }
@@ -431,14 +440,14 @@ export function Moments({ s, c }: S<'moments'>) {
         <h2 className="wr-title wr-a" style={d(120)}>{fmt.t('mom.title')}</h2>
       </div>
       {s.fastestWin && <MomentCard c={c} title={fmt.t('mom.fastest')} m={s.fastestWin} extra={fastMin != null ? fmt.t('rec.minutes', { v: fmt.int(fastMin) }) : undefined} delay={250} />}
-      {fastMin != null && <Quip c={c} family="fastest" value={-fastMin} delay={350} vars={{ v: fmt.int(fastMin) }} />}
+      {fastMin != null && !(s.longestBreak && s.longestBreak.days >= 60) && <Quip c={c} family="fastest" value={-fastMin} delay={350} vars={{ v: fmt.int(fastMin) }} />}
       {s.longestBreak && (
         <div className="wr-card wr-a" style={d(500)}>
           <span className="wr-label">{fmt.t('mom.break')}</span>
           <span className="nm">{fmt.t('mom.breakLine', { n: fmt.int(s.longestBreak.days), date: fmt.date(s.longestBreak.to, tz) }, { n: s.longestBreak.days })}</span>
         </div>
       )}
-      {s.longestBreak && <Quip c={c} family="break" value={s.longestBreak.days} delay={600} />}
+      {s.longestBreak && (fastMin == null || s.longestBreak.days >= 60) && <Quip c={c} family="break" value={s.longestBreak.days} delay={600} />}
       {s.first && <MomentCard c={c} title={fmt.t('mom.first')} m={s.first} delay={750} />}
       {s.last && s.last.matchId !== s.first?.matchId && <MomentCard c={c} title={fmt.t(ongoing ? 'mom.lastSoFar' : 'mom.last')} m={s.last} delay={850} />}
     </div>
@@ -523,33 +532,33 @@ export function Typical({ s, c }: S<'typical'>) {
 
 /* ───────────── badges ───────────── */
 
-const BADGE_ICON: Record<string, string> = {
-  marathon: '🏃', nightShift: '🌙', deathless: '🛡️', rapier: '⚔️', loyalist: '💛', explorer: '🧭', onFire: '🔥', noDaysOff: '📅',
-  speedrun: '⚡', endless: '⏳', teamPlayer: '🤝', loneWolf: '🐺', butcher: '🔪', medic: '💉', demolisher: '🏰', everyDay: '📆',
+const BADGE_ICON: Record<BadgeId, string> = {
+  noDaysOff: '📅', marathon: '🏃', everyDay: '📆', nightShift: '🌙', earlyBird: '🌅', weekend: '🎉', comeback: '🔁',
+  winner: '🏆', onFire: '🔥', unbroken: '🪨', climber: '🧗', loyalist: '💛', explorer: '🧭',
+  butcher: '🔪', kdaKing: '💎', bigHitter: '🥊', goldRush: '💰', deathless: '🛡️', farmer: '🌾', denier: '🙅', medic: '💉', demolisher: '🏰',
+  speedrun: '⚡', endless: '⏳', rapier: '⚔️', aegis: '🔰', teamPlayer: '🤝', loneWolf: '🐺', turbo: '🚀', fastHands: '⌨️', courierHunter: '🐴',
 };
 
 export function Badges({ s, c }: S<'badges'>) {
   const { fmt } = c;
   const earned = s.badges.filter((b) => b.earned).length;
-  const sorted = s.badges.filter((b) => b.earned);
+  const shown = topBadges(s.badges, Infinity);
   return (
     <div className="wr-inner wr-center">
       <Kicker>{fmt.t('badges.kicker')}</Kicker>
       <h2 className="wr-title wr-a" style={d(120)}>{fmt.t('badges.title', { n: earned, t: s.badges.length })}</h2>
-      <Quip c={c} family="badges" value={earned} delay={250} />
+      <p className="wr-note wr-a" style={d(220)}>{fmt.t('badges.sub')}</p>
       <div className="wr-badges">
-        {sorted.map((b, i) => {
-          const min = BADGE_RULES.find((r) => r.id === b.id)?.min ?? 0;
-          return (
-            <div key={b.id} className="wr-bdg wr-pop on" style={d(350 + i * 70)}>
-              <span className="ic" aria-hidden="true">{BADGE_ICON[b.id]}</span>
-              <span className="nm">{fmt.t(`badge.${b.id}` as WrappedKey)}</span>
-              <span className="how">{fmt.t(`badge.${b.id}.how` as WrappedKey, { min: fmt.int(min) })}</span>
-            </div>
-          );
-        })}
+        {shown.map((b, i) => (
+          <div key={b.id} className={`wr-bdg wr-pop on t${b.tier}`} style={d(350 + Math.min(i, 12) * 70)}>
+            <span className="ic" aria-hidden="true">{BADGE_ICON[b.id]}</span>
+            <span className="tier">{fmt.t(`badge.tier.${b.tier}` as WrappedKey)}</span>
+            <span className="nm">{fmt.t(`badge.${b.id}` as WrappedKey)}</span>
+            <span className="how">{fmt.t(`badge.${b.id}.how` as WrappedKey, { min: fmt.int(b.bar) })}</span>
+          </div>
+        ))}
       </div>
+      <Quip c={c} family="badges" value={shown.filter((b) => b.tier === 3).length} delay={450 + Math.min(shown.length, 12) * 70} />
     </div>
   );
 }
-

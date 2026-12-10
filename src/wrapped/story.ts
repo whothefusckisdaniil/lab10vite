@@ -39,24 +39,43 @@ export const STORY_CONFIG = {
   marathonMin: 3,
 } as const;
 
-/** Badges of the year: earned when the value reaches the bar. */
-export const BADGE_RULES: { id: BadgeId; min: number }[] = [
-  { id: 'marathon', min: 6 }, // matches in one sitting
-  { id: 'nightShift', min: 20 }, // % of matches 00–05
-  { id: 'deathless', min: 1 }, // games without a death
-  { id: 'rapier', min: 1 }, // games ending with a Rapier
-  { id: 'loyalist', min: 30 }, // % on the main hero
-  { id: 'explorer', min: 50 }, // different heroes
-  { id: 'onFire', min: 7 }, // win streak
-  { id: 'noDaysOff', min: 500 }, // matches
-  { id: 'speedrun', min: 1 }, // wins under 20 min (value: minutes of the fastest)
-  { id: 'endless', min: 70 }, // minutes of the longest match
-  { id: 'teamPlayer', min: 50 }, // % of matches in a party
-  { id: 'loneWolf', min: 80 }, // % of matches solo
-  { id: 'butcher', min: 25 }, // most kills in one match
-  { id: 'medic', min: 100000 }, // healing in the year
-  { id: 'demolisher', min: 200000 }, // tower damage in the year
-  { id: 'everyDay', min: 14 }, // days in a row
+/**
+ * Badges of the year, each with three tiers (bronze, silver, gold). The bars
+ * are high on purpose: a badge says something about this player, not about
+ * everyone who played a lot. `lower`: smaller values are better (minutes).
+ */
+export const BADGE_RULES: { id: BadgeId; tiers: [number, number, number]; lower?: boolean }[] = [
+  { id: 'noDaysOff', tiers: [300, 800, 1500] }, // matches in the year
+  { id: 'marathon', tiers: [8, 12, 18] }, // matches in one sitting
+  { id: 'everyDay', tiers: [14, 30, 60] }, // days in a row
+  { id: 'nightShift', tiers: [15, 30, 50] }, // % of matches 00–05
+  { id: 'earlyBird', tiers: [15, 25, 40] }, // % of matches 06–10
+  { id: 'weekend', tiers: [45, 60, 75] }, // % of matches on Saturday and Sunday
+  { id: 'comeback', tiers: [30, 90, 180] }, // days of the longest break (and back)
+  { id: 'winner', tiers: [55, 60, 65] }, // win rate, from 100 matches
+  { id: 'onFire', tiers: [8, 11, 15] }, // win streak
+  { id: 'unbroken', tiers: [8, 11, 15] }, // loss streak, and still playing
+  { id: 'climber', tiers: [3, 6, 10] }, // rank stars gained
+  { id: 'loyalist', tiers: [25, 40, 60] }, // % on the main hero
+  { id: 'explorer', tiers: [60, 90, 115] }, // different heroes
+  { id: 'butcher', tiers: [25, 33, 42] }, // most kills in one match
+  { id: 'kdaKing', tiers: [15, 25, 40] }, // best KDA in one match
+  { id: 'bigHitter', tiers: [50000, 75000, 100000] }, // most hero damage in one match
+  { id: 'goldRush', tiers: [800, 1000, 1200] }, // best GPM in one match
+  { id: 'deathless', tiers: [10, 30, 75] }, // games without a death
+  { id: 'farmer', tiers: [180, 250, 320] }, // last hits per match, average
+  { id: 'denier', tiers: [8, 12, 16] }, // denies per match, average
+  { id: 'medic', tiers: [2500, 4000, 6000] }, // healing per match, average
+  { id: 'demolisher', tiers: [4000, 6000, 8000] }, // building damage per match, average
+  { id: 'speedrun', tiers: [20, 17, 14], lower: true }, // minutes of the fastest win
+  { id: 'endless', tiers: [70, 85, 100] }, // minutes of the longest match
+  { id: 'rapier', tiers: [2, 8, 20] }, // games ending with a Rapier
+  { id: 'aegis', tiers: [5, 15, 40] }, // games ending with the Aegis
+  { id: 'teamPlayer', tiers: [50, 75, 90] }, // % of matches in a party
+  { id: 'loneWolf', tiers: [90, 97, 100] }, // % of matches solo
+  { id: 'turbo', tiers: [60, 85, 100] }, // % of matches in Turbo
+  { id: 'fastHands', tiers: [200, 260, 320] }, // actions per minute (parsed replays)
+  { id: 'courierHunter', tiers: [5, 20, 50] }, // couriers killed (parsed replays)
 ];
 
 /** Which games a screen is about: the whole year, or one mode of it. */
@@ -75,10 +94,20 @@ export type RecordKind = 'kills' | 'kda' | 'heroDamage' | 'gpm' | 'towerDamage' 
 export type QuizMetric = 'matches' | 'heroDamage' | 'hours';
 
 export type BadgeId =
-  | 'marathon' | 'nightShift' | 'deathless' | 'rapier' | 'loyalist' | 'explorer' | 'onFire' | 'noDaysOff'
-  | 'speedrun' | 'endless' | 'teamPlayer' | 'loneWolf' | 'butcher' | 'medic' | 'demolisher' | 'everyDay';
+  | 'noDaysOff' | 'marathon' | 'everyDay' | 'nightShift' | 'earlyBird' | 'weekend' | 'comeback'
+  | 'winner' | 'onFire' | 'unbroken' | 'climber' | 'loyalist' | 'explorer'
+  | 'butcher' | 'kdaKing' | 'bigHitter' | 'goldRush' | 'deathless' | 'farmer' | 'denier' | 'medic' | 'demolisher'
+  | 'speedrun' | 'endless' | 'rapier' | 'aegis' | 'teamPlayer' | 'loneWolf' | 'turbo' | 'fastHands' | 'courierHunter';
 
-export interface Badge { id: BadgeId; earned: boolean; value: number | null }
+/** 1 bronze, 2 silver, 3 gold; 0 not earned. */
+export type BadgeTier = 0 | 1 | 2 | 3;
+
+export interface Badge {
+  id: BadgeId; earned: boolean; value: number | null;
+  tier: BadgeTier;
+  /** The bar of the tier reached (or of bronze when not earned). */
+  bar: number;
+}
 
 type SlideBody =
   | { kind: 'intro'; split: { normal: number; turbo: number } | null }
@@ -275,30 +304,89 @@ export function quizGuess(value: number, rnd: () => number): number {
   return g === value ? g + step : g;
 }
 
-export function badgesOf(data: WrappedData): Badge[] {
+/** A rank tier (52 = Legend 2) as a count of stars from Herald 0. */
+const floor = (v: number | null) => (v == null ? null : Math.floor(v));
+const rankStars = (tier: number) => (Math.floor(tier / 10) - 1) * 5 + (tier % 10);
+
+/**
+ * Turbo inflates one-match records (gold, damage, KDA) and shortens games:
+ * a Turbo record counts as this much of a normal one. Minutes: × factor.
+ */
+export const TURBO_RECORD = { kills: 0.75, kda: 0.6, heroDamage: 0.6, gpm: 0.55, minutes: 1.7 } as const;
+
+/**
+ * `turboShare`: % of the year's matches in Turbo. `modes`: the year split by
+ * mode, so one-match records are read per mode and Turbo's are scaled down.
+ */
+export function badgesOf(data: WrappedData, turboShare: number | null = null, modes: { normal: WrappedData; turbo: WrappedData } | null = null): Badge[] {
   const s = data.stats, e = s.extras;
-  const pctOf = (a: number, b: number) => (b > 0 ? Math.round((100 * a) / b) : null);
-  const night = s.totals.matches ? s.activity.byHour.slice(0, 5).reduce((n, b) => n + b.matches, 0) : 0;
-  const fastest = e.moments.fastestWin?.duration;
-  const value: Record<BadgeId, number | null> = {
-    marathon: e.moments.marathon?.matches ?? null,
-    nightShift: pctOf(night, s.totals.matches),
-    deathless: e.moments.deathlessN ? e.moments.deathless : null,
-    rapier: e.items.rare.find((r) => r.key === 'rapier')?.matches ?? (e.items.n ? 0 : null),
-    loyalist: s.heroes.top1Share != null ? Math.round(s.heroes.top1Share) : null,
-    explorer: s.heroes.unique,
-    onFire: s.activity.longestWinStreak?.length ?? null,
-    noDaysOff: s.totals.matches,
-    speedrun: fastest != null && fastest < 20 * 60 ? 1 : fastest != null ? 0 : null,
-    endless: s.records.longest ? Math.round(s.records.longest.value / 60) : null,
-    teamPlayer: e.party.n ? pctOf(e.party.party.games, e.party.n) : null,
-    loneWolf: e.party.n ? pctOf(e.party.solo.games, e.party.n) : null,
-    butcher: s.records.kills?.value ?? null,
-    medic: e.sums.heroHealing.n ? Math.round(e.sums.heroHealing.total) : null,
-    demolisher: e.sums.towerDamage.n ? Math.round(e.sums.towerDamage.total) : null,
-    everyDay: e.clock.dayStreak?.days ?? null,
+  const m = s.totals.matches;
+  // one-match records: the normal one, or the Turbo one scaled down — whichever is higher
+  const best = (get: (d: WrappedData) => number | null | undefined, k: 'kills' | 'kda' | 'heroDamage' | 'gpm'): number | null => {
+    if (!modes) return get(data) ?? null;
+    const n = get(modes.normal), t = get(modes.turbo);
+    const vals = [n ?? null, t != null ? t * TURBO_RECORD[k] : null].filter((v): v is number => v != null);
+    return vals.length ? Math.max(...vals) : null;
   };
-  return BADGE_RULES.map(({ id, min }) => ({ id, value: value[id], earned: value[id] != null && value[id]! >= min }));
+  const minutes = (get: (d: WrappedData) => number | null | undefined, pick: (a: number, b: number) => number): number | null => {
+    if (!modes) { const v = get(data); return v != null ? v / 60 : null; }
+    const n = get(modes.normal), t = get(modes.turbo);
+    const vals = [n != null ? n / 60 : null, t != null ? (t / 60) * TURBO_RECORD.minutes : null].filter((v): v is number => v != null);
+    return vals.length ? vals.reduce(pick) : null;
+  };
+  const avg = (sum: { total: number; n: number }) => (sum.n >= 30 ? Math.round(sum.total / sum.n) : null);
+  const pctOf = (a: number, b: number) => (b > 0 ? Math.round((100 * a) / b) : null);
+  const hours = (from: number, to: number) => s.activity.byHour.slice(from, to).reduce((n, b) => n + b.matches, 0);
+  const weekend = e.clock.heatmap.slice(5, 7).flat().reduce((a, b) => a + b, 0);
+  const fastest = minutes((d) => d.stats.extras.moments.fastestWin?.duration, Math.min);
+  const longest = minutes((d) => d.stats.records.longest?.value, Math.max);
+  const rare = (key: string) => e.items.rare.find((r) => r.key === key)?.matches ?? (e.items.n ? 0 : null);
+  const r = s.rank;
+  const climb = r && r.first != null && r.last != null && r.points >= 2 ? rankStars(r.last) - rankStars(r.first) : null;
+  const value: Record<BadgeId, number | null> = {
+    noDaysOff: m,
+    marathon: e.moments.marathon?.matches ?? null,
+    everyDay: e.clock.dayStreak?.days ?? null,
+    nightShift: m >= 30 ? pctOf(hours(0, 5), m) : null,
+    earlyBird: m >= 30 ? pctOf(hours(6, 11), m) : null,
+    weekend: m >= 30 ? pctOf(weekend, m) : null,
+    comeback: e.moments.longestBreak?.days ?? null,
+    winner: m >= 100 && s.totals.winrate != null ? Math.floor(s.totals.winrate) : null,
+    onFire: s.activity.longestWinStreak?.length ?? null,
+    unbroken: s.activity.longestLossStreak?.length ?? null,
+    climber: climb,
+    loyalist: m >= 30 && s.heroes.top1Share != null ? Math.round(s.heroes.top1Share) : null,
+    explorer: s.heroes.unique,
+    butcher: floor(best((d) => d.stats.records.kills?.value, 'kills')),
+    kdaKing: floor(best((d) => d.stats.records.kda?.value, 'kda')),
+    bigHitter: floor(best((d) => d.stats.records.heroDamage?.value, 'heroDamage')),
+    goldRush: floor(best((d) => d.stats.records.gpm?.value, 'gpm')),
+    deathless: e.moments.deathlessN ? e.moments.deathless : null,
+    farmer: m >= 30 && s.style.lastHits.value != null ? Math.round(s.style.lastHits.value) : null,
+    denier: avg(e.sums.denies),
+    medic: avg(e.sums.heroHealing),
+    demolisher: avg(e.sums.towerDamage),
+    speedrun: fastest != null ? Math.ceil(fastest) : null,
+    endless: longest != null ? Math.round(longest) : null,
+    rapier: rare('rapier'),
+    aegis: rare('aegis'),
+    teamPlayer: e.party.n >= 30 ? pctOf(e.party.party.games, e.party.n) : null,
+    loneWolf: e.party.n >= 30 ? pctOf(e.party.solo.games, e.party.n) : null,
+    turbo: m >= 30 && turboShare != null ? Math.round(turboShare) : null,
+    fastHands: s.style.parsedOnly.actionsPerMin.n >= 5 && s.style.parsedOnly.actionsPerMin.value != null ? Math.round(s.style.parsedOnly.actionsPerMin.value) : null,
+    courierHunter: e.parsed.couriers.n ? Math.round(e.parsed.couriers.total) : null,
+  };
+  return BADGE_RULES.map(({ id, tiers, lower }) => {
+    const v = value[id];
+    const reached = (bar: number) => v != null && (lower ? v <= bar : v >= bar);
+    const tier = (v == null ? 0 : reached(tiers[2]) ? 3 : reached(tiers[1]) ? 2 : reached(tiers[0]) ? 1 : 0) as BadgeTier;
+    return { id, value: v, earned: tier > 0, tier, bar: tiers[Math.max(0, tier - 1)] };
+  });
+}
+
+/** The earned badges, gold first (at most `max`). */
+export function topBadges(badges: Badge[], max = 9): Badge[] {
+  return badges.filter((b) => b.earned).map((b, i) => ({ b, i })).sort((x, y) => y.b.tier - x.b.tier || x.i - y.i).slice(0, max).map((x) => x.b);
 }
 
 /** The overall part's extra screens, in story order, each placed after the core screen it follows. */
@@ -322,6 +410,14 @@ function extraScreens(data: WrappedData, heroById: Map<number, Hero>): Record<'a
     out.afterGrind.push({ kind: 'damage', heroDamage: e.sums.heroDamage, towerDamage: e.sums.towerDamage, healing: e.sums.heroHealing, scope });
   }
   if (e.sums.gold.n || e.sums.lastHits.n) out.afterGrind.push({ kind: 'economy', gold: e.sums.gold, xp: e.sums.xp, lastHits: e.sums.lastHits, denies: e.sums.denies, scope });
+  // the numbers block ends with the match of an average day
+  out.afterGrind.push({
+    kind: 'typical',
+    kills: s.totals.kills.value, deaths: s.totals.deaths.value, assists: s.totals.assists.value,
+    gpm: s.style.gpm.value, xpm: s.style.xpm.value, lastHits: s.style.lastHits.value, heroDamage: s.style.heroDamage.value,
+    minutes: s.totals.duration.average != null ? s.totals.duration.average / 60 : null,
+    apm: s.style.parsedOnly.actionsPerMin.value, parsed: e.parsed, scope,
+  });
 
   // the hero quiz: the main hero among three others of the year (or popular ones)
   const main = s.heroes.main;
@@ -359,17 +455,10 @@ function extraScreens(data: WrappedData, heroById: Map<number, Hero>): Record<'a
     out.afterRhythm.push({ kind: 'moments', fastestWin: e.moments.fastestWin, first: e.moments.first, last: e.moments.last, longestBreak: e.moments.longestBreak, scope });
   }
 
-  // after the rivals: company, the typical match
+  // after the rivals: company
   if (e.party.n >= 10 || s.social.bestTeammate || s.social.mostMetEnemyHero) {
     out.afterRivals.push({ kind: 'squad', party: e.party, carry: s.social.bestTeammate, met: s.social.mostMetEnemyHero, scope });
   }
-  out.afterRivals.push({
-    kind: 'typical',
-    kills: s.totals.kills.value, deaths: s.totals.deaths.value, assists: s.totals.assists.value,
-    gpm: s.style.gpm.value, xpm: s.style.xpm.value, lastHits: s.style.lastHits.value, heroDamage: s.style.heroDamage.value,
-    minutes: s.totals.duration.average != null ? s.totals.duration.average / 60 : null,
-    apm: s.style.parsedOnly.actionsPerMin.value, parsed: e.parsed, scope,
-  });
   return out;
 }
 
@@ -402,7 +491,7 @@ export function buildStory(year: WrappedYear, heroById: Map<number, Hero>): Stor
     if (sl.kind === 'rhythm') slides.push(...x.afterRhythm);
     if (sl.kind === 'rivals') slides.push(...x.afterRivals);
   }
-  // no rivals screen (no teammates seen): company and the typical match still come before the parts
+  // no rivals screen (no teammates seen): company still comes before the parts
   if (!core.some((sl) => sl.kind === 'rivals')) slides.push(...x.afterRivals);
   if (!core.some((sl) => sl.kind === 'rhythm')) slides.push(...x.afterRhythm);
 
@@ -428,7 +517,7 @@ export function buildStory(year: WrappedYear, heroById: Map<number, Hero>): Stor
     slides.push(...screens(data, heroById, same ? ['strength', 'legendary', 'evolution'] : ['main', 'strength', 'legendary', 'evolution'], m, null));
   }
 
-  const badges = badgesOf(all);
+  const badges = badgesOf(all, split ? (100 * count.turbo) / total : count.turbo > 0 ? 100 : 0, { normal: year.normal, turbo: year.turbo });
   if (total >= c.extrasMinMatches && badges.some((b) => b.earned)) slides.push({ kind: 'badges', badges, scope: 'all' });
   slides.push({ kind: 'legacy', archetype, scope: 'all' });
   return { slides, archetype, mainHero, sources, sections, mixed: split != null, badges };

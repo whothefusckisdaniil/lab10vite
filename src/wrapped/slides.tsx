@@ -99,6 +99,9 @@ function Grind({ s, c }: { s: Extract<Slide, { kind: 'grind' }>; c: SlideCtx }) 
       <Kicker tag={c.tag}>{fmt.t('grind.kicker')}</Kicker>
       <div className="wr-big wr-a" style={d(150)}><CountUp value={s.matches} format={(n) => fmt.int(Math.round(n))} instant={instant} /></div>
       <h2 className="wr-title wr-a" style={{ fontSize: 'clamp(20px,5vw,30px)', ...d(300) }}>{fmt.t('grind.unit', {}, { n: s.matches })}</h2>
+      {s.hours != null && c.seed % 2 === 1
+        ? <Quip c={c} family="hours" value={s.hours} delay={400} vars={{ v: fmt.int(Math.round(s.hours / 24)), f: fmt.int(Math.round(s.hours / 2)) }} nums={{ v: Math.round(s.hours / 24), f: Math.round(s.hours / 2) }} />
+        : <Quip c={c} family="matches" value={s.matches} delay={400} />}
       <div className="wr-stats">
         <div className="wr-card wr-a" style={d(500)}><span className="wr-label">{fmt.t('grind.wins')}</span><span className="wr-mid wr-pos"><CountUp value={s.wins} format={(n) => fmt.int(Math.round(n))} delay={500} instant={instant} /></span></div>
         <div className="wr-card wr-a" style={d(600)}><span className="wr-label">{fmt.t('grind.losses')}</span><span className="wr-mid wr-neg"><CountUp value={s.losses} format={(n) => fmt.int(Math.round(n))} delay={600} instant={instant} /></span></div>
@@ -118,8 +121,6 @@ function Grind({ s, c }: { s: Extract<Slide, { kind: 'grind' }>; c: SlideCtx }) 
         {s.split && <span className="wr-chip">{fmt.t('mode.turbo')}: <b>{fmt.int(s.split.turbo)}</b></span>}
       </div>
       {s.streak && <p className="wr-note wr-a" style={d(1200)}>{fmt.t('grind.streakNote')}</p>}
-      <Quip c={c} family="matches" value={s.matches} delay={1300} />
-      {s.hours != null && <Quip c={c} family="hours" value={s.hours} delay={1400} vars={{ v: fmt.int(Math.round(s.hours / 24)), f: fmt.int(Math.round(s.hours / 2)) }} nums={{ v: Math.round(s.hours / 24), f: Math.round(s.hours / 2) }} />}
     </div>
   );
 }

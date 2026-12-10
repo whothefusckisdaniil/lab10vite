@@ -474,7 +474,12 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
       if (musicOn) startMusic();
     }
   }, [data.stats.mode, data.stale, own, musicOn, startMusic]);
-  const next = useCallback(() => { begin(); go(index + 1); }, [begin, go, index]);
+  // a tap while the screen is still appearing shows all of it first; the next tap moves on
+  const next = useCallback(() => {
+    begin();
+    if (index > 0 && animating && !instant) { setSkipped(true); setAnimating(false); return; }
+    go(index + 1);
+  }, [begin, go, index, animating, instant]);
   const prev = useCallback(() => go(index - 1), [go, index]);
   const restart = () => { setDir('back'); setIndex(0); };
 

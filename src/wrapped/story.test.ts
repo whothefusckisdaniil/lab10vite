@@ -57,8 +57,8 @@ describe('wrapped story: which screens', () => {
     const heroes = { 0: { account_id: ME, hero_id: 1 }, 1: { account_id: 2001, hero_id: 2 }, 128: { account_id: 2002, hero_id: 3 } };
     const st = story(year(60, () => ({ heroes })), { ratings: [{ time: at(1, 1), rank_tier: 52 }, { time: at(9, 1), rank_tier: 61 }] });
     expect(st.slides.map((s) => s.kind)).toEqual([
-      'intro', 'quizMore', 'grind', 'kda', 'quizMore', 'damage', 'economy', 'quizHero', 'main', 'months', 'rhythm', 'clock', 'moments',
-      'rivals', 'squad', 'typical', 'strength', 'legendary', 'evolution', 'badges', 'legacy',
+      'intro', 'quizMore', 'grind', 'kda', 'quizMore', 'damage', 'economy', 'typical', 'quizHero', 'main', 'months', 'rhythm', 'clock', 'moments',
+      'rivals', 'squad', 'strength', 'legendary', 'evolution', 'badges', 'legacy',
     ]);
     // the quizzes come before what they ask about
     expect(st.slides.find((s) => s.kind === 'quizMore')).toMatchObject({ metric: 'matches', value: 60 });
@@ -235,12 +235,37 @@ describe('wrapped story: quizzes and badges', () => {
     expect(a).toEqual(b);
   });
 
-  it('badges: earned at the bar, not before', async () => {
+  it('badges: earned at the bar, not before, with a tier', async () => {
     const { badgesOf } = await import('./story');
     const few = badgesOf(data(year(30)));
-    expect(few.find((b) => b.id === 'loyalist')).toMatchObject({ earned: true, value: 100 });
-    expect(few.find((b) => b.id === 'noDaysOff')).toMatchObject({ earned: false, value: 30 });
+    expect(few.find((b) => b.id === 'loyalist')).toMatchObject({ earned: true, value: 100, tier: 3 });
+    expect(few.find((b) => b.id === 'noDaysOff')).toMatchObject({ earned: false, value: 30, tier: 0 });
     expect(few.find((b) => b.id === 'butcher')).toMatchObject({ earned: false, value: 8 });
-    expect(badgesOf(data(year(30, (i) => (i === 3 ? { kills: 31 } : {})))).find((b) => b.id === 'butcher')?.earned).toBe(true);
+    const kills = (k: number) => badgesOf(data(year(30, (i) => (i === 3 ? { kills: k } : {})))).find((b) => b.id === 'butcher');
+    expect(kills(26)).toMatchObject({ earned: true, tier: 1, bar: 25 });
+    expect(kills(35)).toMatchObject({ tier: 2, bar: 33 });
+    expect(kills(50)).toMatchObject({ tier: 3, bar: 42 });
+  });
+
+  it('badges: a Turbo record counts for less than a normal one', () => {
+    const turbo = year(30, (i) => ({ game_mode: 23, ...(i === 3 ? { kills: 40 } : {}) }));
+    const normal = year(30, (i) => (i === 3 ? { kills: 34 } : {}));
+    expect(story(turbo).badges.find((b) => b.id === 'butcher')).toMatchObject({ value: 30, tier: 1 });
+    expect(story([...turbo, ...normal]).badges.find((b) => b.id === 'butcher')).toMatchObject({ value: 34, tier: 2 });
+    expect(story(turbo).badges.find((b) => b.id === 'turbo')).toMatchObject({ value: 100, tier: 3 });
+  });
+
+  it('badges: smaller is better for the fastest win; the slide shows gold first', async () => {
+    const { badgesOf, topBadges } = await import('./story');
+    const fast = (min: number) => badgesOf(data(year(30, (i) => (i === 2 ? { duration: min * 60, radiant_win: true } : {})))).find((b) => b.id === 'speedrun');
+    expect(fast(19)).toMatchObject({ tier: 1 });
+    expect(fast(13)).toMatchObject({ tier: 3 });
+    expect(fast(25)).toMatchObject({ tier: 0 });
+    const top = topBadges([
+      { id: 'butcher', earned: true, tier: 1, value: 26, bar: 25 },
+      { id: 'rapier', earned: false, tier: 0, value: 0, bar: 1 },
+      { id: 'loyalist', earned: true, tier: 3, value: 90, bar: 60 },
+    ]);
+    expect(top.map((b) => b.id)).toEqual(['loyalist', 'butcher']);
   });
 });

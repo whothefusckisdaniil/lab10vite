@@ -123,10 +123,32 @@ describe('wrapped jokes', () => {
   });
 
   it('picks by threshold and seed, fills the value, stays the same for the same player', () => {
+    const { ru } = jokeTables();
     const a = quip('ru', 'deaths', 3500, 42);
-    expect(['В таверне для тебя держат отдельный столик.', 'Ты знаешь экран смерти лучше, чем рабочий стол.']).toContain(a);
+    expect(ru.deaths.find(([min]) => min === 3000)?.[1]).toContain(a);
     expect(quip('ru', 'deaths', 3500, 42)).toBe(a);
-    expect(quip('en', 'marathon', 12, 7, { v: '12' })).toMatch(/12|shift/);
-    expect(quip('ru', 'night', 0, 1, { v: '04:17' })).toMatch(/04:17|Сон/);
+    expect(quip('en', 'marathon', 12, 7, { v: '12' })).not.toContain('{');
+    const night = new Set(Array.from({ length: 10 }, (_, seed) => quip('ru', 'night', 0, seed, { v: '04:17' })));
+    expect(night.size).toBeGreaterThan(3);
+    expect([...night].some((t) => t?.includes('04:17'))).toBe(true);
+  });
+
+  it('every caption fills all of its placeholders and has the same ones in both languages', () => {
+    const { ru, en } = jokeTables();
+    const names = (t: string) => [...t.matchAll(/\{(\w+)[|}]/g)].map((m) => m[1]);
+    for (const k of Object.keys(ru) as (keyof typeof ru)[]) {
+      ru[k].forEach(([min, variants], i) => {
+        expect(variants.length).toBeGreaterThanOrEqual(3);
+        expect(en[k][i][1].length).toBeGreaterThanOrEqual(3);
+        for (const lang of ['ru', 'en'] as const) {
+          for (let seed = 0; seed < 12; seed++) {
+            const text = quip(lang, k, min, seed, { v: '7', f: '3' }, { v: 7, f: 3 });
+            expect(text, `${lang} ${k} ${min}`).not.toMatch(/[{}]/);
+          }
+        }
+        const allowed = new Set(['v', 'f']);
+        for (const t of [...variants, ...en[k][i][1]]) for (const n of names(t)) expect(allowed.has(n)).toBe(true);
+      });
+    }
   });
 });
