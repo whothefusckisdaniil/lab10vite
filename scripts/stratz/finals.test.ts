@@ -47,6 +47,22 @@ describe('finals: what winners end the game with', () => {
     expect(summarizeFinals(8, other, meta)).toBeNull();
   });
 
+  it('counts how often two items built from one intermediate are held together (a second Yasha)', () => {
+    const m = new Map<number, { key: string; cost: number; qual?: string; components?: string[] }>([
+      [170, { key: 'yasha', cost: 2050, components: ['blade_of_alacrity', 'band_of_elvenskin'] }],
+      [147, { key: 'manta', cost: 4650, components: ['yasha', 'ultimate_orb'] }],
+      [154, { key: 'sange_and_yasha', cost: 4100, components: ['sange', 'yasha'] }],
+      [116, { key: 'black_king_bar', cost: 4050, components: ['ogre_axe', 'mithril_hammer'] }],
+      [1, { key: 'blink', cost: 2250 }],
+    ]);
+    // 10 games with both, 20 Manta alone, 10 BKB + Blink (no shared recipe item: not a pair)
+    const games = [...Array.from({ length: 10 }, () => [147, 154]), ...Array.from({ length: 20 }, () => [147]), ...Array.from({ length: 10 }, () => [116, 1])];
+    const f = summarizeFinals(8, response(games), m);
+    expect(f?.pairs).toEqual([[147, 154, 0.25]]);
+    // no pairs at all: the field is left out
+    expect(summarizeFinals(8, response(Array.from({ length: 40 }, () => [147, 116])), m)).not.toHaveProperty('pairs');
+  });
+
   it('a failed request leaves only that position out', async () => {
     const ids = Array.from({ length: 40 }, (_, i) => ({ matchId: i + 1 }));
     const logs: string[] = [];

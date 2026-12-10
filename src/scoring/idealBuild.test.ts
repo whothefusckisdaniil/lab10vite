@@ -390,4 +390,20 @@ describe('what winners end with (final inventories)', () => {
     expect(keys([vessel])).toContain('spirit_vessel');
     expect(keys([vessel])).not.toContain('essence_distiller');
   });
+
+  it('two items from one intermediate both stay when winners hold them together (a second Yasha)', () => {
+    const items: Record<number, [string, string, string[]?]> = { ...ITEMS, 154: ['sange_and_yasha', 'Sange and Yasha', ['sange', 'yasha']] };
+    const of = (id: number) => items[id];
+    const build = { ...BUILD, items: [...BUILD.items, [154, 0.5, 24, 52]] } as unknown as Build;
+    const keys = (pairs?: [number, number, number][]) =>
+      idealBuild(build, of, [], [], () => 3000, { n: 150, items: [[147, 0.8], [154, 0.45]], ...(pairs ? { pairs } : {}) }).slots.map((s) => s.key);
+    // no data on pairs (or rarely together): alternatives, the stronger stays
+    expect(keys().filter((k) => k === 'manta' || k === 'sange_and_yasha')).toHaveLength(1);
+    expect(keys([[147, 154, 0.04]]).filter((k) => k === 'manta' || k === 'sange_and_yasha')).toHaveLength(1);
+    // winners hold both in 35% of games: both are slots
+    expect(keys([[147, 154, 0.35]])).toEqual(expect.arrayContaining(['manta', 'sange_and_yasha']));
+    // a rarer item mostly held together with the other: both too
+    const rare = idealBuild(build, of, [], [], () => 3000, { n: 150, items: [[147, 0.8], [154, 0.08]], pairs: [[147, 154, 0.06]] });
+    expect(rare.slots.map((s) => s.key)).toEqual(expect.arrayContaining(['manta', 'sange_and_yasha']));
+  });
 });

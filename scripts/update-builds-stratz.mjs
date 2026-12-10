@@ -5,7 +5,7 @@
  *   public/builds/index.json      window, patch, names/keys of every item and
  *                                 ability the builds reference (EN + RU)
  *   public/builds/<heroId>.json   { heroId, positions: { pos: { ALL | bracket: Build } },
- *                                   final?: { pos: { n, items: [itemId, share][] } } }
+ *                                   final?: { pos: { n, items: [itemId, share][], pairs?: [idA, idB, share][] } } }
  *                                 final = what winners hold at the end (stratz/finals.mjs)
  *   public/builds/norms/<rank>.json  averages at minutes 10–50 per hero,
  *                                 position and rank (scripts/stratz/norms.mjs),
@@ -230,7 +230,7 @@ async function main() {
     getJson(`${OPEN_DOTA}/constants/hero_abilities`),
     getJson(`${OPEN_DOTA}/constants/ability_ids`),
   ]);
-  const itemMeta = new Map(Object.entries(odItems).map(([key, v]) => [v.id, { key, name: v.dname, cost: v.cost, qual: v.qual }]));
+  const itemMeta = new Map(Object.entries(odItems).map(([key, v]) => [v.id, { key, name: v.dname, cost: v.cost, qual: v.qual, components: Array.isArray(v.components) ? v.components.filter((c) => typeof c === 'string') : [] }]));
   const abilityIdByName = abilityIdMap(abilityIds);
 
   const transport = new StratzTransport(loadToken());

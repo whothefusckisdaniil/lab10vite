@@ -213,6 +213,8 @@ export interface HeroBuilds {
 export interface FinalInventory {
   n: number;
   items: [itemId: number, share: number][];
+  /** Two items built from one intermediate, held together (Manta + Sange and Yasha): share of the n games. */
+  pairs?: [itemA: number, itemB: number, share: number][];
 }
 export interface BuildIndex {
   generatedAt: string;

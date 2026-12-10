@@ -20,7 +20,26 @@ export const FINALS = {
   minMatches: 30,
   /** Items held in fewer of the games are not stored. */
   minShare: 0.03,
+  /** Pairs held together in fewer of the games are not stored. */
+  pairMinShare: 0.02,
 };
+
+/**
+ * Two items built from the same intermediate (Manta and Sange and Yasha both
+ * need a Yasha; Spirit Vessel and Essence Distiller an Urn): `itemMeta` id →
+ * { key, components? }. The intermediate is an item with a recipe of its own.
+ */
+export function shareIntermediate(a, b, itemMeta) {
+  const byKey = keyIndex(itemMeta);
+  const ca = itemMeta.get(a)?.components ?? [];
+  const cb = new Set(itemMeta.get(b)?.components ?? []);
+  return ca.some((c) => cb.has(c) && (byKey.get(c)?.components ?? []).length > 0);
+}
+const KEYS = new WeakMap();
+function keyIndex(itemMeta) {
+  if (!KEYS.has(itemMeta)) KEYS.set(itemMeta, new Map([...itemMeta.values()].map((m) => [m.key, m])));
+  return KEYS.get(itemMeta);
+}
 
 const POSITION = (p) => `POSITION_${p}`;
 
@@ -47,24 +66,32 @@ export function inventoriesQuery(matchIds) {
 }
 
 /**
- * The hero's final inventories in these matches → { n, items: [itemId, share][] }
- * (share of the games the item is in the six main slots, most held first), or
+ * The hero's final inventories in these matches → { n, items: [itemId, share][],
+ * pairs: [itemA, itemB, share][] } (share of the games the item is in the six
+ * main slots, most held first; pairs: two items built from one intermediate
+ * held together — Manta with Sange and Yasha means a second Yasha), or
  * null when there are too few. Consumables and free items (Aegis, cheese) do
  * not count; an item twice in one inventory counts once.
  */
 export function summarizeFinals(heroId, response, itemMeta) {
   const matches = Object.values(response?.data ?? {}).filter(Boolean);
   const held = new Map();
+  const pairs = new Map();
   let n = 0;
   for (const m of matches) {
     const p = (m.players ?? []).find((x) => x?.heroId === heroId);
     if (!p) continue;
     n += 1;
     const ids = new Set([p.item0Id, p.item1Id, p.item2Id, p.item3Id, p.item4Id, p.item5Id].filter((id) => id > 0));
-    for (const id of ids) {
+    const kept = [...ids].filter((id) => {
       const meta = itemMeta.get(id);
-      if (!meta || String(meta.qual ?? '').includes('consumable') || !(meta.cost > 0)) continue;
-      held.set(id, (held.get(id) ?? 0) + 1);
+      return meta && !String(meta.qual ?? '').includes('consumable') && meta.cost > 0;
+    }).sort((a, b) => a - b);
+    for (const id of kept) held.set(id, (held.get(id) ?? 0) + 1);
+    for (let i = 0; i < kept.length; i++) for (let j = i + 1; j < kept.length; j++) {
+      if (!shareIntermediate(kept[i], kept[j], itemMeta)) continue;
+      const k = `${kept[i]},${kept[j]}`;
+      pairs.set(k, (pairs.get(k) ?? 0) + 1);
     }
   }
   if (n < FINALS.minMatches) return null;
@@ -72,7 +99,11 @@ export function summarizeFinals(heroId, response, itemMeta) {
     .map(([id, c]) => [id, Math.round((c / n) * 1000) / 1000])
     .filter(([, s]) => s >= FINALS.minShare)
     .sort((a, b) => b[1] - a[1] || a[0] - b[0]);
-  return { n, items };
+  const together = [...pairs]
+    .map(([k, c]) => [...k.split(',').map(Number), Math.round((c / n) * 1000) / 1000])
+    .filter(([, , s]) => s >= FINALS.pairMinShare)
+    .sort((a, b) => b[2] - a[2] || a[0] - b[0] || a[1] - b[1]);
+  return together.length ? { n, items, pairs: together } : { n, items };
 }
 
 /**

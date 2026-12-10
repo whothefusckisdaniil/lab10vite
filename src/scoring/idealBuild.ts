@@ -20,7 +20,9 @@ import { itemHasRole } from '../data/itemTags';
  * → Manta, Perseverance → Battle Fury, Crystalys → Daedalus): a component
  * leaves the list when its upgrade is bought in at least half as many games.
  * Two upgrades of the same intermediate (Hurricane Pike and Hydra's Breath
- * both need Dragon Lance) are alternatives: only the more popular one stays.
+ * both need Dragon Lance) are alternatives: only the more popular one stays —
+ * unless winners hold both (FinalInventory.pairs): in ≥ 10% of games, or the
+ * rarer one mostly together with the other.
  * So are the farming items (Radiance / Maelstrom-Mjollnir / Battle Fury) —
  * see FARM_ALTERNATIVES.
  * Aghanim's Shard / Blessing and boots do not take a slot; the shard is
@@ -73,7 +75,7 @@ export interface IdealBuild {
   shard: { id: number; pct: number; minute: number } | null;
 }
 
-export const IDEAL = { finalMinGames: 50, finalNewMinPct: 0.1, finalUpgradeMinPct: 0.1, finalUpgradeMinutes: 4, effectPrior: 2000, effectCap: 10, effectScale: 20, slots: 6, corePct: 0.35, solidCorePct: 0.5, laningMinute: 12, laningCost: 1000, earlyMinPct: 0.2, earlyMax: 3, draftSlots: 3, teamSlots: 2, teamMinPct: 0.05, upgradeRatio: 0.5, shardMinPct: 0.1, onDemandMinPct: 0.05 } as const;
+export const IDEAL = { finalMinGames: 50, finalNewMinPct: 0.1, finalUpgradeMinPct: 0.1, finalUpgradeMinutes: 4, effectPrior: 2000, effectCap: 10, effectScale: 20, slots: 6, corePct: 0.35, solidCorePct: 0.5, laningMinute: 12, laningCost: 1000, earlyMinPct: 0.2, earlyMax: 3, draftSlots: 3, teamSlots: 2, teamMinPct: 0.05, upgradeRatio: 0.5, shardMinPct: 0.1, onDemandMinPct: 0.05, togetherMinPct: 0.1, togetherRarePct: 0.04, togetherRareShare: 0.5 } as const;
 
 /** Bought for the early game and usually sold or replaced once the core is done. */
 export const TRANSITIONAL = new Set([
@@ -242,8 +244,18 @@ export function idealBuild(
   const known = [...build.start, ...build.items, ...build.boots, ...fromFinals].map((x) => x[0]);
   const recipeKeys = new Set(known.filter((id) => comps(id).some(Boolean) && !PARTS.has(key(id))).map(key));
   const intermediate = (c: string) => boughtKeys.has(c) || recipeKeys.has(c);
+  // …unless winners do hold both (Manta with Sange and Yasha: a second Yasha
+  // is bought): then each is an item of its own.
+  const together = new Map((heldMap ? final?.pairs ?? [] : []).flatMap(([a, b, sh]) => [[`${a},${b}`, sh], [`${b},${a}`, sh]]));
+  // Both: in ≥ 10% of games (Chen: Vladmir's with Arcane Boots 13%), or a
+  // rarer item that is mostly held with the other (Dawnbreaker: Abyssal 11%,
+  // 10% of games with Harpoon too).
+  const heldTogether = (a: number, b: number) => {
+    const t = together.get(`${a},${b}`) ?? 0;
+    return t >= IDEAL.togetherMinPct || (t >= IDEAL.togetherRarePct && t >= IDEAL.togetherRareShare * Math.min(held(a), held(b)));
+  };
   /** Both are built from the same intermediate: one of them, not both. */
-  const rivals = (a: number, b: number) => a !== b && comps(a).some((c) => intermediate(c) && comps(b).includes(c));
+  const rivals = (a: number, b: number) => a !== b && comps(a).some((c) => intermediate(c) && comps(b).includes(c)) && !heldTogether(a, b);
   // Alternative upgrades of one intermediate (Dragon Lance → Hurricane Pike
   // OR Hydra's Breath) need it twice to have both: keep the stronger one —
   // popularity nudged by the effect (effectFactor).
