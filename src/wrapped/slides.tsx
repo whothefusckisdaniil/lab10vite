@@ -5,6 +5,7 @@ import { langPath } from '../i18n';
 import type { WrappedData } from './api';
 import type { RecordKind, Slide } from './story';
 import { WRAPPED_CONFIG } from './stats';
+import { HeroRender } from './HeroRender';
 import { rankName, type Fmt } from './strings';
 import { quip, type JokeFamily } from './jokes';
 import { Badges, Clock, Damage, Economy, HeroFacts, Items, Kda, Marathon, Moments, Months, Pool, QuizHero, QuizMore, Squad, Typical } from './slides2';
@@ -155,7 +156,7 @@ function Main({ s, c }: { s: Extract<Slide, { kind: 'main' }>; c: SlideCtx }) {
     <div className="wr-inner wr-center">
       <Backdrop hero={hero} />
       <Kicker tag={c.tag}>{fmt.t('main.kicker')}</Kicker>
-      <HeroArt hero={hero} delay={150} alt={hero?.name} />
+      <HeroRender hero={hero} delay={150} alt={hero?.name} />
       <h2 className="wr-title wr-a" style={d(600)}>{hero?.name ?? `#${s.hero.heroId}`}</h2>
       <p className="wr-sub wr-a" style={d(750)}>{lead}</p>
       {s.top.length > 1 && (
@@ -220,7 +221,7 @@ function Best({ s, c }: { s: Extract<Slide, { kind: 'best' }>; c: SlideCtx }) {
     <div className="wr-inner wr-center">
       <Backdrop hero={hero} />
       <Kicker tag={c.tag}>{fmt.t('best.kicker')}</Kicker>
-      <HeroArt hero={hero} delay={150} alt={hero?.name} />
+      <HeroRender hero={hero} delay={150} alt={hero?.name} />
       <h2 className="wr-title wr-a" style={d(600)}>{hero?.name ?? `#${s.hero.heroId}`}</h2>
       {s.hero.winrate != null && <div className="wr-big wr-a" style={{ fontSize: 'clamp(56px,16vw,120px)', ...d(750) }}><CountUp value={s.hero.winrate} format={(n) => `${fmt.pct(n)}%`} delay={750} instant={instant} /></div>}
       <p className="wr-sub wr-a" style={d(900)}>{fmt.t('best.lead', { wr: fmt.pct(s.hero.winrate ?? 0), n: fmt.int(s.hero.matches) }, { n: s.hero.matches })}</p>

@@ -12,6 +12,7 @@ import { resolveTimeZone } from './stats';
 import { buildStory, type Story } from './story';
 import { makeFmt, type Fmt } from './strings';
 import { archetypeWhy, reducedMotion, SlideView, type SlideCtx } from './slides';
+import { preloadHeroRender } from './HeroRender';
 import { createWrappedMusic, type WrappedMusic } from './music';
 import { renderWrappedPoster } from './poster';
 import { WRAPPED_SEASON, WRAPPED_YEAR, wrappedAccess, wrappedPath, wrappedSeason } from './entry';
@@ -491,6 +492,13 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
     if (index === n - 1) trackOnce(data.key, 'wrapped_completed', { mode: data.stats.mode, slides: n });
     const t = window.setTimeout(() => setAnimating(false), 2200);
     return () => window.clearTimeout(t);
+  }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the animated hero renders are a few MB: start the next two slides' clips early
+  useEffect(() => {
+    for (const s of slides.slice(index + 1, index + 3)) {
+      if (s.kind === 'main' || s.kind === 'best') preloadHeroRender(heroById.get(s.hero.heroId));
+    }
   }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // keyboard
