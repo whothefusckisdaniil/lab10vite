@@ -16,5 +16,5 @@ export async function GET(): Promise<Response> {
       storage = res.ok && ((await res.json()) as { result?: unknown }).result === 'PONG';
     } catch { storage = false; }
   }
-  return json({ session, storageConfigured: !!(url && token), storage, siteUrl: env.siteUrl() });
+  return json({ session, storageConfigured: !!(url && token), storage, stratz: env.stratzToken().length > 0, siteUrl: env.siteUrl() });
 }

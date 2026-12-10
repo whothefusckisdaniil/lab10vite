@@ -1,5 +1,6 @@
 import { get, PlayerError, type PlayerErrorKind } from '../player/api';
 import { WRAPPED_YEAR, wrappedSeason } from './entry';
+import { loadFullHistory, type HistoryEvent, type HistoryStatus } from './history';
 import { resolveTimeZone, wrappedStats, type WrappedMode, yearPeriod, type WrappedMatchRow, type WrappedRatingRow, type WrappedStats } from './stats';
 
 /**
@@ -16,6 +17,12 @@ import { resolveTimeZone, wrappedStats, type WrappedMode, yearPeriod, type Wrapp
  *             players of each match, so teammates, rivals and enemy heroes are
  *             counted for the exact period — /peers and /heroes (relative
  *             `date` windows) are not needed.
+ *   optional  /api/wrapped-history (ours → STRATZ) the full year, page by page:
+ *             OpenDota only has what it saw while tracking the player (its
+ *             refresh brings back just the last ~500 matches), STRATZ has
+ *             every public match. Merged by match id, the fuller row wins
+ *             (a parsed OpenDota row over everything). Skipped for a hidden
+ *             profile; while our server is busy the page waits in line.
  *   optional  /players/{id}/ratings                rank points, cut by timestamp
  *   optional  /players/{x}                         names of the teammate / rival shown (≤ 3)
  *
@@ -34,8 +41,8 @@ import { resolveTimeZone, wrappedStats, type WrappedMode, yearPeriod, type Wrapp
 
 const STORE_KEY = 'lp.wrapped';
 const STORE_MAX = 9; // three per player (all, normal, Turbo)
-/** Bump when the stored shape changes. */
-const STORE_VERSION = 3;
+/** Bump when the stored shape changes. 4: full history (copies from OpenDota alone were often short). */
+const STORE_VERSION = 4;
 export const WRAPPED_TTL_MS = 6 * 3600 * 1000;
 export const WRAPPED_RAW_TTL_MS = 30 * 60 * 1000;
 /** UTC+14 is the earliest New Year: the request starts that much before 1 January UTC. */
@@ -71,12 +78,18 @@ export interface WrappedLoadInput {
   fresh?: boolean;
   /** Milliseconds; tests. */
   now?: number;
-  /** What the loader is doing right now — for an honest loading screen (no percentages). */
+  /** What the loader is doing right now — for an honest loading screen. */
   onStep?: (step: WrappedStep) => void;
+  /** Full-history progress and the place in line (step `history`). */
+  onHistory?: (e: HistoryEvent) => void;
+  /** Aborted = stop waiting for the full history, show what there is. */
+  signal?: AbortSignal;
+  /** The other modes of the same load: take the rows in memory as they are (even a short year). */
+  reuseRaw?: boolean;
 }
 
-/** `request`: profile + matches + rank asked; `compute`: counting; `people`: names of teammates. */
-export type WrappedStep = 'request' | 'compute' | 'people';
+/** `request`: profile + OpenDota matches + rank; `history`: the full year; `compute`: counting; `people`: names of teammates. */
+export type WrappedStep = 'request' | 'history' | 'compute' | 'people';
 
 export interface WrappedPerson { name: string | null; avatar: string | null }
 
@@ -90,8 +103,10 @@ export interface WrappedData {
   people: Record<number, WrappedPerson>;
   source: {
     fetchedAt: number;
-    /** Rows /matches returned (all modes, before any filter). */
+    /** Rows /matches and the full history returned (all modes, before any filter). */
     received: number;
+    /** The full history (STRATZ): `full` = the whole year is there. */
+    history: HistoryStatus;
     /** The relative window asked for: `date` days back from `now`, unix seconds. */
     request: { days: number; from: number; to: number };
     /** The time span of the rows that came back; null without rows. */
@@ -131,6 +146,7 @@ interface Raw {
   profile: RawProfile;
   ratings: WrappedRatingRow[] | null;
   ratingsStatus: EndpointStatus;
+  history: HistoryStatus;
 }
 
 const rawMem = new Map<string, Raw>();
@@ -183,10 +199,14 @@ export function wrappedCopyCurrent(fetchedAt: number, now: number, periodEndMs: 
   return now - fetchedAt < ttl && !(fetchedAt < periodEndMs && now >= periodEndMs);
 }
 
-async function loadRaw(accountId: number, year: number, now: number, fresh: boolean, periodEndMs: number): Promise<Raw> {
+interface RawOptions { onStep?: (s: WrappedStep) => void; onHistory?: (e: HistoryEvent) => void; signal?: AbortSignal; reuse?: boolean }
+/** A copy with the whole year (or all there can be): a new load may reuse it. */
+const complete = (h: HistoryStatus) => h === 'full' || h === 'hidden' || h === 'unavailable';
+
+async function loadRaw(accountId: number, year: number, now: number, fresh: boolean, periodEndMs: number, opt: RawOptions = {}): Promise<Raw> {
   const key = `${accountId}:${year}`;
   const hit = rawMem.get(key);
-  if (hit && !fresh && wrappedCopyCurrent(hit.fetchedAt, now, periodEndMs, WRAPPED_RAW_TTL_MS)) return hit;
+  if (hit && !fresh && wrappedCopyCurrent(hit.fetchedAt, now, periodEndMs, WRAPPED_RAW_TTL_MS) && (opt.reuse || complete(hit.history))) return hit;
   const running = rawInflight.get(key);
   if (running && !fresh) return running;
 
@@ -207,8 +227,26 @@ async function loadRaw(accountId: number, year: number, now: number, fresh: bool
     const p = profile as RawProfile | null;
     if (!p || typeof p !== 'object' || !p.profile || typeof p.profile !== 'object') throw new WrappedError('notFound');
     if (!Array.isArray(rows)) throw new WrappedError('badResponse');
+    // the full year where OpenDota has holes (not for a profile that hides its matches)
+    let history: HistoryStatus = 'hidden';
+    let more: WrappedMatchRow[] = [];
+    if (!p.profile.fh_unavailable) {
+      opt.onStep?.('history');
+      const full = await loadFullHistory({
+        accountId,
+        from: Date.UTC(year, 0, 1) / 1000 - EARLIEST_ZONE_S,
+        to: Date.UTC(year + 1, 0, 1) / 1000 + 12 * 3600,
+        nowSec: now / 1000,
+        onEvent: opt.onHistory,
+        signal: opt.signal,
+      });
+      history = full.status;
+      more = full.rows;
+    }
     const [ratings, ratingsStatus] = await ratingsJob;
-    const raw: Raw = { fetchedAt: now, rows: rows as WrappedMatchRow[], received: rows.length, days, profile: p, ratings, ratingsStatus };
+    const all = [...(rows as WrappedMatchRow[]), ...more];
+    const raw: Raw = { fetchedAt: now, rows: all, received: all.length, days, profile: p, ratings, ratingsStatus, history };
+    // a short year serves the other modes of this load only; the next load tries the whole year again
     rawMem.set(key, raw);
     return raw;
   })();
@@ -261,7 +299,7 @@ export async function loadWrappedData(input: WrappedLoadInput): Promise<WrappedD
   let raw: Raw;
   try {
     input.onStep?.('request');
-    raw = await loadRaw(accountId, year, now, !!input.fresh, periodEndMs);
+    raw = await loadRaw(accountId, year, now, !!input.fresh, periodEndMs, { onStep: input.onStep, onHistory: input.onHistory, signal: input.signal, reuse: input.reuseRaw });
   } catch (e) {
     const kind = kindOf(e);
     if (stored && kind !== 'notFound') return { ...stored, stale: true };
@@ -274,6 +312,10 @@ export async function loadWrappedData(input: WrappedLoadInput): Promise<WrappedD
     accountId,
     profile: { hidden },
     matches: raw.rows,
+    // the full year was asked for and not all came (failed, or the viewer did
+    // not wait): months may be missing, streaks and the like are not "verified".
+    // No history server at all (`unavailable`) = OpenDota alone, as before.
+    historyIncomplete: !complete(raw.history),
     // rank tiers are for normal ranked games only
     ratings: mode === 'normal' ? raw.ratings : null,
     year,
@@ -309,6 +351,7 @@ export async function loadWrappedData(input: WrappedLoadInput): Promise<WrappedD
     source: {
       fetchedAt: raw.fetchedAt,
       received: raw.received,
+      history: raw.history,
       request: { days: raw.days, from: askedAt - raw.days * DAY, to: askedAt },
       sample: first <= last ? { first, last } : null,
       endpoints: {
@@ -320,7 +363,8 @@ export async function loadWrappedData(input: WrappedLoadInput): Promise<WrappedD
     },
     stale: false,
   };
-  writeStore(data);
+  // a short year is not saved for 6 hours: the next visit tries the full one
+  if (complete(raw.history)) writeStore(data);
   return data;
 }
 
@@ -338,7 +382,7 @@ export interface WrappedYear {
  */
 export async function loadWrappedYear(input: Omit<WrappedLoadInput, 'mode'>): Promise<WrappedYear> {
   const all = await loadWrappedData({ ...input, mode: 'all' });
-  const rest = { ...input, fresh: false, onStep: undefined };
+  const rest = { ...input, fresh: false, onStep: undefined, onHistory: undefined, reuseRaw: true };
   const [normal, turbo] = await Promise.all([loadWrappedData({ ...rest, mode: 'normal' }), loadWrappedData({ ...rest, mode: 'turbo' })]);
   return { all, normal, turbo };
 }

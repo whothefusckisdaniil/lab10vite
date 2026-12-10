@@ -227,6 +227,13 @@
 li[data-s='active'] .wr-dot { background: var(--wr-gold); box-shadow: 0 0 0 0 rgba(255,180,58,.6); animation: wr-ping 1.4s infinite; }
 li[data-s='done'] .wr-dot { background: var(--wr-pos); }
 @keyframes wr-ping { 70% { box-shadow: 0 0 0 10px rgba(255,180,58,0); } 100% { box-shadow: 0 0 0 0 rgba(255,180,58,0); } }
+.wr-load { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.wr-load-pct { font-size: clamp(34px, 9vw, 52px); font-weight: 800; line-height: 1; color: var(--wr-gold-hi); text-shadow: 0 0 30px rgba(255,180,58,.45); }
+.wr-load-bar { position: relative; width: 100%; max-width: 420px; height: 8px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+.wr-load-bar > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, var(--wr-amber), var(--wr-gold) 60%, var(--wr-gold-hi)); transition: width .6s ease; overflow: hidden; }
+.wr-load-bar > span::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform: translateX(-100%); animation: wr-shine 1.6s ease-in-out infinite; }
+.wr-queue { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.wr-queue strong { font-size: 15px; }
 .wr-mark { width: 84px; height: 84px; animation: wr-float 3s ease-in-out infinite; filter: drop-shadow(0 0 30px rgba(255,180,58,.6)); }
 @keyframes wr-float { 50% { transform: translateY(-8px) rotate(4deg); } }
 .wr-banner { width: 100%; border-radius: 14px; padding: 10px 14px; font-size: 13px; line-height: 1.45; border: 1px solid rgba(255,180,58,.35); background: rgba(255,180,58,.08); color: var(--wr-ink); }
@@ -245,7 +252,7 @@ li[data-s='done'] .wr-dot { background: var(--wr-pos); }
 .wr-skip .wr-a, .wr-skip .wr-pop, .wr-skip .wr-grow, .wr-skip .wr-growx, .wr-skip.wr-slide, .wr-skip .wr-badge::after { animation-duration: 1ms !important; animation-delay: 0ms !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .wr-slide, .wr-a, .wr-pop, .wr-grow, .wr-growx, .wr-badge::after, .wr-mark, .wr-seg::after, .wr-glow { animation: none !important; transition: none !important; }
+  .wr-slide, .wr-a, .wr-pop, .wr-grow, .wr-growx, .wr-badge::after, .wr-mark, .wr-seg::after, .wr-glow, .wr-load-bar > span, .wr-load-bar > span::after { animation: none !important; transition: none !important; }
   .wr-ember { display: none; }
 }
 

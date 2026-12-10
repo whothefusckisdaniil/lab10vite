@@ -29,7 +29,7 @@ function data(matches: WrappedMatchRow[], over: Partial<WrappedInput> = {}, peop
   const stats = wrappedStats({ accountId: ME, matches, year: 2026, timeZone: 'UTC', now: at(11, 31, 23), ...over });
   return {
     v: 1, key: `${ME}:2026:UTC:${stats.mode}`, stats, player: { accountId: ME, name: 'Player', avatar: null, rankTier: 54, hidden: false }, people,
-    source: { fetchedAt: 0, received: matches.length, request: { days: 1, from: 0, to: 0 }, sample: null, endpoints: { profile: 'ok', matches: 'ok', ratings: 'ok', people: 'skipped' } },
+    source: { fetchedAt: 0, received: matches.length, history: 'full', request: { days: 1, from: 0, to: 0 }, sample: null, endpoints: { profile: 'ok', matches: 'ok', ratings: 'ok', people: 'skipped' } },
     stale: false,
   };
 }

@@ -29,7 +29,7 @@ const VOLUME_KEY = 'lp.wrapped.volume';
 type Phase =
   | { kind: 'closed' }
   | { kind: 'entry' }
-  | { kind: 'loading'; id: number; step: WrappedStep }
+  | { kind: 'loading'; id: number; step: WrappedStep; share?: number; found?: number; queue?: number | null }
   | { kind: 'error'; id: number; error: WrappedErrorKind }
   | { kind: 'ready'; year: WrappedYear; story: Story; heroById: Map<number, Hero>; items: ItemNames };
 
@@ -133,6 +133,8 @@ export default function WrappedPage({ from, preview = false, onExit }: { from: '
   const [volume, setVolume] = useState(() => Number(pref(VOLUME_KEY, '0.6')) || 0.6);
   const music = useRef<WrappedMusic | null>(null);
   const run = useRef(0);
+  /** The running load's full-history wait: a new load (another player) stops it. */
+  const skip = useRef<AbortController | null>(null);
 
   // the page: its title, no indexing, no scrolling behind it
   useEffect(() => {
@@ -174,11 +176,21 @@ export default function WrappedPage({ from, preview = false, onExit }: { from: '
 
   const load = useCallback(async (id: number, fresh = false) => {
     const token = ++run.current;
+    skip.current?.abort();
+    const ctl = new AbortController();
+    skip.current = ctl;
     writeUrl(id);
     setPhase({ kind: 'loading', id, step: 'request' });
+    const update = (next: Partial<Extract<Phase, { kind: 'loading' }>>) => {
+      if (run.current === token) setPhase((p) => (p.kind === 'loading' ? { ...p, ...next } : p));
+    };
     try {
       const [data, ds, items] = await Promise.all([
-        loadWrappedYear({ accountId: id, year, timeZone, fresh, onStep: (step) => { if (run.current === token) setPhase({ kind: 'loading', id, step }); } }),
+        loadWrappedYear({
+          accountId: id, year, timeZone, fresh, signal: ctl.signal,
+          onStep: (step) => update({ step, queue: null }),
+          onHistory: (e) => update(e.kind === 'queue' ? { queue: e.position } : { queue: null, share: e.share, found: e.loaded }),
+        }),
         loadDataset(),
         loadItemNames().catch((): ItemNames => new Map()),
       ]);
@@ -207,7 +219,7 @@ export default function WrappedPage({ from, preview = false, onExit }: { from: '
   } else if (phase.kind === 'entry') {
     body = <Entry fmt={fmt} year={year} me={me} musicOn={musicOn} onMusic={toggleMusic} onPick={(id) => void load(id)} onExit={exit} />;
   } else if (phase.kind === 'loading') {
-    body = <Loading fmt={fmt} year={year} step={phase.step} />;
+    body = <Loading fmt={fmt} year={year} step={phase.step} share={phase.share ?? 0} found={phase.found ?? null} queue={phase.queue ?? null} />;
   } else if (phase.kind === 'error') {
     body = <ErrorView fmt={fmt} kind={phase.error} onRetry={() => void load(phase.id)} onOther={toEntry} />;
   } else if (phase.story.slides.length === 0) {
@@ -328,16 +340,25 @@ function Entry({ fmt, year, me, musicOn, onMusic, onPick, onExit }: {
 
 /* ───────────── loading, errors, empty ───────────── */
 
-function Loading({ fmt, year, step }: { fmt: Fmt; year: number; step: WrappedStep }) {
+/** Overall progress: the profile, then the year's matches (most of the wait), then counting. */
+export function loadPercent(step: WrappedStep, share: number): number {
+  if (step === 'request') return 4;
+  if (step === 'history') return Math.round(6 + 86 * Math.max(0, Math.min(1, share)));
+  return step === 'compute' ? 94 : 98;
+}
+
+function Loading({ fmt, year, step, share, found, queue }: { fmt: Fmt; year: number; step: WrappedStep; share: number; found: number | null; queue: number | null }) {
   const [slow, setSlow] = useState(false);
-  useEffect(() => { const t = window.setTimeout(() => setSlow(true), 6000); return () => window.clearTimeout(t); }, []);
-  const order: WrappedStep[] = ['request', 'compute', 'people'];
+  useEffect(() => { const t = window.setTimeout(() => setSlow(true), 8000); return () => window.clearTimeout(t); }, []);
+  const order: WrappedStep[] = ['request', 'history', 'compute', 'people'];
   const at = order.indexOf(step);
   const steps: { k: WrappedStep; text: string }[] = [
-    { k: 'request', text: fmt.t('load.request', { year }) },
+    { k: 'request', text: fmt.t('load.request') },
+    { k: 'history', text: `${fmt.t('load.history', { year })}${found ? ` · ${fmt.t('load.found', { n: found })}` : ''}` },
     { k: 'compute', text: fmt.t('load.compute') },
     { k: 'people', text: fmt.t('load.people') },
   ];
+  const pct = loadPercent(step, share);
   return (
     <div className="wr-slide" style={{ animation: 'none' }}>
       <div className="wr-panel" role="status" aria-live="polite">
@@ -345,12 +366,24 @@ function Loading({ fmt, year, step }: { fmt: Fmt; year: number; step: WrappedSte
           <Mark className="wr-mark" />
           <h1 className="wr-title">{fmt.t('load.title')}</h1>
         </div>
+        <div className="wr-load">
+          <div className="wr-load-pct tnum" aria-hidden="true">{pct}%</div>
+          <div className="wr-load-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={fmt.t('load.title')}>
+            <span style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+        {queue != null ? (
+          <div className="wr-banner wr-queue">
+            <strong>{fmt.t('load.queue.title')}</strong>
+            <span>{fmt.t('load.queue.text', { n: queue })}</span>
+          </div>
+        ) : null}
         <ul className="wr-steps">
           {steps.map((s, i) => (
             <li key={s.k} data-s={i < at ? 'done' : i === at ? 'active' : 'wait'}><span className="wr-dot" />{s.text}</li>
           ))}
         </ul>
-        {slow && step === 'request' && <p className="wr-note" style={{ textAlign: 'center' }}>{fmt.t('load.slow')}</p>}
+        {slow && queue == null && (step === 'request' || step === 'history') && <p className="wr-note" style={{ textAlign: 'center' }}>{fmt.t('load.slow')}</p>}
       </div>
     </div>
   );
@@ -527,7 +560,9 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 640, marginTop: 10 }}>
       {data.stale && <p className="wr-banner">{fmt.t('stale', { date: fmt.date(data.source.fetchedAt / 1000, data.stats.timeZone) })}</p>}
       {data.player.hidden && <p className="wr-banner">{fmt.t('note.hidden')}</p>}
-      {data.stats.completeness.history === 'partial' && <p className="wr-banner">{fmt.t('note.partial')}</p>}
+      {data.source.history === 'skipped' || data.source.history === 'failed'
+        ? <p className="wr-banner">{fmt.t('note.short')}</p>
+        : data.stats.completeness.history === 'partial' && <p className="wr-banner">{fmt.t('note.partial')}</p>}
       <p className="wr-note" style={{ textAlign: 'center' }}>
         {fmt.t('note.source')}
         {data.stats.completeness.periodOngoing && data.stats.completeness.lastMatch ? ` ${fmt.t('note.ongoing', { date: fmt.date(data.stats.completeness.lastMatch, data.stats.timeZone) })}` : ''}

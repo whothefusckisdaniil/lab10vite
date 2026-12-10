@@ -25,7 +25,7 @@ function respond(url: string): Response {
   const key = Object.keys(routes).sort((a, b) => b.length - a.length).find((k) => path === k || path.startsWith(`${k}?`));
   const r = key ? routes[key] : { status: 404, body: {} };
   if (r.throws) throw new TypeError('Failed to fetch');
-  return new Response(r.raw ?? JSON.stringify(r.body ?? null), { status: r.status ?? 200 });
+  return new Response(r.raw ?? JSON.stringify(r.body ?? null), { status: r.status ?? 200, headers: { 'Content-Type': 'application/json' } });
 }
 
 beforeEach(() => {
@@ -37,6 +37,8 @@ beforeEach(() => {
     value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) },
   });
   routes = {
+    // no history server unless a test sets one
+    '/api/wrapped-history': { status: 503, body: { unavailable: true } },
     [`/players/${ME}`]: { body: PROFILE },
     [`/players/${ME}/matches`]: { body: [row(at(0, 10), true), row(at(5, 1), false), row(at(6, 1), true, { game_mode: 23, lobby_type: 0 })] },
     [`/players/${ME}/ratings`]: { body: [{ time: '2025-12-01T00:00:00Z', rank_tier: 45 }, { time: '2026-03-01T00:00:00Z', rank_tier: 52 }] },
@@ -65,7 +67,7 @@ describe('wrapped loader: requests', () => {
 
   it('three requests, no /peers /heroes /totals /counts /wardmap', async () => {
     await load();
-    expect(calls.map((c) => c.split('?')[0]).sort()).toEqual([`/players/${ME}`, `/players/${ME}/matches`, `/players/${ME}/ratings`]);
+    expect(calls.map((c) => c.split('?')[0]).sort()).toEqual(['/api/wrapped-history', `/players/${ME}`, `/players/${ME}/matches`, `/players/${ME}/ratings`]);
   });
 
   it('a future year is refused without a request', async () => {
@@ -223,5 +225,53 @@ describe('wrapped loader: caching', () => {
   it('two loads at once share one request', async () => {
     await Promise.all([load(), load({ mode: 'turbo' })]);
     expect(calls.filter((c) => c.includes('/matches')).length).toBe(1);
+  });
+});
+
+describe('wrapped loader: the full year from the history server', () => {
+  const hist = (rows: Partial<WrappedMatchRow>[], extra: Record<string, unknown> = {}) => ({ body: { rows, full: false, ...extra } });
+
+  it('adds the matches OpenDota is missing; a match both have counts once (the fuller row)', async () => {
+    const od = routes[`/players/${ME}/matches`].body as WrappedMatchRow[];
+    routes['/api/wrapped-history'] = hist([
+      { ...od[0], kills: 99, version: undefined }, // also on OpenDota
+      row(at(2, 3), true), row(at(3, 4), true), row(at(4, 5), false), // OpenDota never saw these
+    ]);
+    const d = await load({ mode: 'all' });
+    expect(d.source.history).toBe('full');
+    expect(d.stats.totals).toMatchObject({ matches: 6, wins: 4, losses: 2 });
+    expect(d.stats.completeness.history).toBe('opendota');
+  });
+
+  it('a hidden profile: the history server is not asked', async () => {
+    routes[`/players/${ME}`] = { body: { ...PROFILE, profile: { ...PROFILE.profile, fh_unavailable: true } } };
+    const d = await load();
+    expect(calls.some((c) => c.startsWith('/api/wrapped-history'))).toBe(false);
+    expect(d.source.history).toBe('hidden');
+  });
+
+  it('stopped before the end: shown with what came, marked partial, not saved — the next load tries again', async () => {
+    routes['/api/wrapped-history'] = { status: 429, body: { queue: 5, retryAfter: 2 } };
+    const ctl = new AbortController();
+    ctl.abort();
+    const d = await load({ signal: ctl.signal });
+    expect(d.source.history).toBe('skipped');
+    expect(d.stats.completeness.history).toBe('partial');
+    expect(store.size).toBe(0);
+    routes['/api/wrapped-history'] = hist([row(at(2, 3), true)]);
+    const again = await load();
+    expect(again.source.history).toBe('full');
+    expect(again.stats.totals.matches).toBe(3);
+  });
+
+  it('progress and the place in line reach the page', async () => {
+    let n = 0;
+    routes['/api/wrapped-history'] = { status: 200, body: { rows: [], full: false } };
+    const steps: string[] = [];
+    const events: unknown[] = [];
+    await load({ onStep: (s) => steps.push(s), onHistory: (e) => { events.push(e); n++; } });
+    expect(steps.slice(0, 2)).toEqual(['request', 'history']);
+    expect(n).toBeGreaterThan(0);
+    expect(events[events.length - 1]).toEqual({ kind: 'progress', share: 1, loaded: 0 });
   });
 });
