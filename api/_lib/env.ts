@@ -10,5 +10,5 @@ export const env = {
   redisUrl: () => process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '',
   redisToken: () => process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '',
   /** STRATZ API token: Wrapped's full match history (api/wrapped-history.ts). Never sent to the browser. */
-  stratzToken: () => (process.env.STRATZ_API_TOKEN ?? '').trim(),
+  stratzToken: () => (process.env.STRATZ_API_TOKEN ?? '').trim().replace(/^Bearer\s+/i, '').replace(/^["']|["']$/g, '').trim(),
 };

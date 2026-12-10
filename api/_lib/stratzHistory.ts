@@ -126,12 +126,20 @@ export async function fetchHistoryPage(token: string, accountId: number, from: n
     return { ok: false, busy: true, error: 'network' };
   }
   if (res.status === 429 || res.status >= 500) return { ok: false, busy: true, error: `http ${res.status}` };
-  if (res.status !== 200) return { ok: false, busy: false, error: `http ${res.status}` };
+  if (res.status !== 200) {
+    // why, without anything secret: Cloudflare's challenge page, a refused token, or the bare status
+    let text = '';
+    try { text = (await res.text()).slice(0, 2000); } catch { /* none */ }
+    const why = /just a moment|cf-chl|challenge-platform|attention required/i.test(text) ? 'cloudflare'
+      : res.status === 401 || /token|unauthori[sz]ed|forbidden/i.test(text) ? 'token' : '';
+    return { ok: false, busy: false, error: `http ${res.status}${why ? ` ${why}` : ''}` };
+  }
   let body: { data?: { player?: { steamAccount?: { isAnonymous?: boolean | null } | null; matches?: (SMatch | null)[] | null } | null }; errors?: { message?: string; extensions?: { code?: string } }[] };
   try { body = await res.json(); } catch { return { ok: false, busy: true, error: 'bad json' }; }
   if (body.errors?.length) {
     const busy = body.errors.every((e) => e?.extensions?.code === 'SERVER_BUSY' || /SERVER_BUSY|rate|limit|capacity|temporarily/i.test(String(e?.message ?? '')));
-    return { ok: false, busy, error: 'graphql' };
+    const code = body.errors.map((e) => e?.extensions?.code).find((c) => typeof c === 'string' && /^[A-Z_]{2,40}$/.test(c));
+    return { ok: false, busy, error: `graphql${code ? ` ${code}` : ''}` };
   }
   const player = body.data?.player;
   if (player?.steamAccount?.isAnonymous) return { ok: true, rows: [], full: false, hidden: true };

@@ -72,7 +72,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const res = await deps.fetchPage(deps.token, accountId, HISTORY_FROM, HISTORY_TO, page);
   if (!res.ok) {
     if (res.busy) return json({ queue: 1, retryAfter: 10 }, 429);
-    return json({ error: 'upstream' }, 502);
+    // the reason is a status / kind only (no token, no response text): it shows in Vercel's logs and here
+    console.error(`wrapped-history: STRATZ ${res.error}`);
+    return json({ error: 'upstream', reason: res.error }, 502);
   }
   const body = res.hidden ? { rows: [], full: false, hidden: true } : { rows: res.rows, full: res.full };
   if (redis) {
