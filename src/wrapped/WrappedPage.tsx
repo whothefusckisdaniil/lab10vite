@@ -29,7 +29,7 @@ const VOLUME_KEY = 'lp.wrapped.volume';
 type Phase =
   | { kind: 'closed' }
   | { kind: 'entry' }
-  | { kind: 'loading'; id: number; step: WrappedStep; share?: number; found?: number; queue?: number | null }
+  | { kind: 'loading'; id: number; step: WrappedStep; share?: number; queue?: number | null }
   | { kind: 'error'; id: number; error: WrappedErrorKind }
   | { kind: 'ready'; year: WrappedYear; story: Story; heroById: Map<number, Hero>; items: ItemNames };
 
@@ -189,7 +189,7 @@ export default function WrappedPage({ from, preview = false, onExit }: { from: '
         loadWrappedYear({
           accountId: id, year, timeZone, fresh, signal: ctl.signal,
           onStep: (step) => update({ step, queue: null }),
-          onHistory: (e) => update(e.kind === 'queue' ? { queue: e.position } : { queue: null, share: e.share, found: e.loaded }),
+          onHistory: (e) => update(e.kind === 'queue' ? { queue: e.position } : { queue: null, share: e.share }),
         }),
         loadDataset(),
         loadItemNames().catch((): ItemNames => new Map()),
@@ -219,7 +219,7 @@ export default function WrappedPage({ from, preview = false, onExit }: { from: '
   } else if (phase.kind === 'entry') {
     body = <Entry fmt={fmt} year={year} me={me} musicOn={musicOn} onMusic={toggleMusic} onPick={(id) => void load(id)} onExit={exit} />;
   } else if (phase.kind === 'loading') {
-    body = <Loading fmt={fmt} year={year} step={phase.step} share={phase.share ?? 0} found={phase.found ?? null} queue={phase.queue ?? null} />;
+    body = <Loading fmt={fmt} year={year} step={phase.step} share={phase.share ?? 0} queue={phase.queue ?? null} />;
   } else if (phase.kind === 'error') {
     body = <ErrorView fmt={fmt} kind={phase.error} onRetry={() => void load(phase.id)} onOther={toEntry} />;
   } else if (phase.story.slides.length === 0) {
@@ -347,14 +347,15 @@ export function loadPercent(step: WrappedStep, share: number): number {
   return step === 'compute' ? 94 : 98;
 }
 
-function Loading({ fmt, year, step, share, found, queue }: { fmt: Fmt; year: number; step: WrappedStep; share: number; found: number | null; queue: number | null }) {
+function Loading({ fmt, year, step, share, queue }: { fmt: Fmt; year: number; step: WrappedStep; share: number; queue: number | null }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => { const t = window.setTimeout(() => setSlow(true), 8000); return () => window.clearTimeout(t); }, []);
   const order: WrappedStep[] = ['request', 'history', 'compute', 'people'];
   const at = order.indexOf(step);
   const steps: { k: WrappedStep; text: string }[] = [
     { k: 'request', text: fmt.t('load.request') },
-    { k: 'history', text: `${fmt.t('load.history', { year })}${found ? ` · ${fmt.t('load.found', { n: found })}` : ''}` },
+    // no running count of matches: the story opens with a guess of that number
+    { k: 'history', text: fmt.t('load.history', { year }) },
     { k: 'compute', text: fmt.t('load.compute') },
     { k: 'people', text: fmt.t('load.people') },
   ];
