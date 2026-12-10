@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { localPortraitUrl } from '../components/HeroPortrait';
 import type { Slide } from './story';
-import { topBadges, type BadgeId } from './story';
+import { topBadges, type Badge, type BadgeId } from './story';
 import type { Moment, Sum } from './extras';
 import { CountUp, d, EnemyCard, Kicker, PersonCard, Quip, type SlideCtx } from './slides';
 import type { WrappedKey } from './strings';
@@ -539,26 +539,48 @@ const BADGE_ICON: Record<BadgeId, string> = {
   speedrun: '⚡', endless: '⏳', rapier: '⚔️', aegis: '🔰', teamPlayer: '🤝', loneWolf: '🐺', turbo: '🚀', fastHands: '⌨️', courierHunter: '🐴',
 };
 
+/** The badge's picture (public/wrapped/badges), its emoji if the file is missing. */
+function BadgeArt({ id }: { id: BadgeId }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) return <span className="ic" aria-hidden="true">{BADGE_ICON[id]}</span>;
+  return <img className="art" src={`/wrapped/badges/${id}.webp`} alt="" width={72} height={72} loading="lazy" decoding="async" onError={() => setBroken(true)} />;
+}
+
 export function Badges({ s, c }: S<'badges'>) {
   const { fmt } = c;
+  const [all, setAll] = useState(false);
   const earned = s.badges.filter((b) => b.earned).length;
   const shown = topBadges(s.badges, Infinity);
+  const locked = s.badges.filter((b) => !b.earned);
+  const card = (b: Badge, cls: string, delay: number) => (
+    <div key={b.id} className={`wr-bdg wr-pop ${cls}`} style={d(delay)}>
+      <BadgeArt id={b.id} />
+      <span className="tier">{fmt.t(b.earned ? (`badge.tier.${b.tier}` as WrappedKey) : 'badge.locked')}</span>
+      <span className="nm">{fmt.t(`badge.${b.id}` as WrappedKey)}</span>
+      <span className="how">{fmt.t(`badge.${b.id}.how` as WrappedKey, { min: fmt.int(b.bar) })}</span>
+    </div>
+  );
+  const after = 450 + Math.min(shown.length, 12) * 70;
   return (
     <div className="wr-inner wr-center">
       <Kicker>{fmt.t('badges.kicker')}</Kicker>
       <h2 className="wr-title wr-a" style={d(120)}>{fmt.t('badges.title', { n: earned, t: s.badges.length })}</h2>
       <p className="wr-note wr-a" style={d(220)}>{fmt.t('badges.sub')}</p>
       <div className="wr-badges">
-        {shown.map((b, i) => (
-          <div key={b.id} className={`wr-bdg wr-pop on t${b.tier}`} style={d(350 + Math.min(i, 12) * 70)}>
-            <span className="ic" aria-hidden="true">{BADGE_ICON[b.id]}</span>
-            <span className="tier">{fmt.t(`badge.tier.${b.tier}` as WrappedKey)}</span>
-            <span className="nm">{fmt.t(`badge.${b.id}` as WrappedKey)}</span>
-            <span className="how">{fmt.t(`badge.${b.id}.how` as WrappedKey, { min: fmt.int(b.bar) })}</span>
-          </div>
-        ))}
+        {shown.map((b, i) => card(b, `on t${b.tier}`, 350 + Math.min(i, 12) * 70))}
       </div>
-      <Quip c={c} family="badges" value={shown.filter((b) => b.tier === 3).length} delay={450 + Math.min(shown.length, 12) * 70} />
+      <Quip c={c} family="badges" value={shown.filter((b) => b.tier === 3).length} delay={after} />
+      {locked.length > 0 && (
+        <button type="button" className="wr-btn sm wr-a" style={d(after + 100)} aria-expanded={all} onClick={() => setAll((v) => !v)} data-nav="ignore">
+          {fmt.t(all ? 'badges.hideLocked' : 'badges.showLocked', { n: locked.length })}
+        </button>
+      )}
+      {all && (
+        <>
+          <div className="wr-label">{fmt.t('badges.lockedTitle')}</div>
+          <div className="wr-badges">{locked.map((b, i) => card(b, 'off', Math.min(i, 12) * 40))}</div>
+        </>
+      )}
     </div>
   );
 }

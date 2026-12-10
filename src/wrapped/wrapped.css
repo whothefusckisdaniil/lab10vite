@@ -357,12 +357,17 @@ li[data-s='done'] .wr-dot { background: var(--wr-pos); }
 .wr-badges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; }
 .wr-bdg { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px; border-radius: 14px; border: 1px solid var(--wr-line); background: var(--wr-s1); opacity: .38; filter: grayscale(1); min-width: 0; }
 .wr-bdg .ic { font-size: 30px; line-height: 1.1; }
+.wr-bdg .art { width: 72px; height: 72px; object-fit: contain; filter: drop-shadow(0 6px 14px rgba(0,0,0,.55)); }
 .wr-bdg .tier { font-size: 9px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 .wr-bdg.t1 { --tier: #d08a52; } .wr-bdg.t2 { --tier: #cfd8e3; } .wr-bdg.t3 { --tier: #ffc44d; }
 .wr-bdg.on .tier { color: var(--tier); }
 .wr-bdg .nm { font-size: 11px; text-align: center; }
 .wr-bdg .how { font-size: 9.5px; color: var(--wr-muted); text-align: center; line-height: 1.25; }
 .wr-bdg.on { opacity: 1; filter: none; border-color: color-mix(in srgb, var(--tier, #ffb43a) 60%, transparent); background: radial-gradient(120% 100% at 50% 0%, color-mix(in srgb, var(--tier, #ffb43a) 24%, transparent), rgba(255,255,255,.02)); box-shadow: 0 14px 40px -22px color-mix(in srgb, var(--tier, #ffb43a) 90%, transparent); }
+.wr-bdg.off { border-style: dashed; background: rgba(255,255,255,.015); }
+/* the pop animation ends at full opacity: dim the contents, not the card */
+.wr-bdg.off > * { opacity: .4; filter: grayscale(1) brightness(.7); }
+.wr-bdg.off .tier { color: var(--wr-dim); }
 .wr-bdg.on.t3 { box-shadow: 0 0 0 1px rgba(255,196,77,.35) inset, 0 16px 44px -18px rgba(255,196,77,.95); }
 @media (max-width: 360px) { .wr-badges { grid-template-columns: repeat(3, 1fr); } }
 
