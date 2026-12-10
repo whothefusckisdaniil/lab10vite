@@ -131,8 +131,12 @@ export async function fetchHistoryPage(token: string, accountId: number, from: n
     let text = '';
     try { text = (await res.text()).slice(0, 2000); } catch { /* none */ }
     const why = /just a moment|cf-chl|challenge-platform|attention required/i.test(text) ? 'cloudflare'
-      : res.status === 401 || /token|unauthori[sz]ed|forbidden/i.test(text) ? 'token' : '';
-    return { ok: false, busy: false, error: `http ${res.status}${why ? ` ${why}` : ''}` };
+      : res.status === 401 || /bearer token|unauthori[sz]ed/i.test(text) ? 'token' : '';
+    // the page title or the message (public text: "Access denied | … Cloudflare", "error code: 1020"…), never the token
+    const said = (/<title>([^<]{1,120})<\/title>/i.exec(text)?.[1] ?? /"message"\s*:\s*"([^"]{1,120})"/.exec(text)?.[1] ?? /error code:?\s*\d+/i.exec(text)?.[0] ?? text.slice(0, 60))
+      .split(token).join('').replace(/[^\w .,:;|()'!?-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+    const ray = res.headers.get('cf-ray') ? ' cf' : '';
+    return { ok: false, busy: false, error: `http ${res.status}${why ? ` ${why}` : ''}${ray}${said ? ` — ${said}` : ''}` };
   }
   let body: { data?: { player?: { steamAccount?: { isAnonymous?: boolean | null } | null; matches?: (SMatch | null)[] | null } | null }; errors?: { message?: string; extensions?: { code?: string } }[] };
   try { body = await res.json(); } catch { return { ok: false, busy: true, error: 'bad json' }; }
