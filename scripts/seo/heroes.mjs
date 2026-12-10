@@ -973,7 +973,8 @@ export function renderPairPage(model, key, lang) {
   const verdict = !d ? '' : even ? c.even(A.name, B.name, fmt(lang, d.wr), num(lang, d.g)) : c.beats(W.name, L.name, fmt(lang, dw.wr), num(lang, d.g), fmt(lang, dw.adv));
   const baseA = model.base.ALL.get(A.id) ?? 50, baseB = model.base.ALL.get(B.id) ?? 50;
   const seo = (h) => (lang === 'ru' && h.ru !== h.name ? `${h.name} (${h.ru})` : h.name);
-  const title = c.titles(A.name, B.name, patch).find((x) => x.length <= 70) ?? c.titles(A.name, B.name, patch)[2];
+  // measured as written in the HTML: a name with "&" (Bex & Bogg) is longer there
+  const title = c.titles(A.name, B.name, patch).find((x) => esc(x).length <= 70) ?? c.titles(A.name, B.name, patch)[2];
   const description = c.desc(seo(A), seo(B), verdict, patch);
 
   const side = (h, wr, adv) => `<a class="duel-side" href="${pageUrl(heroPath(h), lang)}">${portrait(h, 160, true)}<span class="nm">${esc(h.name)}</span><b class="${wr >= 50 ? 'pos' : 'neg'}">${wr == null ? '—' : `${fmt(lang, wr)}%`}</b><small>${adv == null ? '' : `${signed(lang, adv)} ${lang === 'ru' ? 'п.п.' : 'pp'}`}</small></a>`;
@@ -1071,7 +1072,7 @@ export function renderPositionPage(model, id, pos, lang) {
   const nSeo = lang === 'ru' && h.ru !== h.name ? `${h.name} (${h.ru})` : h.name;
   const fill = (x, n) => x.replace(/%N%/g, n).replace(/%P%/g, pos).replace(/%PATCH%/g, patch);
   const titles = lang === 'ru' ? q.titles() : [`${h.name} Position ${pos} (${pn}): Build & Win Rate (%PATCH%) | LastPick`, `${h.name} Pos ${pos}: Build & Win Rate (%PATCH%) | LastPick`, `${h.name} Pos ${pos} — Dota 2 %PATCH%`];
-  const title = titles.map((x) => fill(x, nSeo)).find((x) => x.length <= 70) ?? titles.map((x) => fill(x, h.name)).find((x) => x.length <= 70) ?? fill(titles[2], h.name);
+  const title = titles.map((x) => fill(x, nSeo)).find((x) => esc(x).length <= 70) ?? titles.map((x) => fill(x, h.name)).find((x) => esc(x).length <= 70) ?? fill(titles[2], h.name);
   const description = fill(q.desc(nSeo, pos, pn, fmt(lang, wr), share, row?.tier ?? 'D'), nSeo);
   const slug = posPath(h, pos);
   const draftHref = appLink(`/?hero=${h.id}&pos=${pos}`, lang);

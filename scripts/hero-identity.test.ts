@@ -55,10 +55,11 @@ describe('the committed heroes.json carries authoritative keys (§6, §10)', () 
     });
   }
 
-  it('has 127 heroes with 127 unique ids and 127 unique keys', () => {
-    expect(heroes).toHaveLength(127);
-    expect(new Set(heroes.map((h) => h.id)).size).toBe(127);
-    expect(new Set(heroes.map((h) => h.key)).size).toBe(127);
+  // 127 before Bex & Bogg; new heroes keep coming with patches, so only a floor
+  it('has every hero with a unique id and a unique key', () => {
+    expect(heroes.length).toBeGreaterThanOrEqual(127);
+    expect(new Set(heroes.map((h) => h.id)).size).toBe(heroes.length);
+    expect(new Set(heroes.map((h) => h.key)).size).toBe(heroes.length);
   });
 
   it('every key is a well-formed npc_dota_hero_* name', () => {
