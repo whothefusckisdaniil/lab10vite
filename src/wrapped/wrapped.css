@@ -272,7 +272,10 @@ li[data-s='done'] .wr-dot { background: var(--wr-pos); }
 /* navigation: a small "back" and one big "next" */
 .wr-nav .wr-icon { width: 48px; height: 48px; background: rgba(12, 14, 19, .7); backdrop-filter: blur(6px); }
 .wr-next { min-height: 52px; width: min(260px, 62vw); justify-content: center; }
-.wr-root .wr-btn.wr-next { font-family: var(--wr-display); font-size: 15px; font-weight: 700; letter-spacing: .02em; }
+/* every Wrapped button in the display face, like the titles */
+.wr-root .wr-btn { font-family: var(--wr-display); font-weight: 700; letter-spacing: .02em; font-size: 14px; }
+.wr-root .wr-btn.sm { font-size: 12px; }
+.wr-root .wr-btn.wr-next { font-size: 15px; }
 .wr-skipbtn { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 66px); }
 
 /* the mode a screen is about, ahead of its kicker */
