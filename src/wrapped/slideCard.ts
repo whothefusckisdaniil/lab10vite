@@ -1,11 +1,11 @@
 import type { Hero } from '../types';
 import { localPortraitUrl } from '../components/HeroPortrait';
-import { C, DISPLAY, UI, loadImage, logo, wrap } from '../share/shareCard';
+import { C, DISPLAY, UI, loadImage, logo, roundRect, wrap } from '../share/shareCard';
 import { backdrop, caps, centred, goldFill, heroTile } from './poster';
 import type { Slide } from './story';
 import { dealOrder, type BadgeId } from './story';
 import type { SlideCtx } from './slides';
-import type { WrappedKey } from './strings';
+import type { Fmt, WrappedKey } from './strings';
 
 /**
  * One screen of the story as a 1080×1920 picture for stories and chats: the
@@ -339,5 +339,88 @@ export async function renderSlideCard(card: SlideCard, o: { year: number; name: 
   centred(ctx, o.cta, cx, h - 170, `700 38px ${DISPLAY}`, goldFill(ctx, h - 210, h - 160), w - 160);
   centred(ctx, o.site, cx, h - 110, `600 32px ${UI}`, C.ink, w - 160);
   centred(ctx, o.foot, cx, h - 62, `500 24px ${UI}`, C.muted, w - 160);
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('export failed'))), 'image/png'));
+}
+
+/** The duel of the year as a 1080×1920 card: both heroes and names, the score, every row with its winner in gold. */
+export async function renderDuelCard(o: {
+  fmt: Fmt; year: number; duel: { score: { a: number; b: number } }; verdict: string;
+  a: { name: string; hero: Hero | null }; b: { name: string; hero: Hero | null };
+  rows: { label: string; a: string; b: string; better: 'a' | 'b' | 'tie' | null }[];
+}): Promise<Blob> {
+  const w = 1080, h = 1920, cx = w / 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('no canvas');
+  const [ia, ib] = await Promise.all([
+    o.a.hero ? loadImage(localPortraitUrl(o.a.hero)) : Promise.resolve(null),
+    o.b.hero ? loadImage(localPortraitUrl(o.b.hero)) : Promise.resolve(null),
+    document.fonts?.load(`700 40px Unbounded`).catch(() => undefined),
+    document.fonts?.load(`600 40px Inter`).catch(() => undefined),
+  ]);
+  backdrop(ctx, w, h, ia ?? ib, (o.a.hero?.id ?? 1) * 31 + (o.b.hero?.id ?? 2));
+  ctx.textBaseline = 'alphabetic';
+  logo(ctx, 80, 96, 40);
+  caps(ctx, `Wrapped ${o.year}`, w - 80, 128, 26, C.accent, 'right');
+  caps(ctx, o.fmt.t('cmp.kicker'), cx, 250, 40, C.accent, 'center');
+
+  // the two sides
+  const size = 260, top = 300;
+  const side = (img: HTMLImageElement | null, name: string, heroName: string, x: number) => {
+    heroTile(ctx, img, x - size / 2, top, size);
+    centred(ctx, name, x, top + size + 64, `700 42px ${DISPLAY}`, C.ink, 420);
+    centred(ctx, heroName, x, top + size + 108, `500 28px ${UI}`, C.muted, 420);
+  };
+  side(ia, o.a.name, o.a.hero?.name ?? '', 270);
+  side(ib, o.b.name, o.b.hero?.name ?? '', w - 270);
+  centred(ctx, o.fmt.t('cmp.vs').toUpperCase(), cx, top + size / 2 + 30, `700 72px ${DISPLAY}`, goldFill(ctx, top + 100, top + 200), 200);
+
+  // the score
+  const sy = 880;
+  ctx.font = `700 170px ${DISPLAY}`;
+  ctx.fillStyle = goldFill(ctx, sy - 170, sy);
+  ctx.textAlign = 'center';
+  ctx.fillText(`${o.duel.score.a} : ${o.duel.score.b}`, cx, sy);
+  ctx.textAlign = 'left';
+  centred(ctx, o.verdict, cx, sy + 70, `600 38px ${UI}`, C.ink, w - 140);
+
+  // the rows
+  // the rows: a pill each, the winner's side lit in gold
+  let y = sy + 130;
+  const gap = 10;
+  const rowH = Math.min(68, (h - 240 - y) / Math.max(1, o.rows.length) - gap);
+  for (const r of o.rows) {
+    const x0 = 60, rw = w - 120;
+    ctx.save();
+    roundRect(ctx, x0, y, rw, rowH, 18);
+    if (r.better === 'a' || r.better === 'b') {
+      const g = ctx.createLinearGradient(r.better === 'a' ? x0 : x0 + rw, 0, r.better === 'a' ? x0 + rw : x0, 0);
+      g.addColorStop(0, 'rgba(255,180,58,0.24)');
+      g.addColorStop(0.5, 'rgba(255,255,255,0.04)');
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = r.better === 'a' || r.better === 'b' ? 'rgba(255,180,58,0.35)' : 'rgba(255,255,255,0.08)';
+    ctx.stroke();
+    ctx.restore();
+    const mid = y + rowH / 2 + 14;
+    const color = (side: 'a' | 'b') => (r.better === side ? '#FFE29A' : r.better === 'tie' ? C.ink : C.muted);
+    ctx.font = `700 40px ${DISPLAY}`;
+    ctx.fillStyle = color('a');
+    ctx.textAlign = 'left';
+    ctx.fillText(r.a, x0 + 28, mid);
+    ctx.fillStyle = color('b');
+    ctx.textAlign = 'right';
+    ctx.fillText(r.b, x0 + rw - 28, mid);
+    ctx.textAlign = 'left';
+    caps(ctx, r.label.length > 24 ? `${r.label.slice(0, 23)}…` : r.label, cx, mid - 6, 19, C.muted, 'center');
+    y += rowH + gap;
+  }
+
+  centred(ctx, o.fmt.t('share.cta'), cx, h - 150, `700 38px ${DISPLAY}`, goldFill(ctx, h - 190, h - 140), w - 160);
+  centred(ctx, `lastpick.pro${o.fmt.lang === 'ru' ? '/ru' : ''}/wrapped`, cx, h - 92, `600 32px ${UI}`, C.ink, w - 160);
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('export failed'))), 'image/png'));
 }

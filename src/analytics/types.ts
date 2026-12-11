@@ -128,6 +128,8 @@ export interface EventProps {
   wrapped_completed: { mode: 'all' | 'normal' | 'turbo'; slides: number };
   /** Wrapped: a poster or one screen's card saved / shared, or the link copied — only when it succeeded. */
   wrapped_shared: { kind: 'image' | 'native' | 'link' | 'slide'; format: 'story' | 'post' | 'none' };
+  /** Wrapped: a duel with another player's year shown — only how it ended, never who. */
+  wrapped_compared: { result: 'win' | 'loss' | 'draw' };
   /** A link copied or a card image saved / shared — only when it succeeded. */
   share_created: {
     surface: ShareSurface;

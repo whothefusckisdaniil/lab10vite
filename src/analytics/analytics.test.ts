@@ -15,7 +15,7 @@ describe('event catalogue', () => {
       'app_error', 'draft_results_viewed', 'hero_build_viewed', 'key_moment_opened', 'match_analysis_loaded', 'match_map_event_opened', 'match_map_opened', 'match_map_player_picked',
       'moment_share_image_downloaded', 'moment_share_link_copied', 'moment_share_native', 'moment_share_opened',
       'my_pool_applied', 'player_profile_loaded', 'recommendation_feedback_submitted', 'share_created', 'shared_moment_opened',
-      'wrapped_completed', 'wrapped_opened', 'wrapped_shared', 'wrapped_slide_viewed', 'wrapped_started',
+      'wrapped_compared', 'wrapped_completed', 'wrapped_opened', 'wrapped_shared', 'wrapped_slide_viewed', 'wrapped_started',
     ]);
   });
 

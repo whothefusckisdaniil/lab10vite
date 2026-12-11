@@ -17,6 +17,7 @@ import { askMotion, startTilt } from './fx';
 import { createWrappedMusic, type WrappedMusic } from './music';
 import { renderWrappedPoster } from './poster';
 import { renderSlideCard, slideCard } from './slideCard';
+import { Compare } from './Compare';
 import { encodeShare } from '../../api/_lib/wrappedShare';
 import { WRAPPED_SEASON, WRAPPED_YEAR, wrappedAccess, wrappedPath, wrappedSeason } from './entry';
 import './wrapped.css';
@@ -235,7 +236,7 @@ export default function WrappedPage({ from, preview = false, onExit }: { from: '
       <StoryPlayer
         key={phase.year.all.key}
         fmt={fmt} story={phase.story} heroById={phase.heroById} items={phase.items}
-        own={ownIds.includes(phase.year.all.player.accountId)}
+        own={ownIds.includes(phase.year.all.player.accountId)} meId={ownIds[0] ?? null}
         musicOn={musicOn} volume={volume} onMusic={toggleMusic} onVolume={changeVolume} startMusic={startMusic}
         onExit={exit} onOther={toEntry}
       />
@@ -464,8 +465,8 @@ export function wrappedShareLink(fmt: Fmt, story: Story): string {
   return `${base}&c=${code}`;
 }
 
-function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusic, onVolume, startMusic, onExit, onOther }: {
-  fmt: Fmt; story: Story; heroById: Map<number, Hero>; items: ItemNames; own: boolean;
+function StoryPlayer({ fmt, story, heroById, items, own, meId, musicOn, volume, onMusic, onVolume, startMusic, onExit, onOther }: {
+  fmt: Fmt; story: Story; heroById: Map<number, Hero>; items: ItemNames; own: boolean; meId: number | null;
   musicOn: boolean; volume: number; onMusic: () => void; onVolume: (v: number) => void; startMusic: () => void;
   onExit: () => void; onOther: () => void;
 }) {
@@ -479,6 +480,7 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
   const [animating, setAnimating] = useState(true);
   const [poster, setPoster] = useState<string | null>(null);
   const [sharing, setSharing] = useState<'busy' | 'saved' | 'failed' | null>(null);
+  const [comparing, setComparing] = useState(false);
   const reduced = useMemo(reducedMotion, []);
   const started = useRef(false);
   const slide = slides[index];
@@ -534,6 +536,7 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
+      if (comparing) { if (e.key === 'Escape') setComparing(false); return; }
       if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !(e.target instanceof HTMLButtonElement))) { e.preventDefault(); next(); }
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
       else if (e.key === 'Escape') onExit();
@@ -541,7 +544,7 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [next, prev, onExit]);
+  }, [next, prev, onExit, comparing]);
 
   // swipe and tap: right ⅔ forward, left ⅓ back; links, buttons and inputs keep their own clicks
   const touch = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -678,7 +681,7 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
         >
           <SlideView
             slide={slide} c={c} onGo={next} musicToggle={musicButton} poster={poster}
-            legacyActions={<ShareActions fmt={fmt} data={data} link={wrappedShareLink(fmt, story)} posterData={posterData} onAgain={restart} onExit={onExit} onOther={onOther} />}
+            legacyActions={<ShareActions fmt={fmt} data={data} link={wrappedShareLink(fmt, story)} onCompare={() => setComparing(true)} posterData={posterData} onAgain={restart} onExit={onExit} onOther={onOther} />}
           />
           {(index === 0 || slide.kind === 'legacy') && notes}
         </section>
@@ -693,6 +696,7 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
       {sharing === 'saved' || sharing === 'failed' ? <div className="wr-toast" role="status">{fmt.t(sharing === 'saved' ? 'share.saved' : 'legacy.failed')}</div> : null}
       {animating && !instant && <button type="button" className="wr-btn sm wr-skipbtn" onClick={() => setSkipped(true)}>{fmt.t('ctl.skip')}</button>}
       <ToneSync tone={tone} />
+      {comparing && <Compare fmt={fmt} story={story} heroById={heroById} meId={meId} sound={musicOn ? volume : 0} link={wrappedShareLink(fmt, story)} onClose={() => setComparing(false)} />}
     </>
   );
 }
@@ -708,8 +712,8 @@ function ToneSync({ tone }: { tone: string }) {
 
 /* ───────────── sharing ───────────── */
 
-function ShareActions({ fmt, data, link, posterData, onAgain, onExit, onOther }: {
-  fmt: Fmt; data: WrappedData; link: string; posterData: () => Parameters<typeof renderWrappedPoster>[1];
+function ShareActions({ fmt, data, link, onCompare, posterData, onAgain, onExit, onOther }: {
+  fmt: Fmt; data: WrappedData; link: string; onCompare: () => void; posterData: () => Parameters<typeof renderWrappedPoster>[1];
   onAgain: () => void; onExit: () => void; onOther: () => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -771,6 +775,10 @@ function ShareActions({ fmt, data, link, posterData, onAgain, onExit, onOther }:
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center', width: '100%' }} data-nav="ignore">
+      <button type="button" className="wr-btn wr-cmp-open" onClick={onCompare}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5" /><path d="m13 19 6-6" /><path d="m16 16 4 4" /><path d="m19 21 2-2" /><path d="M9.5 6.5 21 18v3h-3L6.5 9.5" /><path d="m11 5-6 6" /><path d="m8 8-4-4" /><path d="m5 3-2 2" /></svg>
+        {fmt.t('cmp.open')}
+      </button>
       <div className="wr-actions">
         <button type="button" className="wr-btn gold" aria-expanded={choose} onClick={() => setChoose((v) => !v)} disabled={busy != null && busy !== 'share'}>
           {busy === 'story' || busy === 'post' ? fmt.t('legacy.working') : fmt.t('legacy.download')}

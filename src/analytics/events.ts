@@ -28,6 +28,7 @@ export const EVENTS: { [E in EventName]: readonly (keyof EventProps[E])[] } = {
   wrapped_slide_viewed: ['slide', 'index'],
   wrapped_completed: ['mode', 'slides'],
   wrapped_shared: ['kind', 'format'],
+  wrapped_compared: ['result'],
 };
 
 export const EVENT_NAMES = Object.keys(EVENTS) as EventName[];

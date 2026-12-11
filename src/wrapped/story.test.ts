@@ -281,3 +281,33 @@ describe('wrapped story: quizzes and badges', () => {
     expect(deck.map((b) => b.id)).toEqual(['butcher', 'farmer', 'winner', 'rapier']);
   });
 });
+
+describe('duel of the year', () => {
+  it('scores row by row: higher wins, equal is a tie, a missing side is not scored', async () => {
+    const { compareYears } = await import('./duel');
+    const a = data(year(40, () => ({ kills: 12 })));
+    const b = data(year(20, () => ({ kills: 5, hero_damage: null as unknown as number })));
+    const sa = buildStory(yearOf(year(40, () => ({ kills: 12 }))), HEROES);
+    const duel = compareYears(a, sa.badges, b, sa.badges);
+    const row = (id: string) => duel.rows.find((r) => r.id === id)!;
+    expect(row('matches')).toMatchObject({ a: 40, b: 20, better: 'a' });
+    expect(row('winrate').better).toBe('tie'); // both win every other game
+    expect(row('killsRecord')).toMatchObject({ a: 12, b: 5, better: 'a' });
+    expect(row('heroDamage')).toMatchObject({ b: null, better: null });
+    expect(row('badges').better).toBe('tie');
+    expect(duel.score.a).toBeGreaterThan(duel.score.b);
+    expect(duel.winner).toBe('a');
+    const back = compareYears(b, sa.badges, a, sa.badges);
+    expect(back.winner).toBe('b');
+    expect(back.score).toEqual({ a: duel.score.b, b: duel.score.a });
+  });
+
+  it('offers the year\'s teammates and rival, never the player, each once', async () => {
+    const { duelCandidates } = await import('./duel');
+    const d = data(year(10), {}, { 7: { name: 'Mate', avatar: null } });
+    d.stats.social.frequentTeammate = { accountId: 7, games: 9, wins: 5, winrate: 55 };
+    d.stats.social.bestTeammate = { accountId: 7, games: 9, wins: 5, winrate: 55 };
+    d.stats.social.rival = { accountId: ME, games: 3, wins: 1, winrate: 33 };
+    expect(duelCandidates(d)).toEqual([{ accountId: 7, name: 'Mate', avatar: null, why: 'teammate' }]);
+  });
+});
