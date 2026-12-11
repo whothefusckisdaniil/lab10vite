@@ -57,6 +57,7 @@ export function Compare({ fmt, story, heroById, meId, sound, link, onClose }: {
         onHistory: (e) => setState((s) => (s.kind === 'loading' ? (e.kind === 'queue' ? { ...s, queue: e.position } : { ...s, queue: null, share: e.share }) : s)),
       });
       if (ctl.signal.aborted) return;
+      if (year.all.player.hidden) { setState({ kind: 'error', message: 'cmp.hidden' }); return; }
       if (!year.all.stats.totals.matches) { setState({ kind: 'error', message: 'cmp.empty' }); return; }
       const other = buildStory(year, heroById);
       const duel = compareYears(a, story.badges, year.all, other.badges);

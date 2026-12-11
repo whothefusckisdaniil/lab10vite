@@ -229,6 +229,8 @@ export default function WrappedPage({ from, preview = false, onExit }: { from: '
     body = <Loading fmt={fmt} year={year} step={phase.step} share={phase.share ?? 0} queue={phase.queue ?? null} />;
   } else if (phase.kind === 'error') {
     body = <ErrorView fmt={fmt} kind={phase.error} onRetry={() => void load(phase.id)} onOther={toEntry} />;
+  } else if (phase.year.all.player.hidden) {
+    body = <Private fmt={fmt} own={!ownIds.length || ownIds.includes(phase.year.all.player.accountId)} onRetry={() => void load(phase.year.all.player.accountId, true)} onOther={toEntry} />;
   } else if (phase.story.slides.length === 0) {
     body = <Empty fmt={fmt} data={phase.year.all} year={year} onOther={toEntry} />;
   } else {
@@ -426,6 +428,29 @@ function ErrorView({ fmt, kind, onRetry, onOther }: { fmt: Fmt; kind: WrappedErr
         <p className="wr-sub" style={{ color: 'var(--wr-ink)' }}>{fmt.t(key)}</p>
         <div className="wr-actions">
           {kind !== 'notFound' && kind !== 'futurePeriod' && <button type="button" className="wr-btn gold" onClick={onRetry}>{fmt.t('err.retry')}</button>}
+          <button type="button" className="wr-btn" onClick={onOther}>{fmt.t('err.other')}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A profile that hides its matches gets no Wrapped: only how to open them. */
+function Private({ fmt, own, onRetry, onOther }: { fmt: Fmt; own: boolean; onRetry: () => void; onOther: () => void }) {
+  return (
+    <div className="wr-slide" style={{ animation: 'none' }}>
+      <div className="wr-panel wr-center wr-private" role="status" style={{ alignItems: 'center', textAlign: 'center' }}>
+        <div className="wr-private-face" aria-hidden="true">🥲</div>
+        <h1 className="wr-title">{fmt.t(own ? 'private.title' : 'private.titleOther')}</h1>
+        <p className="wr-sub">{fmt.t(own ? 'private.lead' : 'private.leadOther')}</p>
+        <ol className="wr-private-steps">
+          <li>{fmt.t('private.step1')}</li>
+          <li>{fmt.t('private.step2')}</li>
+          <li>{fmt.t('private.step3')}</li>
+        </ol>
+        <p className="wr-private-wait">{fmt.t('private.wait')}</p>
+        <div className="wr-actions">
+          <button type="button" className="wr-btn gold" onClick={onRetry}>{fmt.t('private.retry')}</button>
           <button type="button" className="wr-btn" onClick={onOther}>{fmt.t('err.other')}</button>
         </div>
       </div>

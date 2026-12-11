@@ -535,3 +535,11 @@ li[data-s='done'] .wr-dot { background: var(--wr-pos); }
 .wr-duel-rows .row.a { background: linear-gradient(90deg, rgba(255,180,58,.14), var(--wr-s1) 45%); border-color: rgba(255,180,58,.3); }
 .wr-duel-rows .row.b { background: linear-gradient(270deg, rgba(255,180,58,.14), var(--wr-s1) 45%); border-color: rgba(255,180,58,.3); }
 .wr-duel-rows .row.tie .v { color: var(--wr-ink); }
+
+/* closed profile */
+.wr-private-face { font-size: 76px; line-height: 1; animation: wr-float 3s ease-in-out infinite; filter: drop-shadow(0 0 28px rgba(120,190,255,.35)); }
+.wr-private-steps { counter-reset: wr-step; list-style: none; margin: 6px 0 0; padding: 14px 16px; width: 100%; max-width: 420px; text-align: left; border-radius: 16px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); color: var(--wr-ink); font-size: 14px; line-height: 1.5; display: grid; gap: 8px; }
+.wr-private-steps li { counter-increment: wr-step; display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; }
+.wr-private-steps li::before { content: counter(wr-step); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--wr-gold); color: #1a1205; font: 800 12px/1 var(--wr-display); margin-top: 1px; }
+.wr-private-wait { margin: 4px 0 0; font-family: var(--wr-display, inherit); font-weight: 800; font-size: 22px; letter-spacing: .04em; color: var(--wr-gold, #ffb43a); }
+@media (prefers-reduced-motion: reduce) { .wr-private-face { animation: none; } }
