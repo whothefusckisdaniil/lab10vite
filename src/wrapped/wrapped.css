@@ -271,7 +271,8 @@ li[data-s='done'] .wr-dot { background: var(--wr-pos); }
 
 /* navigation: a small "back" and one big "next" */
 .wr-nav .wr-icon { width: 48px; height: 48px; background: rgba(12, 14, 19, .7); backdrop-filter: blur(6px); }
-.wr-next { min-height: 52px; width: min(260px, 62vw); justify-content: center; font-size: 16px; }
+.wr-next { min-height: 52px; width: min(260px, 62vw); justify-content: center; }
+.wr-root .wr-btn.wr-next { font-family: var(--wr-display); font-size: 15px; font-weight: 700; letter-spacing: .02em; }
 .wr-skipbtn { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 66px); }
 
 /* the mode a screen is about, ahead of its kicker */
@@ -457,4 +458,15 @@ li[data-s='done'] .wr-dot { background: var(--wr-pos); }
 @media (prefers-reduced-motion: reduce) {
   .wr-flip .inner, .wr-flip .back::after, .wr-flip.charging .inner, .wr-flip.open.t3 .front, .wr-flip.big .back { transition: none !important; animation: none !important; }
   .wr-sparks, .wr-flash { display: none; }
+}
+
+/* share this screen: next to "Next", gold-rimmed; a short note after a download */
+.wr-nav .wr-share { color: var(--wr-gold); box-shadow: 0 0 0 1px rgba(255,180,58,.45) inset; }
+.wr-share:disabled { opacity: .7; cursor: progress; }
+.wr-spin { animation: wr-spin .8s linear infinite; }
+@keyframes wr-spin { to { transform: rotate(360deg); } }
+.wr-toast {
+  position: absolute; left: 16px; right: 16px; margin: 0 auto; width: fit-content; max-width: calc(100% - 32px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 70px); z-index: 4; text-align: center;
+  padding: 10px 16px; border-radius: 999px; background: rgba(12,14,19,.92); border: 1px solid rgba(255,180,58,.4);
+  color: var(--wr-ink); font-size: 13px; pointer-events: none; animation: wr-rise .3s ease both;
 }

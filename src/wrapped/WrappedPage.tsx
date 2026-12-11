@@ -15,6 +15,8 @@ import { archetypeWhy, reducedMotion, SlideView, type SlideCtx } from './slides'
 import { preloadHeroRender } from './HeroRender';
 import { createWrappedMusic, type WrappedMusic } from './music';
 import { renderWrappedPoster } from './poster';
+import { renderSlideCard, slideCard } from './slideCard';
+import { encodeShare } from '../../api/_lib/wrappedShare';
 import { WRAPPED_SEASON, WRAPPED_YEAR, wrappedAccess, wrappedPath, wrappedSeason } from './entry';
 import './wrapped.css';
 
@@ -84,6 +86,8 @@ async function loadItemNames(): Promise<ItemNames> {
 
 const I = {
   close: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>,
+  share: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12" /><path d="M7 8l5-5 5 5" /><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>,
+  spinner: <svg className="wr-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>,
   restart: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>,
   soundOn: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>,
   soundOff: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9l5 6M22 9l-5 6" /></svg>,
@@ -443,6 +447,22 @@ function Empty({ fmt, data, year, onOther }: { fmt: Fmt; data: WrappedData; year
 
 /* ───────────── the story ───────────── */
 
+/** The link people share: the player, plus the year's numbers (only numbers) for the link preview. */
+export function wrappedShareLink(fmt: Fmt, story: Story): string {
+  const data = story.sources.all;
+  const s = data.stats;
+  const base = `${window.location.origin}${wrappedPath(fmt.lang)}?player=${data.player.accountId}`;
+  if (!story.mainHero || !s.year || !s.totals.matches) return base;
+  const earned = story.badges.filter((b) => b.earned);
+  const code = encodeShare({
+    year: s.year, heroId: story.mainHero.id, matches: s.totals.matches,
+    winrate: s.totals.winrate == null ? null : Math.round(s.totals.winrate * 10) / 10,
+    hours: s.totals.duration.n ? Math.round(s.totals.duration.total / 3600) : null,
+    badges: earned.length, gold: earned.filter((b) => b.tier === 3).length,
+  });
+  return `${base}&c=${code}`;
+}
+
 function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusic, onVolume, startMusic, onExit, onOther }: {
   fmt: Fmt; story: Story; heroById: Map<number, Hero>; items: ItemNames; own: boolean;
   musicOn: boolean; volume: number; onMusic: () => void; onVolume: (v: number) => void; startMusic: () => void;
@@ -457,6 +477,7 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
   const [skipped, setSkipped] = useState(false);
   const [animating, setAnimating] = useState(true);
   const [poster, setPoster] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<'busy' | 'saved' | 'failed' | null>(null);
   const reduced = useMemo(reducedMotion, []);
   const started = useRef(false);
   const slide = slides[index];
@@ -559,6 +580,42 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
   }, [slide.kind, poster, posterData]);
   useEffect(() => () => { if (poster) URL.revokeObjectURL(poster); }, [poster]);
 
+  // "Share" on any screen: this screen as a 1080×1920 card (the year poster for screens about other people)
+  const shareSlide = async () => {
+    if (sharing === 'busy') return;
+    setSharing('busy');
+    const year = data.stats.year ?? WRAPPED_YEAR;
+    const link = wrappedShareLink(fmt, story);
+    const card = slideCard(slide, c);
+    try {
+      const blob = card
+        ? await renderSlideCard(card, { year, name: data.player.name, cta: fmt.t('share.cta'), site: `lastpick.pro${wrappedPath(fmt.lang)}`, foot: fmt.t('poster.foot'), seed: data.player.accountId + index })
+        : await renderWrappedPoster('story', posterData());
+      const file = new File([blob], `lastpick-wrapped-${year}-${card ? slide.kind : 'poster'}.png`, { type: 'image/png' });
+      const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+      if (typeof nav.share === 'function' && nav.canShare?.({ files: [file] })) {
+        await nav.share({ files: [file], text: fmt.t('legacy.shareText', { year }), url: link });
+        setSharing(null);
+      } else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = file.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        await navigator.clipboard?.writeText(link).catch(() => undefined);
+        setSharing('saved');
+        window.setTimeout(() => setSharing((v) => (v === 'saved' ? null : v)), 2600);
+      }
+      trackEvent('wrapped_shared', { kind: 'slide', format: 'story' });
+    } catch (e) {
+      if ((e as DOMException)?.name === 'AbortError') { setSharing(null); return; }
+      setSharing('failed');
+      window.setTimeout(() => setSharing((v) => (v === 'failed' ? null : v)), 2600);
+    }
+  };
+
   const tone = String(index % 4);
   const scopeLabel = slide.scope === 'turbo' ? fmt.t('mode.turbo') : slide.scope === 'normal' ? fmt.t('mode.normal') : null;
   const c: SlideCtx = {
@@ -613,7 +670,7 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
         >
           <SlideView
             slide={slide} c={c} onGo={next} musicToggle={musicButton} poster={poster}
-            legacyActions={<ShareActions fmt={fmt} data={data} posterData={posterData} onAgain={restart} onExit={onExit} onOther={onOther} />}
+            legacyActions={<ShareActions fmt={fmt} data={data} link={wrappedShareLink(fmt, story)} posterData={posterData} onAgain={restart} onExit={onExit} onOther={onOther} />}
           />
           {(index === 0 || slide.kind === 'legacy') && notes}
         </section>
@@ -623,7 +680,9 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
       {index > 0 && index < n - 1 && <div className="wr-nav">
         <button type="button" className="wr-icon" onClick={prev} aria-label={fmt.t('ctl.prev')} title={fmt.t('ctl.prev')}>{I.prev}</button>
         <button type="button" className="wr-btn gold wr-next" onClick={next}>{fmt.t('ctl.next')} {I.next}</button>
+        <button type="button" className="wr-icon wr-share" onClick={() => void shareSlide()} disabled={sharing === 'busy'} aria-label={fmt.t('share.slide')} title={fmt.t('share.slide')}>{sharing === 'busy' ? I.spinner : I.share}</button>
       </div>}
+      {sharing === 'saved' || sharing === 'failed' ? <div className="wr-toast" role="status">{fmt.t(sharing === 'saved' ? 'share.saved' : 'legacy.failed')}</div> : null}
       {animating && !instant && <button type="button" className="wr-btn sm wr-skipbtn" onClick={() => setSkipped(true)}>{fmt.t('ctl.skip')}</button>}
       <ToneSync tone={tone} />
     </>
@@ -641,15 +700,14 @@ function ToneSync({ tone }: { tone: string }) {
 
 /* ───────────── sharing ───────────── */
 
-function ShareActions({ fmt, data, posterData, onAgain, onExit, onOther }: {
-  fmt: Fmt; data: WrappedData; posterData: () => Parameters<typeof renderWrappedPoster>[1];
+function ShareActions({ fmt, data, link, posterData, onAgain, onExit, onOther }: {
+  fmt: Fmt; data: WrappedData; link: string; posterData: () => Parameters<typeof renderWrappedPoster>[1];
   onAgain: () => void; onExit: () => void; onOther: () => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [choose, setChoose] = useState(false);
   const year = data.stats.year ?? '';
-  const link = `${window.location.origin}${wrappedPath(fmt.lang)}?player=${data.player.accountId}`;
   const fileName = (format: 'story' | 'post') => `lastpick-wrapped-${year}-${format}.png`;
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 

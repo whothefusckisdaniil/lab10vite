@@ -24,7 +24,7 @@ export interface PosterData {
 
 const GOLD = ['#FFE29A', '#FFB43A', '#E07A12'];
 
-function goldFill(ctx: CanvasRenderingContext2D, y0: number, y1: number) {
+export function goldFill(ctx: CanvasRenderingContext2D, y0: number, y1: number) {
   const g = ctx.createLinearGradient(0, y0, 0, y1);
   g.addColorStop(0, GOLD[0]);
   g.addColorStop(0.55, GOLD[1]);
@@ -47,7 +47,7 @@ function sparks(ctx: CanvasRenderingContext2D, w: number, h: number, n: number, 
   ctx.globalAlpha = 1;
 }
 
-function backdrop(ctx: CanvasRenderingContext2D, w: number, h: number, img: HTMLImageElement | null, seed: number) {
+export function backdrop(ctx: CanvasRenderingContext2D, w: number, h: number, img: HTMLImageElement | null, seed: number) {
   ctx.fillStyle = '#07080B';
   ctx.fillRect(0, 0, w, h);
   if (img) {
@@ -78,7 +78,7 @@ function backdrop(ctx: CanvasRenderingContext2D, w: number, h: number, img: HTML
 }
 
 /** The hero portrait, cropped square, with a gold rim and glow. */
-function heroTile(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, x: number, y: number, size: number) {
+export function heroTile(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, x: number, y: number, size: number) {
   ctx.save();
   ctx.shadowColor = 'rgba(255,180,58,0.55)';
   ctx.shadowBlur = size * 0.18;
@@ -107,7 +107,7 @@ function heroTile(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, x
   ctx.restore();
 }
 
-function caps(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'left') {
+export function caps(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'left') {
   ctx.font = `600 ${size}px ${UI}`;
   ctx.fillStyle = color;
   ctx.textAlign = align;
@@ -118,7 +118,7 @@ function caps(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
 }
 
 /** The largest size ≤ `size` at which `text` fits in `max` (down to 60 %). */
-function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: number, size: number, family: string, max: number): string {
+export function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: number, size: number, family: string, max: number): string {
   let s = size;
   ctx.font = `${weight} ${s}px ${family}`;
   while (s > size * 0.6 && ctx.measureText(text).width > max) {
@@ -128,7 +128,7 @@ function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: number, si
   return ctx.font;
 }
 
-function centred(ctx: CanvasRenderingContext2D, text: string, cx: number, y: number, font: string, fill: string | CanvasGradient, max: number) {
+export function centred(ctx: CanvasRenderingContext2D, text: string, cx: number, y: number, font: string, fill: string | CanvasGradient, max: number) {
   const m = font.match(/^(\d+) (\d+)px (.+)$/);
   ctx.font = m ? fitFont(ctx, text, +m[1], +m[2], m[3], max) : font;
   ctx.fillStyle = fill;

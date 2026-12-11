@@ -28,7 +28,7 @@ const readFile = async (...urls: URL[]): Promise<Uint8Array> => {
 const here = (p: string) => [new URL(`../${p}`, import.meta.url), new URL(`./${p}`, import.meta.url)];
 
 let ready: Promise<{ name: string; data: Uint8Array; weight: 500 | 700 }[]> | null = null;
-function setup() {
+export function setup() {
   ready ??= (async () => {
     const [wasm, inter5, inter7, unb7] = await Promise.all([
       readFile(...here('../node_modules/@resvg/resvg-wasm/index_bg.wasm'), new URL('file:///var/task/node_modules/@resvg/resvg-wasm/index_bg.wasm')),
@@ -48,7 +48,7 @@ function setup() {
 }
 
 /** Hero portraits as data URLs (a slow or missing one is left out, never blocks the card). */
-async function portraits(urls: string[]): Promise<Map<string, string>> {
+export async function portraits(urls: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   await Promise.all([...new Set(urls)].map(async (u) => {
     try {

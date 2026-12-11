@@ -59,7 +59,7 @@ describe('serving and crawling', () => {
     expect(rest).toEqual({ source: '/', destination: '/en.html' });
     expect(JSON.stringify(vercel.rewrites)).not.toContain('index.html');
     // the language is the path, never a parameter that decides what is served
-    const pages = vercel.rewrites.filter((r: { destination: string }) => !r.destination.startsWith('/api/moment'));
+    const pages = vercel.rewrites.filter((r: { destination: string }) => !/^\/api\/(moment|wrapped)\?/.test(r.destination));
     expect(JSON.stringify(pages)).not.toContain('"query"');
   });
   it('shared moment links: only link-preview bots get the server page, the language still from the path', () => {
@@ -75,6 +75,19 @@ describe('serving and crawling', () => {
     }
     // before the app's own rewrites, or they would never be reached
     expect(vercel.rewrites.findIndex((r: { destination: string }) => r.destination === '/en.html')).toBeGreaterThan(1);
+  });
+  it('shared Wrapped links: only link-preview bots with the numbers code get the server page, before the app', () => {
+    const bots = vercel.rewrites.filter((r: { destination: string }) => r.destination.startsWith('/api/wrapped?'));
+    expect(bots.map((r: { source: string; destination: string }) => [r.source, r.destination])).toEqual([['/ru/wrapped', '/api/wrapped?lang=ru'], ['/wrapped', '/api/wrapped?lang=en']]);
+    for (const r of bots) {
+      const ua = r.has.find((x: { key: string }) => x.key === 'user-agent');
+      for (const bot of ['TelegramBot (like TwitterBot)', 'vkShare; +http://vk.com/dev/Share', 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)']) expect(new RegExp(`^${ua.value}$`).test(bot)).toBe(true);
+      expect(new RegExp(`^${ua.value}$`).test('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')).toBe(false);
+      expect(r.has.filter((x: { type: string }) => x.type === 'query').map((x: { key: string }) => x.key)).toEqual(['player', 'c']);
+    }
+    const at = (dest: string, src: string) => vercel.rewrites.findIndex((r: { source: string; destination: string }) => r.source === src && r.destination === dest);
+    expect(at('/api/wrapped?lang=ru', '/ru/wrapped')).toBeLessThan(at('/ru.html', '/ru/wrapped'));
+    expect(at('/api/wrapped?lang=en', '/wrapped')).toBeLessThan(at('/en.html', '/wrapped'));
   });
   it('old ?lang=ru links and /en/ go to the right address (301)', () => {
     const r = vercel.redirects as { source: string; has?: { key: string; value: string }[]; destination: string; statusCode: number }[];

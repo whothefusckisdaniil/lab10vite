@@ -184,6 +184,44 @@
       "destination": "/pages/en/$1.html"
     },
     {
+      "source": "/ru/wrapped",
+      "has": [
+        {
+          "type": "query",
+          "key": "player"
+        },
+        {
+          "type": "query",
+          "key": "c"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Discordbot|TelegramBot|Twitterbot|facebookexternalhit|Facebot|WhatsApp|Slackbot|LinkedInBot|vkShare|SkypeUriPreview|redditbot|Embedly|Iframely|Mastodon|Pinterestbot|Viber|Snapchat|Bluesky|Cardyb|SignalBot|Line/|KakaoTalk|Applebot|Google-PageRenderer|Yahoo! Slurp|preview).*"
+        }
+      ],
+      "destination": "/api/wrapped?lang=ru"
+    },
+    {
+      "source": "/wrapped",
+      "has": [
+        {
+          "type": "query",
+          "key": "player"
+        },
+        {
+          "type": "query",
+          "key": "c"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Discordbot|TelegramBot|Twitterbot|facebookexternalhit|Facebot|WhatsApp|Slackbot|LinkedInBot|vkShare|SkypeUriPreview|redditbot|Embedly|Iframely|Mastodon|Pinterestbot|Viber|Snapchat|Bluesky|Cardyb|SignalBot|Line/|KakaoTalk|Applebot|Google-PageRenderer|Yahoo! Slurp|preview).*"
+        }
+      ],
+      "destination": "/api/wrapped?lang=en"
+    },
+    {
       "source": "/wrapped",
       "destination": "/en.html"
     },
@@ -355,6 +393,14 @@
       "maxDuration": 15
     },
     "api/moment.ts": {
+      "maxDuration": 10
+    },
+    "api/wrapped-image.ts": {
+      "includeFiles": "{api/_fonts/**,node_modules/@resvg/resvg-wasm/index_bg.wasm}",
+      "memory": 1024,
+      "maxDuration": 15
+    },
+    "api/wrapped.ts": {
       "maxDuration": 10
     }
   }
