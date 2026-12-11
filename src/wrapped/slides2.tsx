@@ -5,6 +5,7 @@ import { dealOrder, type Badge, type BadgeId } from './story';
 import type { Moment, Sum } from './extras';
 import { CountUp, d, EnemyCard, Kicker, PersonCard, Quip, reducedMotion, type SlideCtx } from './slides';
 import { playFlip } from './sfx';
+import { shakeScreen } from './fx';
 import type { WrappedKey } from './strings';
 
 /**
@@ -592,6 +593,7 @@ export function Badges({ s, c }: S<'badges'>) {
       setCharging(null);
       playFlip(3, c.sound, last);
       setFlash((f) => f + 1);
+      shakeScreen(last ? 1.3 : 0.8);
       setOpen((cur) => { const next = new Set(cur).add(b.id); turned.set(key, next); return next; });
     }, last ? 650 : 420);
   };

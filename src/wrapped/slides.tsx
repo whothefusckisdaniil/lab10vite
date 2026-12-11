@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Hero } from '../types';
 import { localPortraitUrl } from '../components/HeroPortrait';
 import { langPath } from '../i18n';
@@ -6,6 +6,7 @@ import type { WrappedData } from './api';
 import type { RecordKind, Slide } from './story';
 import { WRAPPED_CONFIG } from './stats';
 import { HeroRender } from './HeroRender';
+import { celebrate } from './fx';
 import { rankName, type Fmt } from './strings';
 import { quip, type JokeFamily } from './jokes';
 import { Badges, Clock, Damage, Economy, HeroFacts, Items, Kda, Marathon, Moments, Months, Pool, QuizHero, QuizMore, Squad, Typical } from './slides2';
@@ -40,21 +41,50 @@ export const d = (ms: number) => ({ '--d': ms }) as CSSProperties;
 export const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** A number that counts up once when its slide opens. */
-export function CountUp({ value, format, delay = 0, duration = 1400, instant }: { value: number; format: (n: number) => string; delay?: number; duration?: number; instant: boolean }) {
-  const [shown, setShown] = useState(instant ? value : 0);
+/** The number spins in like a slot-machine reel when its slide opens: each digit rolls and stops, left to right. */
+export function CountUp({ value, format, delay = 0, duration = 1400, instant, onLand }: {
+  value: number; format: (n: number) => string; delay?: number; duration?: number; instant: boolean;
+  /** Called once when the last reel stops (not when the number shows at once). */
+  onLand?: () => void;
+}) {
+  const text = format(value);
+  if (instant) return <>{text}</>;
+  return <Reels text={text} delay={delay} duration={duration} onLand={onLand} />;
+}
+
+const DIGITS = '0123456789';
+
+function Reels({ text, delay, duration, onLand }: { text: string; delay: number; duration: number; onLand?: () => void }) {
+  const chars = [...text];
+  const digitsTotal = chars.filter((ch) => DIGITS.includes(ch)).length;
+  const step = Math.min(140, (duration * 0.5) / Math.max(1, digitsTotal));
+  const base = duration * 0.55;
+  const landAt = delay + base + step * Math.max(0, digitsTotal - 1);
+  const land = useRef(onLand);
+  land.current = onLand;
   useEffect(() => {
-    if (instant) { setShown(value); return; }
-    let raf = 0;
-    const t0 = performance.now() + delay;
-    const step = (now: number) => {
-      const p = Math.min(1, Math.max(0, (now - t0) / duration));
-      setShown(value * (1 - (1 - p) ** 3));
-      if (p < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [value, delay, duration, instant]);
-  return <>{format(shown)}</>;
+    const t = window.setTimeout(() => land.current?.(), landAt);
+    return () => window.clearTimeout(t);
+  }, [landAt]);
+  let k = 0;
+  return (
+    <span className="wr-num" role="text" aria-label={text}>
+      {chars.map((ch, i) => {
+        const digit = DIGITS.indexOf(ch);
+        if (digit < 0) return <span key={i} className="cell" aria-hidden="true">{ch}</span>;
+        const n = k++;
+        const turns = 1 + Math.min(n, 3);
+        return (
+          <span key={i} className="cell reel" aria-hidden="true">
+            <span className="ghost">{ch}</span>
+            <span className="strip" style={{ '--to': `calc(-1.05em * ${turns * 10 + digit})`, animationDuration: `${base + step * n}ms`, animationDelay: `${delay}ms` } as CSSProperties}>
+              {DIGITS.repeat(turns + 1).split('').map((x, j) => <span key={j}>{x}</span>)}
+            </span>
+          </span>
+        );
+      })}
+    </span>
+  );
 }
 
 /** A hero portrait from our own origin, the CDN copy if it is missing. */
@@ -292,7 +322,7 @@ function Legendary({ s, c }: { s: Extract<Slide, { kind: 'legendary' }>; c: Slid
       <Kicker tag={c.tag}>{fmt.t('legend.kicker')}</Kicker>
       <HeroArt hero={hero} size="md" delay={100} alt={heroName} />
       <div className="wr-big wr-a" style={d(300)}>
-        <CountUp value={headValue} format={(n) => (s.headline.kind === 'kda' ? fmt.pct(n, 1) : fmt.int(Math.round(n)))} delay={300} instant={instant} />
+        <CountUp value={headValue} format={(n) => (s.headline.kind === 'kda' ? fmt.pct(n, 1) : fmt.int(Math.round(n)))} delay={300} duration={1800} instant={instant} onLand={() => celebrate(c.sound)} />
       </div>
       <h2 className="wr-title wr-a" style={{ fontSize: 'clamp(20px,5vw,30px)', ...d(500) }}>
         {fmt.t(titleKey, { hero: heroName }, { v: headValue })}

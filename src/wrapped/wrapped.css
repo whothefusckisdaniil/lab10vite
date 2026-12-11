@@ -473,3 +473,34 @@ li[data-s='done'] .wr-dot { background: var(--wr-pos); }
   padding: 10px 16px; border-radius: 999px; background: rgba(12,14,19,.92); border: 1px solid rgba(255,180,58,.4);
   color: var(--wr-ink); font-size: 13px; pointer-events: none; animation: wr-rise .3s ease both;
 }
+
+/* ── numbers roll in like slot-machine reels ── */
+.wr-num { display: inline-flex; align-items: flex-start; white-space: nowrap; }
+.wr-num .cell { display: inline-block; height: 1.05em; line-height: 1.05em; }
+.wr-num .reel { position: relative; overflow: hidden; }
+.wr-num .reel .ghost { visibility: hidden; }
+.wr-num .strip { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; align-items: center; animation: wr-reel 1s cubic-bezier(.18,.72,.24,1.06) both; }
+.wr-num .strip > span { display: block; height: 1.05em; line-height: 1.05em; }
+@keyframes wr-reel { from { transform: translateY(0); filter: blur(1.5px); } 70% { filter: blur(0); } to { transform: translateY(var(--to)); filter: none; } }
+/* the big gold numbers: each cell carries the gradient itself (moving reels drop the parent's text clip) */
+.wr-big .wr-num .cell:not(.reel), .wr-big .wr-num .strip > span {
+  background: linear-gradient(180deg, var(--wr-gold-hi) 0%, var(--wr-gold) 55%, var(--wr-amber) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+}
+.wr-skip .wr-num .strip { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+
+/* ── tilt: the hero and the cards lean with the phone or the mouse (--tx/--ty/--tm from fx.ts) ── */
+.wr-render { perspective: 900px; }
+.wr-hero { perspective: 700px; }
+.wr-stats { perspective: 1000px; }
+.wr-render .stage, .wr-hero img, .wr-flip .inner {
+  rotate: calc(var(--ty, 0) * -1) var(--tx, 0) 0.0001 calc(var(--tm, 0) * 10deg);
+}
+.wr-stats .wr-card, .wr-badges > .wr-bdg { rotate: calc(var(--ty, 0) * -1) var(--tx, 0) 0.0001 calc(var(--tm, 0) * 5deg); }
+/* the portrait's gold ring leans with it */
+.wr-hero img { outline: 2px solid rgba(255,200,110,.75); outline-offset: -2px; }
+.wr-hero::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .wr-num .strip { animation: none !important; transform: translateY(var(--to)); }
+  .wr-render .stage, .wr-hero img, .wr-flip .inner, .wr-stats .wr-card, .wr-badges > .wr-bdg { rotate: none; }
+}

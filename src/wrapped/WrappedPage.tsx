@@ -13,6 +13,7 @@ import { buildStory, type Story } from './story';
 import { makeFmt, type Fmt } from './strings';
 import { archetypeWhy, reducedMotion, SlideView, type SlideCtx } from './slides';
 import { preloadHeroRender } from './HeroRender';
+import { askMotion, startTilt } from './fx';
 import { createWrappedMusic, type WrappedMusic } from './music';
 import { renderWrappedPoster } from './poster';
 import { renderSlideCard, slideCard } from './slideCard';
@@ -492,6 +493,7 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
   const begin = useCallback(() => {
     if (!started.current) {
       started.current = true;
+      askMotion();
       trackEvent('wrapped_started', { mode: data.stats.mode, own, music: musicOn, stale: data.stale });
       if (musicOn) startMusic();
     }
@@ -521,6 +523,12 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
       if (s.kind === 'main' || s.kind === 'best') preloadHeroRender(heroById.get(s.hero.heroId));
     }
   }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the hero and the cards lean with the phone or the mouse
+  useEffect(() => {
+    const root = document.querySelector<HTMLElement>('.wr-root');
+    return root ? startTilt(root) : undefined;
+  }, []);
 
   // keyboard
   useEffect(() => {
