@@ -385,6 +385,19 @@ export function badgesOf(data: WrappedData, turboShare: number | null = null, mo
 }
 
 /** The earned badges, gold first (at most `max`). */
+/** How rare a badge is at any tier (higher = rarer): breaks ties in the deal, so the rarest card comes last. */
+export const BADGE_RARITY: Partial<Record<BadgeId, number>> = {
+  rapier: 9, deathless: 8, aegis: 7, courierHunter: 7, unbroken: 6, onFire: 6, loneWolf: 6,
+  kdaKing: 5, speedrun: 5, endless: 5, everyDay: 4, climber: 4, bigHitter: 4, marathon: 3, butcher: 3, demolisher: 3,
+};
+
+/** The earned badges as a deck: bronze first, gold last, and within a tier the rarer later. The last card is the reveal. */
+export function dealOrder(badges: Badge[]): Badge[] {
+  return badges.filter((b) => b.earned).map((b, i) => ({ b, i }))
+    .sort((x, y) => x.b.tier - y.b.tier || (BADGE_RARITY[x.b.id] ?? 0) - (BADGE_RARITY[y.b.id] ?? 0) || x.i - y.i)
+    .map((x) => x.b);
+}
+
 export function topBadges(badges: Badge[], max = 9): Badge[] {
   return badges.filter((b) => b.earned).map((b, i) => ({ b, i })).sort((x, y) => y.b.tier - x.b.tier || x.i - y.i).slice(0, max).map((x) => x.b);
 }

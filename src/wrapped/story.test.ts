@@ -268,4 +268,16 @@ describe('wrapped story: quizzes and badges', () => {
     ]);
     expect(top.map((b) => b.id)).toEqual(['loyalist', 'butcher']);
   });
+
+  it('badges deal as a deck: bronze to gold, the rarest gold last, locked ones left out', async () => {
+    const { dealOrder } = await import('./story');
+    const deck = dealOrder([
+      { id: 'rapier', earned: true, tier: 3, value: 25, bar: 20 },
+      { id: 'winner', earned: true, tier: 3, value: 66, bar: 65 },
+      { id: 'butcher', earned: true, tier: 1, value: 26, bar: 25 },
+      { id: 'aegis', earned: false, tier: 0, value: 1, bar: 5 },
+      { id: 'farmer', earned: true, tier: 2, value: 260, bar: 250 },
+    ]);
+    expect(deck.map((b) => b.id)).toEqual(['butcher', 'farmer', 'winner', 'rapier']);
+  });
 });

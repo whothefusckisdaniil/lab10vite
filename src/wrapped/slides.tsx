@@ -29,6 +29,8 @@ export interface SlideCtx {
   item: (id: number) => { key: string; name: string } | null;
   /** The player's seed: which joke variant a screen shows. */
   seed: number;
+  /** Sound effects volume, 0–1; 0 when the music is off. */
+  sound: number;
 }
 
 export const d = (ms: number) => ({ '--d': ms }) as CSSProperties;

@@ -534,7 +534,7 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
     const s = data.stats;
     const main = story.mainHero;
     const arch = story.archetype;
-    const c: SlideCtx = { data, heroById, fmt, instant: true, tag: null, item: (id) => items.get(id) ?? null, seed: data.player.accountId };
+    const c: SlideCtx = { data, heroById, fmt, instant: true, tag: null, item: (id) => items.get(id) ?? null, seed: data.player.accountId, sound: 0 };
     const stats = [{ label: fmt.t('poster.matches'), value: fmt.int(s.totals.matches) }];
     if (s.totals.winrate != null) stats.push({ label: fmt.t('poster.winrate'), value: `${fmt.pct(s.totals.winrate)}%` });
     if (s.totals.duration.n) stats.push({ label: fmt.t('poster.hours'), value: fmt.int(Math.round(s.totals.duration.total / 3600)) });
@@ -563,7 +563,7 @@ function StoryPlayer({ fmt, story, heroById, items, own, musicOn, volume, onMusi
   const scopeLabel = slide.scope === 'turbo' ? fmt.t('mode.turbo') : slide.scope === 'normal' ? fmt.t('mode.normal') : null;
   const c: SlideCtx = {
     data: story.sources[slide.scope], heroById, fmt, instant, tag: slide.kind === 'section' || !story.mixed ? null : scopeLabel,
-    item: (id) => items.get(id) ?? null, seed: data.player.accountId,
+    item: (id) => items.get(id) ?? null, seed: data.player.accountId, sound: musicOn ? volume : 0,
   };
   const musicButton = (
     <button type="button" className="wr-btn" aria-pressed={musicOn} onClick={onMusic} data-nav="ignore">

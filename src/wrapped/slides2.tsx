@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { localPortraitUrl } from '../components/HeroPortrait';
 import type { Slide } from './story';
-import { topBadges, type Badge, type BadgeId } from './story';
+import { dealOrder, type Badge, type BadgeId } from './story';
 import type { Moment, Sum } from './extras';
-import { CountUp, d, EnemyCard, Kicker, PersonCard, Quip, type SlideCtx } from './slides';
+import { CountUp, d, EnemyCard, Kicker, PersonCard, Quip, reducedMotion, type SlideCtx } from './slides';
+import { playFlip } from './sfx';
 import type { WrappedKey } from './strings';
 
 /**
@@ -546,39 +547,122 @@ function BadgeArt({ id }: { id: BadgeId }) {
   return <img className="art" src={`/wrapped/badges/${id}.webp`} alt="" width={72} height={72} loading="lazy" decoding="async" onError={() => setBroken(true)} />;
 }
 
+/** Cards the player has turned, per player and part, so going back to the slide keeps them open. */
+const turned = new Map<string, Set<BadgeId>>();
+
+/** Gold (and the rarest card) bursts into sparks; a fixed fan of vectors, so every burst looks the same. */
+function Sparks({ n }: { n: number }) {
+  return (
+    <span className="wr-sparks" aria-hidden="true">
+      {Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * Math.PI * 2 + (i % 2) * 0.2;
+        const r = 70 + ((i * 37) % 60);
+        return <i key={i} style={{ '--dx': `${Math.cos(a) * r}px`, '--dy': `${Math.sin(a) * r}px`, '--s': `${0.6 + ((i * 13) % 7) / 10}` } as CSSProperties} />;
+      })}
+    </span>
+  );
+}
+
 export function Badges({ s, c }: S<'badges'>) {
   const { fmt } = c;
   const [all, setAll] = useState(false);
-  const earned = s.badges.filter((b) => b.earned).length;
-  const shown = topBadges(s.badges, Infinity);
+  const deck = dealOrder(s.badges);
+  const rarest = deck.length ? deck[deck.length - 1] : null;
+  const rest = deck.slice(0, -1);
   const locked = s.badges.filter((b) => !b.earned);
-  const card = (b: Badge, cls: string, delay: number) => (
-    <div key={b.id} className={`wr-bdg wr-pop ${cls}`} style={d(delay)}>
+  const key = `${c.data.player.accountId}:${c.tag ?? ''}`;
+  const [open, setOpen] = useState<Set<BadgeId>>(() => new Set(turned.get(key) ?? []));
+  const [charging, setCharging] = useState<BadgeId | null>(null);
+  const [flash, setFlash] = useState(0);
+  const [stagger, setStagger] = useState<Partial<Record<BadgeId, number>>>({});
+  const save = (next: Set<BadgeId>) => { turned.set(key, next); setOpen(next); };
+
+  const flip = (b: Badge) => {
+    if (open.has(b.id) || charging) return;
+    const last = b.id === rarest?.id;
+    if (b.tier < 3 || reducedMotion()) {
+      playFlip(b.tier, c.sound, last);
+      save(new Set(open).add(b.id));
+      if (b.tier === 3) setFlash((f) => f + 1);
+      return;
+    }
+    // gold: the card shakes and glows, then turns with a flash
+    setCharging(b.id);
+    window.setTimeout(() => {
+      setCharging(null);
+      playFlip(3, c.sound, last);
+      setFlash((f) => f + 1);
+      setOpen((cur) => { const next = new Set(cur).add(b.id); turned.set(key, next); return next; });
+    }, last ? 650 : 420);
+  };
+  const openRest = () => {
+    const shut = rest.filter((b) => !open.has(b.id));
+    if (!shut.length) return;
+    setStagger(Object.fromEntries(shut.map((b, i) => [b.id, i * 90])));
+    playFlip(Math.max(...shut.map((b) => b.tier)), c.sound * 0.7);
+    save(new Set([...open, ...shut.map((b) => b.id)]));
+  };
+
+  const face = (b: Badge) => (
+    <>
       <BadgeArt id={b.id} />
       <span className="tier">{fmt.t(b.earned ? (`badge.tier.${b.tier}` as WrappedKey) : 'badge.locked')}</span>
       <span className="nm">{fmt.t(`badge.${b.id}` as WrappedKey)}</span>
       <span className="how">{fmt.t(`badge.${b.id}.how` as WrappedKey, { min: fmt.int(b.bar) })}</span>
-    </div>
+    </>
   );
-  const after = 450 + Math.min(shown.length, 12) * 70;
+  const card = (b: Badge, delay: number, big = false) => {
+    const isOpen = open.has(b.id);
+    return (
+      <button
+        key={b.id} type="button" data-nav="ignore"
+        className={`wr-flip wr-pop t${b.tier}${isOpen ? ' open' : ''}${big ? ' big' : ''}${charging === b.id ? ' charging' : ''}`}
+        style={{ ...d(delay), '--fd': `${stagger[b.id] ?? 0}ms` } as CSSProperties}
+        onClick={() => flip(b)}
+        aria-label={isOpen ? `${fmt.t(`badge.${b.id}` as WrappedKey)} · ${fmt.t(`badge.tier.${b.tier}` as WrappedKey)}` : fmt.t('badges.cardShut', { tier: fmt.t(`badge.tier.${b.tier}` as WrappedKey) })}
+      >
+        <span className="inner">
+          <span className="side back" aria-hidden="true"><span className="mark">◆</span></span>
+          <span className="side front wr-bdg on">{face(b)}</span>
+        </span>
+        {isOpen && b.tier === 3 && !stagger[b.id] && <Sparks n={b.id === rarest?.id ? 22 : 14} />}
+      </button>
+    );
+  };
+
+  const restShut = rest.filter((b) => !open.has(b.id)).length;
+  const done = rarest != null && open.has(rarest.id);
+  const after = 450 + Math.min(rest.length, 12) * 70;
   return (
     <div className="wr-inner wr-center">
+      {flash > 0 && <div key={flash} className="wr-flash" aria-hidden="true" />}
       <Kicker>{fmt.t('badges.kicker')}</Kicker>
-      <h2 className="wr-title wr-a" style={d(120)}>{fmt.t('badges.title', { n: earned, t: s.badges.length })}</h2>
-      <p className="wr-note wr-a" style={d(220)}>{fmt.t('badges.sub')}</p>
-      <div className="wr-badges">
-        {shown.map((b, i) => card(b, `on t${b.tier}`, 350 + Math.min(i, 12) * 70))}
-      </div>
-      <Quip c={c} family="badges" value={shown.filter((b) => b.tier === 3).length} delay={after} />
+      <h2 className="wr-title wr-a" style={d(120)}>{fmt.t('badges.title', { n: deck.length, t: s.badges.length })}</h2>
+      {deck.length > 0 && <p className="wr-note wr-a" style={d(220)}>{fmt.t('badges.sub')}</p>}
+      {rest.length > 0 && <div className="wr-badges">{rest.map((b, i) => card(b, 350 + Math.min(i, 12) * 70))}</div>}
+      {restShut > 0 && (
+        <button type="button" className="wr-btn sm wr-a" style={d(after)} onClick={openRest} data-nav="ignore">
+          {fmt.t('badges.openAll', { n: restShut })}
+        </button>
+      )}
+      {rarest && (
+        <>
+          <div className="wr-label wr-a" style={{ color: 'var(--wr-gold)', ...d(after + 80) }}>{fmt.t('badges.rarest')}</div>
+          {card(rarest, after + 160, true)}
+        </>
+      )}
+      {done && <Quip c={c} family="badges" value={deck.filter((b) => b.tier === 3).length} delay={600} />}
       {locked.length > 0 && (
-        <button type="button" className="wr-btn sm wr-a" style={d(after + 100)} aria-expanded={all} onClick={() => setAll((v) => !v)} data-nav="ignore">
+        <button type="button" className="wr-btn sm wr-a" style={d(after + 300)} aria-expanded={all} onClick={() => setAll((v) => !v)} data-nav="ignore">
           {fmt.t(all ? 'badges.hideLocked' : 'badges.showLocked', { n: locked.length })}
         </button>
       )}
       {all && (
         <>
           <div className="wr-label">{fmt.t('badges.lockedTitle')}</div>
-          <div className="wr-badges">{locked.map((b, i) => card(b, 'off', Math.min(i, 12) * 40))}</div>
+          <div className="wr-badges">
+            {locked.map((b, i) => <div key={b.id} className="wr-bdg wr-pop off" style={d(Math.min(i, 12) * 40)}>{face(b)}</div>)}
+          </div>
         </>
       )}
     </div>
