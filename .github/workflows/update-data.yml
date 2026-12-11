@@ -93,6 +93,8 @@ jobs:
           echo "Missing portraits: $missing"
           npx playwright install --with-deps chromium
           node scripts/fetch-portraits.mjs
+          # the small copies the static hero pages and square tiles use
+          node scripts/portrait-variants.mjs
 
       - name: Warn about heroes without a Russian name or portrait
         run: node scripts/check-hero-assets.mjs
