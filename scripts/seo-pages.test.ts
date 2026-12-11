@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs script
 import { pageFor, SEO, URLS } from './seo-pages.mjs';
@@ -59,11 +59,11 @@ describe('serving and crawling', () => {
     expect(rest).toEqual({ source: '/', destination: '/en.html' });
     expect(JSON.stringify(vercel.rewrites)).not.toContain('index.html');
     // the language is the path, never a parameter that decides what is served
-    const pages = vercel.rewrites.filter((r: { destination: string }) => !/^\/api\/(moment|wrapped)\?/.test(r.destination));
+    const pages = vercel.rewrites.filter((r: { destination: string }) => !r.destination.startsWith('/api/moment'));
     expect(JSON.stringify(pages)).not.toContain('"query"');
   });
   it('shared moment links: only link-preview bots get the server page, the language still from the path', () => {
-    const bots = vercel.rewrites.filter((r: { destination: string }) => r.destination.startsWith('/api/moment'));
+    const bots = vercel.rewrites.filter((r: { destination: string }) => r.destination.startsWith('/api/moment') && !r.destination.includes('kind=wrapped'));
     expect(bots.map((r: { source: string; destination: string }) => [r.source, r.destination])).toEqual([['/ru/', '/api/moment?lang=ru'], ['/', '/api/moment?lang=en']]);
     for (const r of bots) {
       const ua = r.has.find((x: { key: string }) => x.key === 'user-agent');
@@ -77,8 +77,8 @@ describe('serving and crawling', () => {
     expect(vercel.rewrites.findIndex((r: { destination: string }) => r.destination === '/en.html')).toBeGreaterThan(1);
   });
   it('shared Wrapped links: only link-preview bots with the numbers code get the server page, before the app', () => {
-    const bots = vercel.rewrites.filter((r: { destination: string }) => r.destination.startsWith('/api/wrapped?'));
-    expect(bots.map((r: { source: string; destination: string }) => [r.source, r.destination])).toEqual([['/ru/wrapped', '/api/wrapped?lang=ru'], ['/wrapped', '/api/wrapped?lang=en']]);
+    const bots = vercel.rewrites.filter((r: { destination: string }) => r.destination.includes('kind=wrapped'));
+    expect(bots.map((r: { source: string; destination: string }) => [r.source, r.destination])).toEqual([['/ru/wrapped', '/api/moment?lang=ru&kind=wrapped'], ['/wrapped', '/api/moment?lang=en&kind=wrapped']]);
     for (const r of bots) {
       const ua = r.has.find((x: { key: string }) => x.key === 'user-agent');
       for (const bot of ['TelegramBot (like TwitterBot)', 'vkShare; +http://vk.com/dev/Share', 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)']) expect(new RegExp(`^${ua.value}$`).test(bot)).toBe(true);
@@ -86,8 +86,8 @@ describe('serving and crawling', () => {
       expect(r.has.filter((x: { type: string }) => x.type === 'query').map((x: { key: string }) => x.key)).toEqual(['player', 'c']);
     }
     const at = (dest: string, src: string) => vercel.rewrites.findIndex((r: { source: string; destination: string }) => r.source === src && r.destination === dest);
-    expect(at('/api/wrapped?lang=ru', '/ru/wrapped')).toBeLessThan(at('/ru.html', '/ru/wrapped'));
-    expect(at('/api/wrapped?lang=en', '/wrapped')).toBeLessThan(at('/en.html', '/wrapped'));
+    expect(at('/api/moment?lang=ru&kind=wrapped', '/ru/wrapped')).toBeLessThan(at('/ru.html', '/ru/wrapped'));
+    expect(at('/api/moment?lang=en&kind=wrapped', '/wrapped')).toBeLessThan(at('/en.html', '/wrapped'));
   });
   it('old ?lang=ru links and /en/ go to the right address (301)', () => {
     const r = vercel.redirects as { source: string; has?: { key: string; value: string }[]; destination: string; statusCode: number }[];
@@ -97,6 +97,13 @@ describe('serving and crawling', () => {
     expect(find('/ru')).toMatchObject({ destination: '/ru/', statusCode: 301 });
     expect(find('/en/')).toMatchObject({ destination: '/', statusCode: 301 });
     expect(find('/en/(features|counter-picks|match-analysis|player-comparison|player-stats|privacy|terms|contact|methodology)')).toMatchObject({ destination: '/$1', statusCode: 301 });
+  });
+  it('no more than 12 functions (Vercel Hobby): every .ts in api/ outside _folders counts, tests too', () => {
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.name.startsWith('_') || e.name.startsWith('.') ? [] : e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.(ts|js|mjs)$/.test(e.name) ? [`${dir}/${e.name}`] : []));
+    const fns = walk('api');
+    expect(fns.filter((f) => f.includes('.test.')), 'tests belong in api/_tests').toEqual([]);
+    expect(fns.length).toBeLessThanOrEqual(12);
+    for (const f of Object.keys(vercel.functions ?? {})) expect(fns, `vercel.json functions: ${f}`).toContain(f);
   });
   it('robots.txt allows the site, hides the API and names the sitemap; the sitemap lists both versions', () => {
     const robots = readFileSync('public/robots.txt', 'utf8');

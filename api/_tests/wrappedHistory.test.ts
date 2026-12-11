@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { historyQuery, toHistoryRows } from './_lib/stratzHistory';
-import { admit, cachePage, pageTtl, QUEUE, release, SEASON_END_S, type Redis } from './_lib/wrappedQueue';
-import { handle, HISTORY_FROM, HISTORY_TO } from './wrapped-history';
+import { historyQuery, toHistoryRows } from '../_lib/stratzHistory';
+import { admit, cachePage, pageTtl, QUEUE, release, SEASON_END_S, type Redis } from '../_lib/wrappedQueue';
+import { handle, HISTORY_FROM, HISTORY_TO } from '../wrapped-history';
 
 /** Just the Redis commands the line and the cache use, in memory. */
 function fakeRedis() {

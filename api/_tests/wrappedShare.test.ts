@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import heroesRaw from '../public/data/heroes.json';
-import { decodeShare, encodeShare, readPlayer, shareTexts } from './_lib/wrappedShare.js';
-import { GET } from './wrapped.js';
+import heroesRaw from '../../public/data/heroes.json';
+import { decodeShare, encodeShare, readPlayer, shareTexts } from '../_lib/wrappedShare.js';
+import { GET } from '../moment.js';
 
 const PAGE = '<html><head><title>LastPick</title><meta name="description" content="x" /><meta property="og:title" content="LastPick" /><meta property="og:url" content="https://lastpick.pro/ru/" /><meta property="og:image" content="/og-image.png" /><meta property="og:image:width" content="1200" /></head><body></body></html>';
 const sum = { year: 2026, heroId: 14, matches: 812, winrate: 52.3, hours: 410, badges: 18, gold: 3 };
@@ -46,17 +46,17 @@ describe('shared Wrapped page for preview bots', () => {
 
   it('puts the year, the hero and the card image in the head', async () => {
     stub();
-    const res = await GET(new Request(`https://lastpick.pro/api/wrapped?lang=ru&player=177870624&c=${encodeShare(sum)}`));
+    const res = await GET(new Request(`https://lastpick.pro/api/moment?lang=ru&kind=wrapped&player=177870624&c=${encodeShare(sum)}`));
     const html = await res.text();
     expect(html).toContain('<title>Pudge, 812 матчей, 52,3% побед — мой 2026 в Dota 2</title>');
-    expect(html).toContain(`/api/wrapped-image?c=${encodeURIComponent(encodeShare(sum))}&amp;lang=ru`);
+    expect(html).toContain(`/api/moment-image?kind=wrapped&amp;c=${encodeURIComponent(encodeShare(sum))}&amp;lang=ru`);
     expect(html).toContain('/ru/wrapped?player=177870624');
     expect(html.match(/og:image:width/g)).toHaveLength(1);
   });
 
   it('a link without a valid code gets the plain page', async () => {
     stub();
-    const res = await GET(new Request('https://lastpick.pro/api/wrapped?lang=ru&player=177870624&c=nope'));
+    const res = await GET(new Request('https://lastpick.pro/api/moment?lang=ru&kind=wrapped&player=177870624&c=nope'));
     expect(await res.text()).toBe(PAGE);
   });
 });

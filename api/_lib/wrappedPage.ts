@@ -1,9 +1,9 @@
-import { env } from './_lib/env.js';
-import { decodeShare, readPlayer, shareTexts, type Lang, type ShareSummary } from './_lib/wrappedShare.js';
+import { env } from './env.js';
+import { decodeShare, readPlayer, shareTexts, type Lang, type ShareSummary } from './wrappedShare.js';
 
 /**
  * A shared Wrapped link opened by a link-preview bot (Telegram, VK, Discord…;
- * vercel.json routes only bots here, by User-Agent): the app's page with the
+ * vercel.json routes only bots to api/moment?kind=wrapped, by User-Agent): the app's page with the
  * player's year in the title, description and card image. People always get
  * the static app. A link without a valid `c` code: the plain page.
  */
@@ -29,7 +29,7 @@ export function readWrappedQuery(url: URL): WrappedQuery | null {
 
 const path = (lang: Lang) => (lang === 'ru' ? '/ru/wrapped' : '/wrapped');
 export const wrappedUrl = (q: WrappedQuery) => `${env.siteUrl()}${path(q.lang)}?${new URLSearchParams({ player: String(q.player), c: q.code })}`;
-export const wrappedImageUrl = (q: WrappedQuery) => `${env.siteUrl()}/api/wrapped-image?${new URLSearchParams({ c: q.code, lang: q.lang })}`;
+export const wrappedImageUrl = (q: WrappedQuery) => `${env.siteUrl()}/api/moment-image?${new URLSearchParams({ kind: 'wrapped', c: q.code, lang: q.lang })}`;
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -52,7 +52,8 @@ export function withWrappedHead(html: string, q: WrappedQuery, heroName: string)
   return html.replace('</head>', '    <meta property="og:image:width" content="1200" />\n    <meta property="og:image:height" content="630" />\n  </head>');
 }
 
-export async function GET(req: Request): Promise<Response> {
+/** The page for a bot (api/moment.ts with ?kind=wrapped: one function serves both previews — the Hobby plan allows 12). */
+export async function wrappedPage(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const q = readWrappedQuery(url);
   const lang = q?.lang ?? (url.searchParams.get('lang') === 'ru' ? 'ru' : 'en');

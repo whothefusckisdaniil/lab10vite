@@ -1,4 +1,5 @@
 import { loadPreview, readQuery, withMomentHead } from './_lib/moment.js';
+import { wrappedPage } from './_lib/wrappedPage.js';
 
 /**
  * A shared moment link opened by a link-preview bot (Discord, Telegram, X,
@@ -12,6 +13,8 @@ import { loadPreview, readQuery, withMomentHead } from './_lib/moment.js';
  */
 export async function GET(req: Request): Promise<Response> {
   const url = new URL(req.url);
+  // a shared Wrapped (same function: the Hobby plan allows 12)
+  if (url.searchParams.get('kind') === 'wrapped') return wrappedPage(req);
   const q = readQuery(url);
   // the page and the moment at the same time: the slower of the two, not their sum
   const [page, r] = await Promise.all([

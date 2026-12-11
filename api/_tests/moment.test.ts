@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import parsedRaw from '../src/match/fixtures/parsed-ranked.json';
-import heroesRaw from '../public/data/heroes.json';
-import { normalizeMatch, type RawMatch } from '../src/match/normalize';
-import { getMatchEvents } from '../src/match/summary';
-import { swings, verdict } from '../src/match/analyze/story';
-import { positions } from '../src/match/analyze/players';
-import { fights } from '../src/match/analyze/fights';
-import { laning } from '../src/match/analyze/lanes';
-import { deaths } from '../src/match/analyze/deaths';
-import type { Hero } from '../src/types';
-import { GET } from './moment.js';
+import parsedRaw from '../../src/match/fixtures/parsed-ranked.json';
+import heroesRaw from '../../public/data/heroes.json';
+import { normalizeMatch, type RawMatch } from '../../src/match/normalize';
+import { getMatchEvents } from '../../src/match/summary';
+import { swings, verdict } from '../../src/match/analyze/story';
+import { positions } from '../../src/match/analyze/players';
+import { fights } from '../../src/match/analyze/fights';
+import { laning } from '../../src/match/analyze/lanes';
+import { deaths } from '../../src/match/analyze/deaths';
+import type { Hero } from '../../src/types';
+import { GET } from '../moment.js';
 
 const heroes = heroesRaw as unknown as Hero[];
 const raw = parsedRaw as unknown as RawMatch;

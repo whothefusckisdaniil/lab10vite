@@ -1,12 +1,12 @@
-import { env } from './_lib/env.js';
-import { renderWrappedPng } from './_lib/wrappedCard.js';
-import { decodeShare, shareTexts } from './_lib/wrappedShare.js';
-import { loadHeroes } from './wrapped.js';
+import { env } from './env.js';
+import { renderWrappedPng } from './wrappedCard.js';
+import { decodeShare, shareTexts } from './wrappedShare.js';
+import { loadHeroes } from './wrappedPage.js';
 
 const RENDERS = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/videos/dota_react/heroes/renders/';
 
-/** The preview image of a shared Wrapped (1200×630 PNG) from the link's numbers; the site's own image when it cannot be drawn. */
-export async function GET(req: Request): Promise<Response> {
+/** api/moment-image?kind=wrapped — the preview image of a shared Wrapped (1200×630 PNG) from the link's numbers; the site's own image when it cannot be drawn. */
+export async function wrappedImage(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const summary = decodeShare(url.searchParams.get('c'));
   const lang = url.searchParams.get('lang') === 'ru' ? 'ru' : 'en';
