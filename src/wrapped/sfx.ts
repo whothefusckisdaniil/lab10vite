@@ -99,3 +99,45 @@ export function playFlip(tier: number, volume: number, last = false) {
   const end = at + 0.05 + notes.length * 0.065;
   for (let i = 0; i < (last ? 10 : 6); i++) tone(c, echo, end + i * 0.045, hz(96 + ((i * 5) % 12)), 'sine', 0.035, 0.35);
 }
+
+/**
+ * The player card charging before it turns: a low rumble that rises in pitch
+ * and loudness for `seconds`, with a quickening tremolo (the shake you hear).
+ */
+export function playCharge(seconds: number, volume: number) {
+  if (volume <= 0) return;
+  const c = audio();
+  if (!c) return;
+  const at = c.currentTime + 0.01, end = at + seconds;
+  const out = c.createGain();
+  out.gain.setValueAtTime(0.0001, at);
+  out.gain.exponentialRampToValueAtTime(Math.min(1, volume) * 0.32, end - 0.05);
+  out.gain.exponentialRampToValueAtTime(0.0001, end + 0.08);
+  out.connect(c.destination);
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(300, at);
+  lp.frequency.exponentialRampToValueAtTime(2600, end);
+  lp.connect(out);
+  // the tremolo: a gain wobbling faster and faster
+  const trem = c.createGain();
+  trem.gain.value = 0.6;
+  trem.connect(lp);
+  const lfo = c.createOscillator();
+  lfo.frequency.setValueAtTime(7, at);
+  lfo.frequency.exponentialRampToValueAtTime(28, end);
+  const depth = c.createGain();
+  depth.gain.value = 0.4;
+  lfo.connect(depth).connect(trem.gain);
+  for (const [type, from, to] of [['sawtooth', 55, 220], ['sine', 110, 660]] as const) {
+    const o = c.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(from, at);
+    o.frequency.exponentialRampToValueAtTime(to, end);
+    o.connect(trem);
+    o.start(at);
+    o.stop(end + 0.1);
+  }
+  lfo.start(at);
+  lfo.stop(end + 0.1);
+}

@@ -613,3 +613,59 @@ li[data-s='done'] .wr-dot { background: var(--wr-pos); }
   .wr-pcard, .wr-pcard .front, .wr-pcard .back { transition: none; }
   .wr-pcard.r-legendary .front, .wr-pcard.up .shine { animation: none; }
 }
+
+/* the card waits face down, breathing, until tapped; then it charges (shakes, glows in its rarity) and turns */
+.wr-pcard-wrap { position: relative; }
+.wr-pcard-wrap .wr-sparks { z-index: 5; }
+.wr-pcard-wrap.down .wr-pcard { animation: wr-pcard-float 3s ease-in-out infinite; }
+@keyframes wr-pcard-float { 50% { translate: 0 -6px; } }
+.wr-pcard-wrap.down .back { animation: wr-pcard-call 1.8s ease-in-out infinite; }
+@keyframes wr-pcard-call {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 0 26px -6px rgba(255,180,58,.45); border-color: rgba(255,180,58,.55); }
+  50% { box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 0 60px 4px rgba(255,180,58,.75), 0 0 0 2px rgba(255,226,154,.35) inset; border-color: rgba(255,226,154,.95); }
+}
+.wr-pcard .back::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 38%, rgba(255,240,200,.28) 50%, transparent 62%); background-size: 300% 100%; background-position: 130% 0; }
+.wr-pcard-wrap.down .back::after { animation: wr-pcard-sweep 2.8s ease-in-out 1s infinite; }
+@keyframes wr-pcard-sweep { 0% { background-position: 130% 0; } 55%, 100% { background-position: -30% 0; } }
+.wr-pcard-tap { margin-top: 14px; text-align: center; font: 700 13px/1.2 var(--wr-display); letter-spacing: .06em; color: var(--wr-gold); animation: wr-pcard-tap 1.8s ease-in-out infinite; }
+@keyframes wr-pcard-tap { 50% { opacity: .45; translate: 0 2px; } }
+.wr-pcard-wrap.charging .wr-pcard-tap { visibility: hidden; }
+.wr-pcard.charging { animation: wr-pcard-shake var(--charge, 1.2s) linear both; }
+.wr-pcard.charging .back { animation: wr-pcard-heat var(--charge, 1.2s) ease-in both; }
+@keyframes wr-pcard-heat {
+  0% { box-shadow: 0 0 30px -6px rgba(255,180,58,.5); border-color: rgba(255,180,58,.6); }
+  100% { box-shadow: 0 0 0 3px var(--hi) inset, 0 0 90px 18px color-mix(in srgb, var(--lo) 85%, transparent), 0 0 30px 4px var(--hi); border-color: var(--hi);
+    background-color: color-mix(in srgb, var(--lo) 40%, #0c0e13); }
+}
+.wr-pcard.charging .back svg { animation: wr-pcard-core var(--charge, 1.2s) ease-in both; }
+@keyframes wr-pcard-core { 100% { scale: 1.25; filter: drop-shadow(0 0 40px var(--hi)) brightness(1.6); } }
+@keyframes wr-pcard-shake {
+  0.0% { translate: -0.9px 0.5px; rotate: -0.52deg; scale: 1.000; }
+  4.17% { translate: 1.6px -0.4px; rotate: 0.54deg; scale: 1.003; }
+  8.33% { translate: -0.8px -0.1px; rotate: 0.58deg; scale: 1.006; }
+  12.5% { translate: 0.4px 0.5px; rotate: -0.64deg; scale: 1.009; }
+  16.67% { translate: -1.6px -0.7px; rotate: 0.70deg; scale: 1.012; }
+  20.83% { translate: 2.1px 0.4px; rotate: 0.78deg; scale: 1.015; }
+  25.0% { translate: -0.8px 0.3px; rotate: -0.87deg; scale: 1.018; }
+  29.17% { translate: 1.0px -0.9px; rotate: 0.96deg; scale: 1.020; }
+  33.33% { translate: -2.9px 1.0px; rotate: 1.07deg; scale: 1.023; }
+  37.5% { translate: 2.6px -0.3px; rotate: -1.18deg; scale: 1.026; }
+  41.67% { translate: -0.8px -0.7px; rotate: 1.30deg; scale: 1.029; }
+  45.83% { translate: 2.2px 1.4px; rotate: 1.43deg; scale: 1.032; }
+  50.0% { translate: -4.5px -1.2px; rotate: -1.56deg; scale: 1.035; }
+  54.17% { translate: 2.7px 0.1px; rotate: 1.71deg; scale: 1.038; }
+  58.33% { translate: -1.1px 1.3px; rotate: 1.85deg; scale: 1.041; }
+  62.5% { translate: 4.3px -2.0px; rotate: -2.01deg; scale: 1.044; }
+  66.67% { translate: -5.9px 1.4px; rotate: 2.17deg; scale: 1.047; }
+  70.83% { translate: 2.4px 0.4px; rotate: 2.34deg; scale: 1.050; }
+  75.0% { translate: -2.2px -2.1px; rotate: -2.51deg; scale: 1.052; }
+  79.17% { translate: 7.0px 2.6px; rotate: 2.69deg; scale: 1.055; }
+  83.33% { translate: -6.7px -1.2px; rotate: 2.88deg; scale: 1.058; }
+  87.5% { translate: 2.1px -1.2px; rotate: -3.07deg; scale: 1.061; }
+  91.67% { translate: -4.5px 3.1px; rotate: 3.27deg; scale: 1.064; }
+  95.83% { translate: 9.9px -3.0px; rotate: 3.47deg; scale: 1.067; }
+  100.0% { translate: 0.0px 0.0px; rotate: 0.00deg; scale: 1.070; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wr-pcard-wrap.down .wr-pcard, .wr-pcard-wrap.down .back, .wr-pcard-wrap.down .back::after, .wr-pcard-tap, .wr-pcard.charging, .wr-pcard.charging .back { animation: none; }
+}

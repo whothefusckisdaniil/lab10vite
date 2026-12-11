@@ -552,12 +552,12 @@ function BadgeArt({ id }: { id: BadgeId }) {
 const turned = new Map<string, Set<BadgeId>>();
 
 /** Gold (and the rarest card) bursts into sparks; a fixed fan of vectors, so every burst looks the same. */
-function Sparks({ n }: { n: number }) {
+export function Sparks({ n, reach = 1 }: { n: number; reach?: number }) {
   return (
     <span className="wr-sparks" aria-hidden="true">
       {Array.from({ length: n }, (_, i) => {
         const a = (i / n) * Math.PI * 2 + (i % 2) * 0.2;
-        const r = 70 + ((i * 37) % 60);
+        const r = (70 + ((i * 37) % 60)) * reach;
         return <i key={i} style={{ '--dx': `${Math.cos(a) * r}px`, '--dy': `${Math.sin(a) * r}px`, '--s': `${0.6 + ((i * 13) % 7) / 10}` } as CSSProperties} />;
       })}
     </span>
