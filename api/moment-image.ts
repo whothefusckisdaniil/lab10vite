@@ -2,15 +2,12 @@ import { loadPreview, readQuery } from './_lib/moment.js';
 import { renderMomentPng } from './_lib/momentCard.js';
 import { env } from './_lib/env.js';
 import { wrappedImage } from './_lib/wrappedImage.js';
-import { heroRender } from './_lib/heroRender.js';
 
 /** The card image of a shared moment (1200×630 PNG); the site's own image when the moment cannot be drawn. */
 export async function GET(req: Request): Promise<Response> {
   const url = new URL(req.url);
   // a shared Wrapped's card (same function: the Hobby plan allows 12)
   if (url.searchParams.get('kind') === 'wrapped') return wrappedImage(req);
-  // a hero's 3D render from our origin, for the Wrapped poster's canvas
-  if (url.searchParams.get('kind') === 'render') return heroRender(req);
   const q = readQuery(url);
   const fallback = () => Response.redirect(`${env.siteUrl()}/og-image.png?v=3`, 302);
   if (!q) return fallback();

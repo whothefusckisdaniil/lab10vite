@@ -1,10 +1,9 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import type { Hero } from '../types';
 import type { WrappedStats } from './stats';
-import type { PosterData } from './poster';
+import { heroIconUrl, type PosterData } from './poster';
 import { d, reducedMotion, type SlideCtx } from './slides';
 import { celebrate } from './fx';
-import { HeroRender } from './HeroRender';
 import { playFlip } from './sfx';
 import type { Fmt } from './strings';
 
@@ -74,7 +73,7 @@ export function PlayerCard({ card, c, delay = 150 }: { card: PosterData; c: Slid
           </div>
           {card.hero && (
             <div className="art">
-              <HeroRender hero={card.hero} alt={card.hero.name} />
+              <img className="px" src={heroIconUrl(card.hero)} alt={card.hero.name} decoding="async" />
               <span className="hero">{card.heroLabel} · {card.hero.name}</span>
             </div>
           )}

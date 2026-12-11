@@ -96,6 +96,11 @@ jobs:
           # the small copies the static hero pages and square tiles use
           node scripts/portrait-variants.mjs
 
+      # The pixel minimap icons of the Wrapped player card (plain download, no browser).
+      - name: Download minimap icons for new heroes
+        continue-on-error: true
+        run: node scripts/fetch-hero-icons.mjs
+
       - name: Warn about heroes without a Russian name or portrait
         run: node scripts/check-hero-assets.mjs
 

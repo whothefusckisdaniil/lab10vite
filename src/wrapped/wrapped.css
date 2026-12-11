@@ -549,12 +549,19 @@ li[data-s='done'] .wr-dot { background: var(--wr-pos); }
 .wr-pcard-wrap { display: block; width: min(80vw, 330px, 52dvh); margin: 2px auto 4px; perspective: 1300px; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
   rotate: calc(var(--ty, 0) * -1) var(--tx, 0) 0.0001 calc(var(--tm, 0) * 12deg); }
 .wr-pcard-wrap:focus-visible .wr-pcard .face { outline: 2px solid var(--wr-gold); outline-offset: 4px; }
-.wr-pcard { --hi: #FFE29A; --lo: #E07A12; position: relative; transform-style: preserve-3d; transform: rotateY(180deg); transition: transform 1s cubic-bezier(.2,.9,.25,1.12); }
+.wr-pcard { --hi: #FFE29A; --lo: #E07A12; --turn: .9s; position: relative; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transform: rotateY(180deg); transition: transform var(--turn) ease-in-out; }
 .wr-pcard.up { transform: rotateY(0deg); }
+/* iOS Safari does not always hide a turned face (video, blend modes inside): the faces swap
+   by hand at the half-turn too (ease-in-out = 90° at half the time) */
+.wr-pcard .front { visibility: hidden; transition: visibility 0s calc(var(--turn) / 2); }
+.wr-pcard.up .front { visibility: visible; }
+.wr-pcard .back { visibility: visible; transition: visibility 0s calc(var(--turn) / 2); }
+.wr-pcard.up .back { visibility: hidden; }
 .wr-pcard.r-common { --hi: #DCE3EC; --lo: #8E9AAB; }
 .wr-pcard.r-rare { --hi: #9CD0FF; --lo: #3D8BFF; }
 .wr-pcard.r-epic { --hi: #E2B8FF; --lo: #9A4DFF; }
 .wr-pcard .face { border-radius: 22px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.wr-pcard .back { -webkit-transform: rotateY(180deg) translateZ(1px); transform: rotateY(180deg) translateZ(1px); }
 .wr-pcard .front { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 12px 14px 14px; text-align: center;
   border: 3px solid transparent;
   background:
@@ -564,10 +571,10 @@ li[data-s='done'] .wr-dot { background: var(--wr-pos); }
 .wr-pcard.r-legendary .front { animation: wr-pcard-glow 2.6s ease-in-out infinite; }
 @keyframes wr-pcard-glow { 50% { box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 24px 60px -18px rgba(224,122,18,.8), 0 0 70px -4px rgba(255,180,58,.7); } }
 .wr-pcard .front > * { position: relative; z-index: 1; }
-.wr-pcard .foil { position: absolute !important; inset: 0; z-index: 2 !important; pointer-events: none; mix-blend-mode: color-dodge; opacity: .55;
+.wr-pcard .foil { position: absolute !important; inset: 0; z-index: 2 !important; pointer-events: none; opacity: .4;
   background: linear-gradient(115deg, transparent 18%, rgba(255,110,200,.35) 32%, rgba(110,200,255,.38) 44%, rgba(255,230,130,.35) 56%, rgba(140,255,190,.3) 68%, transparent 82%);
   background-size: 260% 260%; background-position: calc(50% + var(--tx, 0) * 45%) calc(50% + var(--ty, 0) * 45%); }
-.wr-pcard.r-common .foil { opacity: .22; }
+.wr-pcard.r-common .foil { opacity: .2; }
 .wr-pcard .shine { position: absolute !important; inset: 0; z-index: 3 !important; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%); background-size: 300% 100%; background-position: 120% 0; opacity: 0; }
 .wr-pcard.up .shine { animation: wr-pcard-shine 1.2s .75s ease-out both; }
 @keyframes wr-pcard-shine { 0% { opacity: 1; background-position: 120% 0; } 100% { opacity: 1; background-position: -40% 0; } }
@@ -577,11 +584,13 @@ li[data-s='done'] .wr-dot { background: var(--wr-pos); }
 .wr-pcard .art { width: 100%; aspect-ratio: 16 / 11; border-radius: 14px; overflow: hidden; position: relative; border: 1px solid color-mix(in srgb, var(--hi) 45%, transparent);
   background: radial-gradient(ellipse 70% 75% at 50% 64%, color-mix(in srgb, var(--lo) 60%, transparent), color-mix(in srgb, var(--lo) 18%, transparent) 50%, transparent 75%), #0a0b10; }
 .wr-pcard .art::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(180deg, transparent 62%, rgba(7,8,11,.88)); }
-.wr-pcard .art .wr-render, .wr-pcard .art .wr-hero { position: absolute; inset: 0; width: auto; height: auto; aspect-ratio: auto; margin: 0; }
-.wr-pcard .art .wr-render::before { inset: 20% 14% 4%; background: radial-gradient(closest-side, color-mix(in srgb, var(--hi) 45%, transparent), transparent); }
-.wr-pcard .art .wr-render::after { left: 24%; right: 24%; bottom: 13%; height: 7%; background: radial-gradient(closest-side, color-mix(in srgb, var(--hi) 60%, transparent), transparent); }
-.wr-pcard .art .wr-render .stage { left: 50%; right: auto; width: 100%; translate: -50% 0; bottom: -14%; }
-.wr-pcard .art .wr-hero img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; border-radius: 0; }
+.wr-pcard .art { display: grid; place-items: center; background-image:
+    linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px),
+    radial-gradient(ellipse 70% 75% at 50% 48%, color-mix(in srgb, var(--lo) 65%, transparent), color-mix(in srgb, var(--lo) 18%, transparent) 50%, transparent 75%);
+  background-size: 6px 6px, 6px 6px, auto; background-color: #0a0b10; }
+.wr-pcard .art .px { width: 160px; height: 160px; margin-top: -14px; image-rendering: crisp-edges; image-rendering: pixelated; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--hi) 55%, transparent)); animation: wr-px-bob 2.4s steps(4, jump-none) infinite alternate; }
+@keyframes wr-px-bob { from { translate: 0 0; } to { translate: 0 -8px; } }
+@media (prefers-reduced-motion: reduce) { .wr-pcard .art .px { animation: none; } }
 .wr-pcard .art .hero { position: absolute; left: 0; right: 0; bottom: 7px; z-index: 3; font: 600 9px/1.2 Inter, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--wr-gold); }
 .wr-pcard .name { font-size: 12px; color: var(--wr-ink); opacity: .9; margin-top: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wr-pcard .arch { font: 800 clamp(19px, 6.2vw, 25px)/1.08 var(--wr-display); background: linear-gradient(180deg, #FFE29A, #FFB43A 55%, #E07A12); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -596,11 +605,11 @@ li[data-s='done'] .wr-dot { background: var(--wr-pos); }
 .wr-pcard .bdg { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
 .wr-pcard .bdg img { width: 30px; height: 30px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
 .wr-pcard .bdg span { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--wr-muted, #8A94A6); margin-left: 2px; }
-.wr-pcard .back { position: absolute; inset: 0; transform: rotateY(180deg); display: grid; place-content: center; justify-items: center; gap: 14px; border: 3px solid rgba(255,180,58,.6);
+.wr-pcard .back { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; border: 3px solid rgba(255,180,58,.6);
   background: radial-gradient(circle at 50% 42%, rgba(255,180,58,.28), transparent 55%), repeating-linear-gradient(45deg, rgba(255,180,58,.07) 0 10px, transparent 10px 20px), #0c0e13; }
 .wr-pcard .back svg { filter: drop-shadow(0 0 24px rgba(255,180,58,.7)); }
 .wr-pcard .back span { font: 800 13px/1 var(--wr-display); letter-spacing: .2em; color: var(--wr-gold); }
 @media (prefers-reduced-motion: reduce) {
-  .wr-pcard { transition: none; }
+  .wr-pcard, .wr-pcard .front, .wr-pcard .back { transition: none; }
   .wr-pcard.r-legendary .front, .wr-pcard.up .shine { animation: none; }
 }

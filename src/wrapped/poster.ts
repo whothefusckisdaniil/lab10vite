@@ -154,46 +154,40 @@ export function centred(ctx: CanvasRenderingContext2D, text: string, cx: number,
   ctx.textAlign = 'left';
 }
 
-/** The hero's 3D render, through our own origin (the Steam CDN does not allow canvas reads elsewhere). */
-export const heroRenderUrl = (hero: Hero) => `/api/moment-image?kind=render&hero=${hero.key.replace('npc_dota_hero_', '')}`;
+/** The hero's pixel minimap icon (32×32, public/heroes/icons, scripts/fetch-hero-icons.mjs). */
+export const heroIconUrl = (hero: Hero) => `/heroes/icons/${hero.key.replace('npc_dota_hero_', '')}.png`;
 
-/** The 3D hero standing in a window lit in the card's colour. */
-function heroStage(ctx: CanvasRenderingContext2D, render: HTMLImageElement, x: number, y: number, w: number, h: number, hi: string, lo: string, zoom = 1.45) {
+/** The pixel hero in a window lit in the card's colour, scaled by whole pixels (no smoothing). */
+function heroStage(ctx: CanvasRenderingContext2D, icon: HTMLImageElement, x: number, y: number, w: number, h: number, hi: string, lo: string) {
   const r = Math.min(w, h) * 0.09;
   ctx.save();
   roundRect(ctx, x, y, w, h, r);
   ctx.clip();
   ctx.fillStyle = '#0A0B10';
   ctx.fillRect(x, y, w, h);
-  const glow = ctx.createRadialGradient(x + w / 2, y + h * 0.62, 0, x + w / 2, y + h * 0.62, Math.max(w, h) * 0.62);
-  glow.addColorStop(0, hexA(lo, 0.65));
+  const cx = x + w / 2, cy = y + h * 0.48;
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.6);
+  glow.addColorStop(0, hexA(lo, 0.7));
   glow.addColorStop(0.45, hexA(lo, 0.22));
   glow.addColorStop(1, 'rgba(10,11,16,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(x, y, w, h);
-  // the floor the hero stands on
-  const fy = y + h * 0.93;
-  const floor = ctx.createRadialGradient(x + w / 2, fy, 0, x + w / 2, fy, w * 0.36);
-  floor.addColorStop(0, hexA(hi, 0.55));
-  floor.addColorStop(1, hexA(hi, 0));
-  ctx.save();
-  ctx.translate(x + w / 2, fy);
-  ctx.scale(1, 0.16);
-  ctx.translate(-(x + w / 2), -fy);
-  ctx.fillStyle = floor;
-  ctx.fillRect(x, fy - w * 0.4, w, w * 0.8);
-  ctx.restore();
-  // the render: feet on the floor, the figure most of the window's height (and never wider than it)
-  const s = Math.min(h * zoom, w * 1.1);
-  ctx.shadowColor = 'rgba(0,0,0,0.6)';
-  ctx.shadowBlur = 30;
-  ctx.drawImage(render, x + (w - s) / 2, fy - s * 0.86, s, s);
+  // a faint pixel grid, like an old screen
+  ctx.fillStyle = 'rgba(255,255,255,0.035)';
+  const cell = Math.max(6, Math.round(h / 40));
+  for (let gx = x; gx < x + w; gx += cell) ctx.fillRect(gx, y, 1, h);
+  for (let gy = y; gy < y + h; gy += cell) ctx.fillRect(x, gy, w, 1);
+  // whole-pixel scale: each icon pixel a crisp square
+  const n = icon.naturalWidth || 32;
+  const scale = Math.max(1, Math.floor((h * 0.78) / n));
+  const size = n * scale;
+  const ix = Math.round(cx - size / 2), iy = Math.round(cy - size / 2);
+  ctx.imageSmoothingEnabled = false;
+  ctx.shadowColor = hexA(hi, 0.55);
+  ctx.shadowBlur = size * 0.12;
+  ctx.drawImage(icon, ix, iy, size, size);
   ctx.shadowBlur = 0;
-  const shade = ctx.createLinearGradient(0, y, 0, y + h);
-  shade.addColorStop(0.7, 'rgba(7,8,11,0)');
-  shade.addColorStop(1, 'rgba(7,8,11,0.5)');
-  ctx.fillStyle = shade;
-  ctx.fillRect(x, y, w, h);
+  ctx.imageSmoothingEnabled = true;
   ctx.restore();
   ctx.save();
   roundRect(ctx, x, y, w, h, r);
@@ -219,9 +213,9 @@ export async function renderWrappedPoster(format: CardFormat, d: PosterData): Pr
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('no canvas');
-  const [img, render, badgeImgs] = await Promise.all([
+  const [img, icon, badgeImgs] = await Promise.all([
     d.hero ? loadImage(localPortraitUrl(d.hero)) : Promise.resolve(null),
-    d.hero ? loadImage(heroRenderUrl(d.hero)) : Promise.resolve(null),
+    d.hero ? loadImage(heroIconUrl(d.hero)) : Promise.resolve(null),
     Promise.all(story ? d.badges.map((id) => loadImage(`/wrapped/badges/${id}.webp`)) : []),
     document.fonts?.load(`700 40px Unbounded`).catch(() => undefined),
     document.fonts?.load(`600 40px Inter`).catch(() => undefined),
@@ -296,7 +290,7 @@ export async function renderWrappedPoster(format: CardFormat, d: PosterData): Pr
     let y = cardY + 140;
     if (d.hero) {
       const size = 440;
-      if (render) heroStage(ctx, render, cardX + 44, y - 6, cardW - 88, size + 20, hi, lo);
+      if (icon) heroStage(ctx, icon, cardX + 44, y - 6, cardW - 88, size + 20, hi, lo);
       else heroTile(ctx, img, cx - size / 2, y, size);
       y += size + 70;
       caps(ctx, `${d.heroLabel} · ${d.hero.name}`, cx, y, 24, C.accent, 'center');
@@ -365,7 +359,7 @@ export async function renderWrappedPoster(format: CardFormat, d: PosterData): Pr
     const size = 360, px = 70, py = (h - size) / 2;
     if (d.hero) {
       const [hi, lo] = RARITY_COLOR[d.rarity];
-      if (render) heroStage(ctx, render, px, py, size, size, hi, lo, 1.15);
+      if (icon) heroStage(ctx, icon, px, py, size, size, hi, lo);
       else heroTile(ctx, img, px, py, size);
     }
     const x = d.hero ? px + size + 70 : 80, max = w - x - 60;
