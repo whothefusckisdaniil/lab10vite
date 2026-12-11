@@ -543,3 +543,64 @@ li[data-s='done'] .wr-dot { background: var(--wr-pos); }
 .wr-private-steps li::before { content: counter(wr-step); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--wr-gold); color: #1a1205; font: 800 12px/1 var(--wr-display); margin-top: 1px; }
 .wr-private-wait { margin: 4px 0 0; font-family: var(--wr-display, inherit); font-weight: 800; font-size: 22px; letter-spacing: .04em; color: var(--wr-gold, #ffb43a); }
 @media (prefers-reduced-motion: reduce) { .wr-private-face { animation: none; } }
+
+/* ── the player card (last screen) ── */
+.wr-legacy { gap: 14px; }
+.wr-pcard-wrap { display: block; width: min(80vw, 330px, 52dvh); margin: 2px auto 4px; perspective: 1300px; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
+  rotate: calc(var(--ty, 0) * -1) var(--tx, 0) 0.0001 calc(var(--tm, 0) * 12deg); }
+.wr-pcard-wrap:focus-visible .wr-pcard .face { outline: 2px solid var(--wr-gold); outline-offset: 4px; }
+.wr-pcard { --hi: #FFE29A; --lo: #E07A12; position: relative; transform-style: preserve-3d; transform: rotateY(180deg); transition: transform 1s cubic-bezier(.2,.9,.25,1.12); }
+.wr-pcard.up { transform: rotateY(0deg); }
+.wr-pcard.r-common { --hi: #DCE3EC; --lo: #8E9AAB; }
+.wr-pcard.r-rare { --hi: #9CD0FF; --lo: #3D8BFF; }
+.wr-pcard.r-epic { --hi: #E2B8FF; --lo: #9A4DFF; }
+.wr-pcard .face { border-radius: 22px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.wr-pcard .front { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 12px 14px 14px; text-align: center;
+  border: 3px solid transparent;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--lo) 28%, #0c0e13), #0c0e13 46%, color-mix(in srgb, var(--lo) 16%, #0c0e13)) padding-box,
+    linear-gradient(135deg, var(--hi), var(--lo) 50%, var(--hi)) border-box;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 24px 60px -18px color-mix(in srgb, var(--lo) 70%, transparent), 0 0 46px -8px color-mix(in srgb, var(--lo) 55%, transparent); }
+.wr-pcard.r-legendary .front { animation: wr-pcard-glow 2.6s ease-in-out infinite; }
+@keyframes wr-pcard-glow { 50% { box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 24px 60px -18px rgba(224,122,18,.8), 0 0 70px -4px rgba(255,180,58,.7); } }
+.wr-pcard .front > * { position: relative; z-index: 1; }
+.wr-pcard .foil { position: absolute !important; inset: 0; z-index: 2 !important; pointer-events: none; mix-blend-mode: color-dodge; opacity: .55;
+  background: linear-gradient(115deg, transparent 18%, rgba(255,110,200,.35) 32%, rgba(110,200,255,.38) 44%, rgba(255,230,130,.35) 56%, rgba(140,255,190,.3) 68%, transparent 82%);
+  background-size: 260% 260%; background-position: calc(50% + var(--tx, 0) * 45%) calc(50% + var(--ty, 0) * 45%); }
+.wr-pcard.r-common .foil { opacity: .22; }
+.wr-pcard .shine { position: absolute !important; inset: 0; z-index: 3 !important; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%); background-size: 300% 100%; background-position: 120% 0; opacity: 0; }
+.wr-pcard.up .shine { animation: wr-pcard-shine 1.2s .75s ease-out both; }
+@keyframes wr-pcard-shine { 0% { opacity: 1; background-position: 120% 0; } 100% { opacity: 1; background-position: -40% 0; } }
+.wr-pcard .top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wr-pcard .yr { font: 700 9px/1 var(--wr-display); letter-spacing: .14em; color: var(--hi); opacity: .85; }
+.wr-pcard .pill { font: 800 9px/1 var(--wr-display); letter-spacing: .16em; text-transform: uppercase; color: #120c04; padding: 5px 10px; border-radius: 99px; background: linear-gradient(180deg, var(--hi), var(--lo)); }
+.wr-pcard .art { width: 100%; aspect-ratio: 16 / 11; border-radius: 14px; overflow: hidden; position: relative; border: 1px solid color-mix(in srgb, var(--hi) 45%, transparent);
+  background: radial-gradient(ellipse 70% 75% at 50% 64%, color-mix(in srgb, var(--lo) 60%, transparent), color-mix(in srgb, var(--lo) 18%, transparent) 50%, transparent 75%), #0a0b10; }
+.wr-pcard .art::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(180deg, transparent 62%, rgba(7,8,11,.88)); }
+.wr-pcard .art .wr-render, .wr-pcard .art .wr-hero { position: absolute; inset: 0; width: auto; height: auto; aspect-ratio: auto; margin: 0; }
+.wr-pcard .art .wr-render::before { inset: 20% 14% 4%; background: radial-gradient(closest-side, color-mix(in srgb, var(--hi) 45%, transparent), transparent); }
+.wr-pcard .art .wr-render::after { left: 24%; right: 24%; bottom: 13%; height: 7%; background: radial-gradient(closest-side, color-mix(in srgb, var(--hi) 60%, transparent), transparent); }
+.wr-pcard .art .wr-render .stage { left: 50%; right: auto; width: 100%; translate: -50% 0; bottom: -14%; }
+.wr-pcard .art .wr-hero img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; border-radius: 0; }
+.wr-pcard .art .hero { position: absolute; left: 0; right: 0; bottom: 7px; z-index: 3; font: 600 9px/1.2 Inter, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--wr-gold); }
+.wr-pcard .name { font-size: 12px; color: var(--wr-ink); opacity: .9; margin-top: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-pcard .arch { font: 800 clamp(19px, 6.2vw, 25px)/1.08 var(--wr-display); background: linear-gradient(180deg, #FFE29A, #FFB43A 55%, #E07A12); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.wr-pcard .why { font-size: 11px; color: var(--wr-muted, #8A94A6); line-height: 1.3; }
+.wr-pcard .nums { width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.08); border-bottom: 1px solid rgba(255,255,255,.08); margin-top: 2px; }
+.wr-pcard .nums b { display: block; font: 700 17px/1.1 var(--wr-display); color: var(--wr-ink); }
+.wr-pcard .nums span { display: block; font-size: 8px; letter-spacing: .12em; text-transform: uppercase; color: var(--wr-muted, #8A94A6); margin-top: 3px; }
+.wr-pcard .rec { width: 100%; display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 4px 8px; text-align: left; padding: 7px 10px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid color-mix(in srgb, var(--hi) 30%, transparent); }
+.wr-pcard .rec .k { font: 600 8px/1 Inter, system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--hi); }
+.wr-pcard .rec b { font: 800 16px/1 var(--wr-display); color: var(--wr-ink); }
+.wr-pcard .rec .l { font-size: 10px; line-height: 1.25; color: var(--wr-muted, #8A94A6); }
+.wr-pcard .bdg { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.wr-pcard .bdg img { width: 30px; height: 30px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
+.wr-pcard .bdg span { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--wr-muted, #8A94A6); margin-left: 2px; }
+.wr-pcard .back { position: absolute; inset: 0; transform: rotateY(180deg); display: grid; place-content: center; justify-items: center; gap: 14px; border: 3px solid rgba(255,180,58,.6);
+  background: radial-gradient(circle at 50% 42%, rgba(255,180,58,.28), transparent 55%), repeating-linear-gradient(45deg, rgba(255,180,58,.07) 0 10px, transparent 10px 20px), #0c0e13; }
+.wr-pcard .back svg { filter: drop-shadow(0 0 24px rgba(255,180,58,.7)); }
+.wr-pcard .back span { font: 800 13px/1 var(--wr-display); letter-spacing: .2em; color: var(--wr-gold); }
+@media (prefers-reduced-motion: reduce) {
+  .wr-pcard { transition: none; }
+  .wr-pcard.r-legendary .front, .wr-pcard.up .shine { animation: none; }
+}

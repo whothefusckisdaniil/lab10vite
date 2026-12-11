@@ -6,6 +6,8 @@ import type { WrappedData } from './api';
 import type { RecordKind, Slide } from './story';
 import { WRAPPED_CONFIG } from './stats';
 import { HeroRender } from './HeroRender';
+import { PlayerCard } from './PlayerCard';
+import type { PosterData } from './poster';
 import { celebrate } from './fx';
 import { rankName, type Fmt } from './strings';
 import { quip, type JokeFamily } from './jokes';
@@ -451,29 +453,23 @@ export function archetypeWhy(c: SlideCtx, id: string, value: number): string {
   return c.fmt.t(`arch.${id}.why` as 'arch.loyalist.why', { v: c.fmt.int(value), hero });
 }
 
-function Legacy({ s, c, poster, actions }: { s: Extract<Slide, { kind: 'legacy' }>; c: SlideCtx; poster: string | null; actions: ReactNode }) {
+function Legacy({ c, card, actions }: { c: SlideCtx; card: PosterData | null; actions: ReactNode }) {
   const { fmt, data } = c;
   const main = data.stats.heroes.main;
   const hero = main ? c.heroById.get(main.heroId) : undefined;
   return (
-    <div className="wr-inner wr-center">
+    <div className="wr-inner wr-center wr-legacy">
       <Backdrop hero={hero} />
-      <Kicker tag={c.tag}>{fmt.t('legacy.kicker', { year: data.stats.year ?? '' })}</Kicker>
-      <div className="wr-badge wr-pop" style={d(150)}>
-        <div className="wr-label" style={{ color: 'var(--wr-gold)' }}>{data.player.name ?? ''}</div>
-        <div className="wr-title" style={{ marginTop: 6 }}>{fmt.t(`arch.${s.archetype.id}` as 'arch.loyalist')}</div>
-        <p className="wr-sub" style={{ marginTop: 8 }}>{archetypeWhy(c, s.archetype.id, s.archetype.value)}</p>
-      </div>
-      {poster && <div className="wr-poster wr-a" style={d(600)}><img src={poster} alt="" /></div>}
-      <div className="wr-a" style={{ width: '100%', ...d(800) }}>{actions}</div>
-      <p className="wr-note wr-a" style={d(1000)}>{fmt.t('note.source')}</p>
+      <Kicker tag={c.tag}>{fmt.t('card.kicker', { year: data.stats.year ?? '' })}</Kicker>
+      {card && <PlayerCard card={card} c={c} />}
+      <div className="wr-a" style={{ width: '100%', ...d(900) }}>{actions}</div>
     </div>
   );
 }
 
 /** One slide by kind. */
-export function SlideView({ slide, c, onGo, musicToggle, poster, legacyActions }: {
-  slide: Slide; c: SlideCtx; onGo: () => void; musicToggle: ReactNode; poster: string | null; legacyActions: ReactNode;
+export function SlideView({ slide, c, onGo, musicToggle, card, legacyActions }: {
+  slide: Slide; c: SlideCtx; onGo: () => void; musicToggle: ReactNode; card: PosterData | null; legacyActions: ReactNode;
 }) {
   switch (slide.kind) {
     case 'intro': return <Intro c={c} onGo={onGo} musicToggle={musicToggle} />;
@@ -501,6 +497,6 @@ export function SlideView({ slide, c, onGo, musicToggle, poster, legacyActions }
     case 'legendary': return <Legendary s={slide} c={c} />;
     case 'rivals': return <Rivals s={slide} c={c} />;
     case 'evolution': return <Evolution s={slide} c={c} />;
-    case 'legacy': return <Legacy s={slide} c={c} poster={poster} actions={legacyActions} />;
+    case 'legacy': return <Legacy c={c} card={card} actions={legacyActions} />;
   }
 }

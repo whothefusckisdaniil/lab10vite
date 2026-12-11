@@ -1,4 +1,5 @@
 import type { Hero } from '../types';
+import type { BadgeId, CardRarity } from './story';
 import { localPortraitUrl } from '../components/HeroPortrait';
 import { C, DISPLAY, UI, fit, loadImage, logo, roundRect, type CardFormat } from '../share/shareCard';
 
@@ -20,7 +21,23 @@ export interface PosterData {
   wrappedLabel: string;
   foot: string;
   site: string;
+  /** The player card: its rarity, the year's record, the best badges. */
+  rarity: CardRarity;
+  rarityLabel: string;
+  /** "35" + "kills on Pudge in one match"; null without records. */
+  record: { value: string; label: string } | null;
+  recordLabel: string;
+  badges: BadgeId[];
+  badgeCount: string | null;
 }
+
+/** The frame colour of each rarity (Dota's own item rarities, roughly). */
+export const RARITY_COLOR: Record<CardRarity, [string, string]> = {
+  common: ['#DCE3EC', '#8E9AAB'],
+  rare: ['#9CD0FF', '#3D8BFF'],
+  epic: ['#E2B8FF', '#9A4DFF'],
+  legendary: ['#FFE29A', '#E07A12'],
+};
 
 const GOLD = ['#FFE29A', '#FFB43A', '#E07A12'];
 
@@ -137,6 +154,61 @@ export function centred(ctx: CanvasRenderingContext2D, text: string, cx: number,
   ctx.textAlign = 'left';
 }
 
+/** The hero's 3D render, through our own origin (the Steam CDN does not allow canvas reads elsewhere). */
+export const heroRenderUrl = (hero: Hero) => `/api/moment-image?kind=render&hero=${hero.key.replace('npc_dota_hero_', '')}`;
+
+/** The 3D hero standing in a window lit in the card's colour. */
+function heroStage(ctx: CanvasRenderingContext2D, render: HTMLImageElement, x: number, y: number, w: number, h: number, hi: string, lo: string, zoom = 1.45) {
+  const r = Math.min(w, h) * 0.09;
+  ctx.save();
+  roundRect(ctx, x, y, w, h, r);
+  ctx.clip();
+  ctx.fillStyle = '#0A0B10';
+  ctx.fillRect(x, y, w, h);
+  const glow = ctx.createRadialGradient(x + w / 2, y + h * 0.62, 0, x + w / 2, y + h * 0.62, Math.max(w, h) * 0.62);
+  glow.addColorStop(0, hexA(lo, 0.65));
+  glow.addColorStop(0.45, hexA(lo, 0.22));
+  glow.addColorStop(1, 'rgba(10,11,16,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(x, y, w, h);
+  // the floor the hero stands on
+  const fy = y + h * 0.93;
+  const floor = ctx.createRadialGradient(x + w / 2, fy, 0, x + w / 2, fy, w * 0.36);
+  floor.addColorStop(0, hexA(hi, 0.55));
+  floor.addColorStop(1, hexA(hi, 0));
+  ctx.save();
+  ctx.translate(x + w / 2, fy);
+  ctx.scale(1, 0.16);
+  ctx.translate(-(x + w / 2), -fy);
+  ctx.fillStyle = floor;
+  ctx.fillRect(x, fy - w * 0.4, w, w * 0.8);
+  ctx.restore();
+  // the render: feet on the floor, the figure most of the window's height (and never wider than it)
+  const s = Math.min(h * zoom, w * 1.1);
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = 30;
+  ctx.drawImage(render, x + (w - s) / 2, fy - s * 0.86, s, s);
+  ctx.shadowBlur = 0;
+  const shade = ctx.createLinearGradient(0, y, 0, y + h);
+  shade.addColorStop(0.7, 'rgba(7,8,11,0)');
+  shade.addColorStop(1, 'rgba(7,8,11,0.5)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+  ctx.save();
+  roundRect(ctx, x, y, w, h, r);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = hexA(hi, 0.55);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** `#RRGGBB` with an alpha. */
+function hexA(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
 const seedOf = (d: PosterData) => [...`${d.name ?? ''}${d.hero?.id ?? 0}${d.year}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 2147483647, 7);
 
 export async function renderWrappedPoster(format: CardFormat, d: PosterData): Promise<Blob> {
@@ -147,8 +219,10 @@ export async function renderWrappedPoster(format: CardFormat, d: PosterData): Pr
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('no canvas');
-  const [img] = await Promise.all([
+  const [img, render, badgeImgs] = await Promise.all([
     d.hero ? loadImage(localPortraitUrl(d.hero)) : Promise.resolve(null),
+    d.hero ? loadImage(heroRenderUrl(d.hero)) : Promise.resolve(null),
+    Promise.all(story ? d.badges.map((id) => loadImage(`/wrapped/badges/${id}.webp`)) : []),
     document.fonts?.load(`700 40px Unbounded`).catch(() => undefined),
     document.fonts?.load(`600 40px Inter`).catch(() => undefined),
   ]);
@@ -157,37 +231,143 @@ export async function renderWrappedPoster(format: CardFormat, d: PosterData): Pr
 
   if (story) {
     const cx = w / 2;
+    const [hi, lo] = RARITY_COLOR[d.rarity];
     logo(ctx, 80, 96, 40);
-    centred(ctx, d.wrappedLabel, cx, 330, `700 112px ${DISPLAY}`, goldFill(ctx, 230, 340), w - 120);
-    if (d.name) centred(ctx, d.name, cx, 420, `600 46px ${UI}`, C.ink, w - 160);
+    caps(ctx, d.wrappedLabel, w - 80, 92, 26, C.accent, 'right');
+
+    // the card
+    const cardX = 96, cardY = 170, cardW = w - 192, cardH = 1400, r = 56;
+    ctx.save();
+    ctx.shadowColor = hexA(lo, 0.55);
+    ctx.shadowBlur = 90;
+    roundRect(ctx, cardX, cardY, cardW, cardH, r);
+    ctx.fillStyle = '#0C0E13';
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    roundRect(ctx, cardX, cardY, cardW, cardH, r);
+    ctx.clip();
+    const inner = ctx.createLinearGradient(0, cardY, 0, cardY + cardH);
+    inner.addColorStop(0, hexA(lo, 0.30));
+    inner.addColorStop(0.45, 'rgba(12,14,19,0.2)');
+    inner.addColorStop(1, hexA(lo, 0.18));
+    ctx.fillStyle = inner;
+    ctx.fillRect(cardX, cardY, cardW, cardH);
+    // holographic foil: soft diagonal bands
+    const foil = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
+    ['rgba(255,120,200,0)', 'rgba(255,120,200,0.10)', 'rgba(120,200,255,0.12)', 'rgba(255,230,140,0.10)', 'rgba(150,255,190,0.08)', 'rgba(255,255,255,0)']
+      .forEach((col, i, all) => foil.addColorStop(i / (all.length - 1), col));
+    ctx.fillStyle = foil;
+    ctx.fillRect(cardX, cardY, cardW, cardH);
+    ctx.restore();
+    // the frame
+    ctx.save();
+    roundRect(ctx, cardX, cardY, cardW, cardH, r);
+    const frame = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
+    frame.addColorStop(0, hi);
+    frame.addColorStop(0.5, lo);
+    frame.addColorStop(1, hi);
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = frame;
+    ctx.stroke();
+    roundRect(ctx, cardX + 18, cardY + 18, cardW - 36, cardH - 36, r - 16);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = hexA(hi, 0.35);
+    ctx.stroke();
+    ctx.restore();
+
+    // rarity pill
+    ctx.font = `800 26px ${DISPLAY}`;
+    ctx.letterSpacing = '4px';
+    const label = d.rarityLabel.toUpperCase();
+    const pw = ctx.measureText(label).width + 64;
+    roundRect(ctx, cx - pw / 2, cardY + 50, pw, 56, 28);
+    const pill = ctx.createLinearGradient(0, cardY + 50, 0, cardY + 106);
+    pill.addColorStop(0, hi);
+    pill.addColorStop(1, lo);
+    ctx.fillStyle = pill;
+    ctx.fill();
+    ctx.fillStyle = '#120C04';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, cx, cardY + 89);
+    ctx.textAlign = 'left';
+    ctx.letterSpacing = '0px';
+
+    let y = cardY + 140;
     if (d.hero) {
       const size = 440;
-      heroTile(ctx, img, cx - size / 2, 500, size);
-      caps(ctx, d.heroLabel, cx, 1040, 28, C.accent, 'center');
-      centred(ctx, d.hero.name, cx, 1120, `700 68px ${DISPLAY}`, C.ink, w - 140);
+      if (render) heroStage(ctx, render, cardX + 44, y - 6, cardW - 88, size + 20, hi, lo);
+      else heroTile(ctx, img, cx - size / 2, y, size);
+      y += size + 70;
+      caps(ctx, `${d.heroLabel} · ${d.hero.name}`, cx, y, 24, C.accent, 'center');
+      y += 30;
     }
+    if (d.name) { centred(ctx, d.name, cx, y + 54, `600 40px ${UI}`, C.ink, cardW - 120); y += 54; }
+    centred(ctx, d.archetype, cx, y + 96, `800 84px ${DISPLAY}`, goldFill(ctx, y + 20, y + 100), cardW - 100);
+    centred(ctx, d.archetypeWhy, cx, y + 150, `500 32px ${UI}`, C.muted, cardW - 120);
+    y += 200;
+
     // three numbers
-    const top = d.hero ? 1250 : 700;
-    const col = (w - 120) / d.stats.length;
-    d.stats.forEach((s, i) => {
-      const x = 60 + col * i + col / 2;
-      centred(ctx, s.value, x, top + 90, `700 84px ${DISPLAY}`, C.ink, col - 20);
-      caps(ctx, s.label, x, top + 140, 22, C.muted, 'center');
+    const col = (cardW - 80) / d.stats.length;
+    d.stats.forEach((st, i) => {
+      const x = cardX + 40 + col * i + col / 2;
+      centred(ctx, st.value, x, y + 70, `700 72px ${DISPLAY}`, C.ink, col - 20);
+      caps(ctx, st.label, x, y + 112, 20, C.muted, 'center');
     });
-    // archetype
-    ctx.strokeStyle = 'rgba(255,180,58,0.35)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(cx - 160, top + 220);
-    ctx.lineTo(cx + 160, top + 220);
-    ctx.stroke();
-    centred(ctx, d.archetype, cx, top + 320, `700 72px ${DISPLAY}`, goldFill(ctx, top + 260, top + 330), w - 120);
-    centred(ctx, d.archetypeWhy, cx, top + 385, `500 34px ${UI}`, C.muted, w - 160);
-    centred(ctx, d.site, cx, h - 110, `700 34px ${DISPLAY}`, C.ink, w - 160);
-    centred(ctx, d.foot, cx, h - 62, `500 26px ${UI}`, C.muted, w - 160);
+    y += 150;
+
+    // the record
+    if (d.record) {
+      const rw = cardW - 120, rx = cardX + 60;
+      roundRect(ctx, rx, y, rw, 118, 24);
+      ctx.fillStyle = 'rgba(255,255,255,0.05)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = hexA(hi, 0.3);
+      ctx.stroke();
+      caps(ctx, `★ ${d.recordLabel}`, cx, y + 40, 20, hi, 'center');
+      // "35 kills on Silencer in one match", the number bold, centred together
+      let vs = 44, ls = 30;
+      const measure = () => {
+        ctx.font = `800 ${vs}px ${DISPLAY}`;
+        const vw = ctx.measureText(d.record!.value).width;
+        ctx.font = `500 ${ls}px ${UI}`;
+        return [vw, ctx.measureText(d.record!.label).width] as const;
+      };
+      let [vw, lw] = measure();
+      while (vw + 16 + lw > rw - 50 && ls > 20) { vs -= 2; ls -= 1.5; [vw, lw] = measure(); }
+      const left = cx - (vw + 16 + Math.min(lw, rw - 50 - vw - 16)) / 2;
+      ctx.font = `800 ${vs}px ${DISPLAY}`;
+      ctx.fillStyle = C.ink;
+      ctx.fillText(d.record.value, left, y + 92);
+      ctx.font = `500 ${ls}px ${UI}`;
+      ctx.fillStyle = C.ink;
+      ctx.globalAlpha = 0.75;
+      ctx.fillText(fit(ctx, d.record.label, rw - 50 - vw - 16), left + vw + 16, y + 90);
+      ctx.globalAlpha = 1;
+      y += 146;
+    }
+
+    // badges
+    if (d.badges.length) {
+      const icon = 100, gap = 22;
+      const rowW = d.badges.length * icon + (d.badges.length - 1) * gap;
+      d.badges.forEach((_, i) => {
+        const im = badgeImgs[i];
+        if (im) ctx.drawImage(im, cx - rowW / 2 + i * (icon + gap), y, icon, icon);
+      });
+      if (d.badgeCount) caps(ctx, d.badgeCount, cx, y + icon + 36, 20, C.muted, 'center');
+    }
+
+    centred(ctx, d.site, cx, h - 150, `700 40px ${DISPLAY}`, C.ink, w - 160);
+    centred(ctx, d.foot, cx, h - 96, `500 28px ${UI}`, C.muted, w - 160);
   } else {
     const size = 360, px = 70, py = (h - size) / 2;
-    if (d.hero) heroTile(ctx, img, px, py, size);
+    if (d.hero) {
+      const [hi, lo] = RARITY_COLOR[d.rarity];
+      if (render) heroStage(ctx, render, px, py, size, size, hi, lo, 1.15);
+      else heroTile(ctx, img, px, py, size);
+    }
     const x = d.hero ? px + size + 70 : 80, max = w - x - 60;
     logo(ctx, x, 70, 30);
     ctx.font = fitFont(ctx, d.wrappedLabel, 700, 64, DISPLAY, max);
@@ -216,7 +396,9 @@ export async function renderWrappedPoster(format: CardFormat, d: PosterData): Pr
     });
     ctx.font = `700 34px ${DISPLAY}`;
     ctx.fillStyle = goldFill(ctx, y + 100, y + 140);
-    ctx.fillText(fit(ctx, d.archetype, max), x, y + 130);
+    const arch = fit(ctx, d.archetype, max - 200);
+    ctx.fillText(arch, x, y + 130);
+    caps(ctx, d.rarityLabel, x + ctx.measureText(arch).width + 22, y + 124, 16, RARITY_COLOR[d.rarity][0]);
     ctx.font = `500 20px ${UI}`;
     ctx.fillStyle = C.muted;
     ctx.fillText(fit(ctx, `${d.site} · ${d.foot}`, max), x, h - 44);

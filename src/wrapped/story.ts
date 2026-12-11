@@ -398,6 +398,19 @@ export function dealOrder(badges: Badge[]): Badge[] {
     .map((x) => x.b);
 }
 
+/** The player card's rarity, from the badges earned (their tiers added up, gold counted on its own). */
+export type CardRarity = 'common' | 'rare' | 'epic' | 'legendary';
+export const RARITY_ORDER: CardRarity[] = ['common', 'rare', 'epic', 'legendary'];
+
+export function cardRarity(badges: Badge[]): CardRarity {
+  const score = badges.reduce((a, b) => a + (b.earned ? b.tier : 0), 0);
+  const gold = badges.filter((b) => b.earned && b.tier === 3).length;
+  if (gold >= 6 || score >= 40) return 'legendary';
+  if (gold >= 3 || score >= 24) return 'epic';
+  if (gold >= 1 || score >= 10) return 'rare';
+  return 'common';
+}
+
 export function topBadges(badges: Badge[], max = 9): Badge[] {
   return badges.filter((b) => b.earned).map((b, i) => ({ b, i })).sort((x, y) => y.b.tier - x.b.tier || x.i - y.i).slice(0, max).map((x) => x.b);
 }

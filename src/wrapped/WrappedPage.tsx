@@ -9,13 +9,14 @@ import { useMe } from '../player/usePlayer';
 import { accountApi } from '../player/account';
 import { loadWrappedYear, WrappedError, type WrappedData, type WrappedErrorKind, type WrappedStep, type WrappedYear } from './api';
 import { resolveTimeZone } from './stats';
-import { buildStory, type Story } from './story';
+import { buildStory, cardRarity, topBadges, type Story } from './story';
 import { makeFmt, type Fmt } from './strings';
 import { archetypeWhy, reducedMotion, SlideView, type SlideCtx } from './slides';
 import { preloadHeroRender } from './HeroRender';
 import { askMotion, startTilt } from './fx';
 import { createWrappedMusic, type WrappedMusic } from './music';
-import { renderWrappedPoster } from './poster';
+import { renderWrappedPoster, type PosterData } from './poster';
+import { cardRecord } from './PlayerCard';
 import { renderSlideCard, slideCard } from './slideCard';
 import { Compare } from './Compare';
 import { encodeShare } from '../../api/_lib/wrappedShare';
@@ -503,7 +504,6 @@ function StoryPlayer({ fmt, story, heroById, items, own, meId, musicOn, volume, 
   const [dir, setDir] = useState<'fwd' | 'back'>('fwd');
   const [skipped, setSkipped] = useState(false);
   const [animating, setAnimating] = useState(true);
-  const [poster, setPoster] = useState<string | null>(null);
   const [sharing, setSharing] = useState<'busy' | 'saved' | 'failed' | null>(null);
   const [comparing, setComparing] = useState(false);
   const reduced = useMemo(reducedMotion, []);
@@ -586,8 +586,8 @@ function StoryPlayer({ fmt, story, heroById, items, own, meId, musicOn, volume, 
     }
   };
 
-  // the poster for the last slide, drawn once
-  const posterData = useCallback(() => {
+  // the player card of the last slide (and the poster drawn from it)
+  const posterData = useCallback((): PosterData => {
     const s = data.stats;
     const main = story.mainHero;
     const arch = story.archetype;
@@ -595,6 +595,8 @@ function StoryPlayer({ fmt, story, heroById, items, own, meId, musicOn, volume, 
     const stats = [{ label: fmt.t('poster.matches'), value: fmt.int(s.totals.matches) }];
     if (s.totals.winrate != null) stats.push({ label: fmt.t('poster.winrate'), value: `${fmt.pct(s.totals.winrate)}%` });
     if (s.totals.duration.n) stats.push({ label: fmt.t('poster.hours'), value: fmt.int(Math.round(s.totals.duration.total / 3600)) });
+    const rarity = cardRarity(story.badges);
+    const earned = story.badges.filter((b) => b.earned).length;
     return {
       year: s.year ?? new Date().getFullYear(),
       name: data.player.name,
@@ -606,15 +608,15 @@ function StoryPlayer({ fmt, story, heroById, items, own, meId, musicOn, volume, 
       wrappedLabel: fmt.t('poster.wrapped', { year: s.year ?? '' }),
       foot: fmt.t('poster.foot'),
       site: `lastpick.pro${wrappedPath(fmt.lang)}`,
+      rarity,
+      rarityLabel: fmt.t(`card.rarity.${rarity}`),
+      record: cardRecord(fmt, s.records, heroById),
+      recordLabel: fmt.t('card.record'),
+      badges: topBadges(story.badges, 5).map((b) => b.id),
+      badgeCount: earned ? fmt.t('card.badges', { n: fmt.int(earned) }, { n: earned }) : null,
     };
   }, [data, story, heroById, fmt, items]);
-  useEffect(() => {
-    if (slide.kind !== 'legacy' || poster) return;
-    let live = true;
-    renderWrappedPoster('story', posterData()).then((b) => { if (live) setPoster(URL.createObjectURL(b)); }).catch(() => undefined);
-    return () => { live = false; };
-  }, [slide.kind, poster, posterData]);
-  useEffect(() => () => { if (poster) URL.revokeObjectURL(poster); }, [poster]);
+  const card = useMemo(() => (slide.kind === 'legacy' ? posterData() : null), [slide.kind, posterData]);
 
   // "Share" on any screen: this screen as a 1080×1920 card (the year poster for screens about other people)
   const shareSlide = async () => {
@@ -705,7 +707,7 @@ function StoryPlayer({ fmt, story, heroById, items, own, meId, musicOn, volume, 
           aria-label={fmt.t('ctl.progress', { i: index + 1, n })}
         >
           <SlideView
-            slide={slide} c={c} onGo={next} musicToggle={musicButton} poster={poster}
+            slide={slide} c={c} onGo={next} musicToggle={musicButton} card={card}
             legacyActions={<ShareActions fmt={fmt} data={data} link={wrappedShareLink(fmt, story)} onCompare={() => setComparing(true)} posterData={posterData} onAgain={restart} onExit={onExit} onOther={onOther} />}
           />
           {(index === 0 || slide.kind === 'legacy') && notes}
@@ -773,9 +775,10 @@ function ShareActions({ fmt, data, link, onCompare, posterData, onAgain, onExit,
 
   const share = async () => {
     setBusy('share');
-    const text = fmt.t('legacy.shareText', { year });
+    const pd = posterData();
+    const text = fmt.t('card.share', { year, arch: pd.archetype, rarity: pd.rarityLabel.toLowerCase() });
     try {
-      const blob = await renderWrappedPoster('story', posterData());
+      const blob = await renderWrappedPoster('story', pd);
       const file = new File([blob], fileName('story'), { type: 'image/png' });
       const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
       if (nav.canShare?.({ files: [file] })) await nav.share({ files: [file], text, url: link });

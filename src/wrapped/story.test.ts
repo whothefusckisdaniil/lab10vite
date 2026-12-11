@@ -311,3 +311,19 @@ describe('duel of the year', () => {
     expect(duelCandidates(d)).toEqual([{ accountId: 7, name: 'Mate', avatar: null, why: 'teammate' }]);
   });
 });
+
+describe('player card rarity', () => {
+  it('grows with the badges earned and their tiers', async () => {
+    const { cardRarity } = await import('./story');
+    const b = (tier: 0 | 1 | 2 | 3, i: number) => ({ id: `x${i}` as never, earned: tier > 0, value: 1, tier, bar: 1 });
+    const deck = (tiers: (0 | 1 | 2 | 3)[]) => tiers.map(b);
+    expect(cardRarity([])).toBe('common');
+    expect(cardRarity(deck([1, 1, 2, 0, 0]))).toBe('common');
+    expect(cardRarity(deck([3]))).toBe('rare');
+    expect(cardRarity(deck([2, 2, 2, 2, 2]))).toBe('rare');
+    expect(cardRarity(deck([3, 3, 3]))).toBe('epic');
+    expect(cardRarity(deck(Array(12).fill(2)))).toBe('epic');
+    expect(cardRarity(deck(Array(6).fill(3)))).toBe('legendary');
+    expect(cardRarity(deck(Array(20).fill(2)))).toBe('legendary');
+  });
+});
