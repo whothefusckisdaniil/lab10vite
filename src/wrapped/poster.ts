@@ -197,6 +197,68 @@ function heroStage(ctx: CanvasRenderingContext2D, icon: HTMLImageElement, x: num
   ctx.restore();
 }
 
+/** The player card's body: dark, lit in the rarity's colour, a soft foil, the gradient frame. */
+function cardFrame(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, hi: string, lo: string, line = 8) {
+  ctx.save();
+  ctx.shadowColor = hexA(lo, 0.55);
+  ctx.shadowBlur = Math.min(w, h) * 0.1;
+  roundRect(ctx, x, y, w, h, r);
+  ctx.fillStyle = '#0C0E13';
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  roundRect(ctx, x, y, w, h, r);
+  ctx.clip();
+  const inner = ctx.createLinearGradient(x, y, x + (w > h ? w : 0), y + (w > h ? 0 : h));
+  inner.addColorStop(0, hexA(lo, 0.30));
+  inner.addColorStop(0.45, 'rgba(12,14,19,0.2)');
+  inner.addColorStop(1, hexA(lo, 0.18));
+  ctx.fillStyle = inner;
+  ctx.fillRect(x, y, w, h);
+  // holographic foil: soft diagonal bands
+  const foil = ctx.createLinearGradient(x, y, x + w, y + h);
+  ['rgba(255,120,200,0)', 'rgba(255,120,200,0.10)', 'rgba(120,200,255,0.12)', 'rgba(255,230,140,0.10)', 'rgba(150,255,190,0.08)', 'rgba(255,255,255,0)']
+    .forEach((col, i, all) => foil.addColorStop(i / (all.length - 1), col));
+  ctx.fillStyle = foil;
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+  ctx.save();
+  roundRect(ctx, x, y, w, h, r);
+  const frame = ctx.createLinearGradient(x, y, x + w, y + h);
+  frame.addColorStop(0, hi);
+  frame.addColorStop(0.5, lo);
+  frame.addColorStop(1, hi);
+  ctx.lineWidth = line;
+  ctx.strokeStyle = frame;
+  ctx.stroke();
+  const inset = line * 2.2;
+  roundRect(ctx, x + inset, y + inset, w - inset * 2, h - inset * 2, Math.max(4, r - inset));
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = hexA(hi, 0.35);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The rarity as a gradient pill; `x` is its centre or its right edge. */
+function rarityPill(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, hi: string, lo: string, align: 'center' | 'right') {
+  ctx.save();
+  ctx.font = `800 ${size}px ${DISPLAY}`;
+  ctx.letterSpacing = `${size * 0.15}px`;
+  const label = text.toUpperCase();
+  const ph = size * 2.15, pw = ctx.measureText(label).width + size * 2.4;
+  const left = align === 'center' ? x - pw / 2 : x - pw;
+  roundRect(ctx, left, y, pw, ph, ph / 2);
+  const pill = ctx.createLinearGradient(0, y, 0, y + ph);
+  pill.addColorStop(0, hi);
+  pill.addColorStop(1, lo);
+  ctx.fillStyle = pill;
+  ctx.fill();
+  ctx.fillStyle = '#120C04';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, left + pw / 2 + size * 0.07, y + ph / 2 + size * 0.36);
+  ctx.restore();
+}
+
 /** `#RRGGBB` with an alpha. */
 function hexA(hex: string, a: number): string {
   const n = parseInt(hex.slice(1), 16);
@@ -216,7 +278,7 @@ export async function renderWrappedPoster(format: CardFormat, d: PosterData): Pr
   const [img, icon, badgeImgs] = await Promise.all([
     d.hero ? loadImage(localPortraitUrl(d.hero)) : Promise.resolve(null),
     d.hero ? loadImage(heroIconUrl(d.hero)) : Promise.resolve(null),
-    Promise.all(story ? d.badges.map((id) => loadImage(`/wrapped/badges/${id}.webp`)) : []),
+    Promise.all(d.badges.map((id) => loadImage(`/wrapped/badges/${id}.webp`))),
     document.fonts?.load(`700 40px Unbounded`).catch(() => undefined),
     document.fonts?.load(`600 40px Inter`).catch(() => undefined),
   ]);
@@ -230,62 +292,9 @@ export async function renderWrappedPoster(format: CardFormat, d: PosterData): Pr
     caps(ctx, d.wrappedLabel, w - 80, 92, 26, C.accent, 'right');
 
     // the card
-    const cardX = 96, cardY = 170, cardW = w - 192, cardH = 1400, r = 56;
-    ctx.save();
-    ctx.shadowColor = hexA(lo, 0.55);
-    ctx.shadowBlur = 90;
-    roundRect(ctx, cardX, cardY, cardW, cardH, r);
-    ctx.fillStyle = '#0C0E13';
-    ctx.fill();
-    ctx.restore();
-    ctx.save();
-    roundRect(ctx, cardX, cardY, cardW, cardH, r);
-    ctx.clip();
-    const inner = ctx.createLinearGradient(0, cardY, 0, cardY + cardH);
-    inner.addColorStop(0, hexA(lo, 0.30));
-    inner.addColorStop(0.45, 'rgba(12,14,19,0.2)');
-    inner.addColorStop(1, hexA(lo, 0.18));
-    ctx.fillStyle = inner;
-    ctx.fillRect(cardX, cardY, cardW, cardH);
-    // holographic foil: soft diagonal bands
-    const foil = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
-    ['rgba(255,120,200,0)', 'rgba(255,120,200,0.10)', 'rgba(120,200,255,0.12)', 'rgba(255,230,140,0.10)', 'rgba(150,255,190,0.08)', 'rgba(255,255,255,0)']
-      .forEach((col, i, all) => foil.addColorStop(i / (all.length - 1), col));
-    ctx.fillStyle = foil;
-    ctx.fillRect(cardX, cardY, cardW, cardH);
-    ctx.restore();
-    // the frame
-    ctx.save();
-    roundRect(ctx, cardX, cardY, cardW, cardH, r);
-    const frame = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
-    frame.addColorStop(0, hi);
-    frame.addColorStop(0.5, lo);
-    frame.addColorStop(1, hi);
-    ctx.lineWidth = 8;
-    ctx.strokeStyle = frame;
-    ctx.stroke();
-    roundRect(ctx, cardX + 18, cardY + 18, cardW - 36, cardH - 36, r - 16);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = hexA(hi, 0.35);
-    ctx.stroke();
-    ctx.restore();
-
-    // rarity pill
-    ctx.font = `800 26px ${DISPLAY}`;
-    ctx.letterSpacing = '4px';
-    const label = d.rarityLabel.toUpperCase();
-    const pw = ctx.measureText(label).width + 64;
-    roundRect(ctx, cx - pw / 2, cardY + 50, pw, 56, 28);
-    const pill = ctx.createLinearGradient(0, cardY + 50, 0, cardY + 106);
-    pill.addColorStop(0, hi);
-    pill.addColorStop(1, lo);
-    ctx.fillStyle = pill;
-    ctx.fill();
-    ctx.fillStyle = '#120C04';
-    ctx.textAlign = 'center';
-    ctx.fillText(label, cx, cardY + 89);
-    ctx.textAlign = 'left';
-    ctx.letterSpacing = '0px';
+    const cardX = 96, cardY = 170, cardW = w - 192, cardH = 1400;
+    cardFrame(ctx, cardX, cardY, cardW, cardH, 56, hi, lo);
+    rarityPill(ctx, d.rarityLabel, cx, cardY + 50, 26, hi, lo, 'center');
 
     let y = cardY + 140;
     if (d.hero) {
@@ -356,46 +365,83 @@ export async function renderWrappedPoster(format: CardFormat, d: PosterData): Pr
     centred(ctx, d.site, cx, h - 150, `700 40px ${DISPLAY}`, C.ink, w - 160);
     centred(ctx, d.foot, cx, h - 96, `500 28px ${UI}`, C.muted, w - 160);
   } else {
-    const size = 360, px = 70, py = (h - size) / 2;
+    // the same card, lying on its side: the hero on the left, the year on the right
+    const [hi, lo] = RARITY_COLOR[d.rarity];
+    const cardX = 36, cardY = 34, cardW = w - 72, cardH = h - 68;
+    cardFrame(ctx, cardX, cardY, cardW, cardH, 40, hi, lo, 6);
+    const stageX = cardX + 30, stageY = cardY + 30, stageW = 400, stageH = cardH - 60;
     if (d.hero) {
-      const [hi, lo] = RARITY_COLOR[d.rarity];
-      if (icon) heroStage(ctx, icon, px, py, size, size, hi, lo);
-      else heroTile(ctx, img, px, py, size);
+      if (icon) heroStage(ctx, icon, stageX, stageY, stageW, stageH, hi, lo);
+      else heroTile(ctx, img, stageX + (stageW - 340) / 2, stageY + (stageH - 340) / 2, 340);
+      caps(ctx, `${d.heroLabel} · ${d.hero.name}`, stageX + stageW / 2, stageY + stageH - 22, 15, C.accent, 'center');
     }
-    const x = d.hero ? px + size + 70 : 80, max = w - x - 60;
-    logo(ctx, x, 70, 30);
-    ctx.font = fitFont(ctx, d.wrappedLabel, 700, 64, DISPLAY, max);
-    ctx.fillStyle = goldFill(ctx, 120, 190);
-    ctx.fillText(fit(ctx, d.wrappedLabel, max), x, 190);
-    let y = 240;
+    const x = d.hero ? stageX + stageW + 40 : cardX + 50;
+    const right = cardX + cardW - 40, max = right - x;
+    logo(ctx, x, 92, 26);
+    rarityPill(ctx, d.rarityLabel, right, 62, 17, hi, lo, 'right');
+    let y = 166;
     if (d.name) {
-      ctx.font = `600 32px ${UI}`;
+      ctx.font = `600 26px ${UI}`;
       ctx.fillStyle = C.ink;
       ctx.fillText(fit(ctx, d.name, max), x, y);
-      y += 52;
+      y += 10;
     }
-    if (d.hero) {
-      caps(ctx, d.heroLabel, x, y, 18, C.accent);
-      ctx.font = `700 40px ${DISPLAY}`;
-      ctx.fillStyle = C.ink;
-      ctx.fillText(fit(ctx, d.hero.name, max), x, y + 48);
-      y += 110;
-    }
-    const col = max / d.stats.length;
-    d.stats.forEach((s, i) => {
-      ctx.font = fitFont(ctx, s.value, 700, 44, DISPLAY, col - 16);
-      ctx.fillStyle = C.ink;
-      ctx.fillText(fit(ctx, s.value, col - 16), x + col * i, y + 20);
-      caps(ctx, s.label, x + col * i, y + 52, 15, C.muted);
-    });
-    ctx.font = `700 34px ${DISPLAY}`;
-    ctx.fillStyle = goldFill(ctx, y + 100, y + 140);
-    const arch = fit(ctx, d.archetype, max - 200);
-    ctx.fillText(arch, x, y + 130);
-    caps(ctx, d.rarityLabel, x + ctx.measureText(arch).width + 22, y + 124, 16, RARITY_COLOR[d.rarity][0]);
-    ctx.font = `500 20px ${UI}`;
+    ctx.font = fitFont(ctx, d.archetype, 800, 58, DISPLAY, max);
+    ctx.fillStyle = goldFill(ctx, y + 14, y + 70);
+    ctx.fillText(fit(ctx, d.archetype, max), x, y + 62);
+    ctx.font = `500 21px ${UI}`;
     ctx.fillStyle = C.muted;
-    ctx.fillText(fit(ctx, `${d.site} · ${d.foot}`, max), x, h - 44);
+    ctx.fillText(fit(ctx, d.archetypeWhy, max), x, y + 98);
+    y += 122;
+    // three numbers between two thin lines
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(x, y, max, 1);
+    const col = max / d.stats.length;
+    d.stats.forEach((st, i) => {
+      const cx = x + col * i + col / 2;
+      centred(ctx, st.value, cx, y + 56, `700 42px ${DISPLAY}`, C.ink, col - 12);
+      caps(ctx, st.label, cx, y + 84, 13, C.muted, 'center');
+    });
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(x, y + 104, max, 1);
+    y += 122;
+    // the record
+    if (d.record) {
+      roundRect(ctx, x, y, max, 52, 16);
+      ctx.fillStyle = 'rgba(255,255,255,0.05)';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = hexA(hi, 0.3);
+      ctx.stroke();
+      caps(ctx, `★ ${d.recordLabel}`, x + 18, y + 33, 13, hi);
+      ctx.font = `600 13px ${UI}`;
+      ctx.letterSpacing = '1.8px';
+      const kw = ctx.measureText(`★ ${d.recordLabel}`.toUpperCase()).width;
+      ctx.letterSpacing = '0px';
+      ctx.font = `800 26px ${DISPLAY}`;
+      ctx.fillStyle = C.ink;
+      const vx = x + 18 + kw + 16;
+      ctx.fillText(d.record.value, vx, y + 36);
+      const vw = ctx.measureText(d.record.value).width;
+      ctx.font = `500 18px ${UI}`;
+      ctx.fillStyle = C.muted;
+      ctx.fillText(fit(ctx, d.record.label, right - 18 - (vx + vw + 12)), vx + vw + 12, y + 34);
+      y += 70;
+    }
+    // badges, and the site on the right
+    if (d.badges.length) {
+      const size = 46, gap = 10;
+      d.badges.forEach((_, i) => {
+        const im = badgeImgs[i];
+        if (im) ctx.drawImage(im, x + i * (size + gap), y, size, size);
+      });
+      if (d.badgeCount) caps(ctx, d.badgeCount, x + d.badges.length * (size + gap) + 6, y + 30, 13, C.muted);
+    }
+    ctx.font = `700 20px ${DISPLAY}`;
+    ctx.fillStyle = C.accent;
+    ctx.textAlign = 'right';
+    ctx.fillText(d.site, right, cardY + cardH - 30);
+    ctx.textAlign = 'left';
   }
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('export failed'))), 'image/png'));
 }

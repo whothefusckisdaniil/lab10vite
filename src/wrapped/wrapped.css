@@ -669,3 +669,16 @@ li[data-s='done'] .wr-dot { background: var(--wr-pos); }
 @media (prefers-reduced-motion: reduce) {
   .wr-pcard-wrap.down .wr-pcard, .wr-pcard-wrap.down .back, .wr-pcard-wrap.down .back::after, .wr-pcard-tap, .wr-pcard.charging, .wr-pcard.charging .back { animation: none; }
 }
+/* an open card lies flat (no 3D layer left: crisp text); on a computer it does not chase the mouse
+   (a phone tilts it with the gyroscope) and it is bigger, to read it with ease */
+.wr-pcard.up:not(.charging) { transform: none; }
+@media (hover: hover) and (pointer: fine) {
+  .wr-pcard-wrap { rotate: none; }
+  .wr-pcard .foil { background-position: 50% 50%; }
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 700px) and (min-height: 760px) {
+  .wr-pcard-wrap { zoom: 1.22; }
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 700px) and (min-height: 900px) {
+  .wr-pcard-wrap { zoom: 1.38; }
+}
