@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { absUrl, appLink, esc, frame, pageUrl, SITE } from './render.mjs';
 
@@ -603,6 +604,55 @@ const COPY = {
   },
 };
 
+/** The tier list editor (public/pages/tierlist.mjs), loaded on demand; the hash refreshes it in caches. */
+const TL_HREF = (() => { try { return `/pages/tierlist.mjs?v=${createHash('sha256').update(readFileSync(new URL('../../public/pages/tierlist.mjs', import.meta.url))).digest('hex').slice(0, 10)}`; } catch { return '/pages/tierlist.mjs'; } })();
+const TL = {
+  en: {
+    open: 'Share the tier list',
+    title: 'Tier list',
+    close: 'Close',
+    hint: 'Drag a hero to another row, or tap a hero and then a row — and it is your own tier list.',
+    keys: 'With a keyboard: S, A, B, C, D, X on a hero.',
+    tier: 'Tier',
+    out: 'Not listed',
+    reset: 'Back to the meta',
+    download: 'Download',
+    share: 'Share',
+    metaState: 'The meta, as in the table',
+    mine: 'Your tier list (saved in this browser)',
+    imgMeta: 'Dota 2 tier list',
+    imgMine: 'My Dota 2 tier list',
+    cta: 'Make yours at lastpick.pro',
+    shareMeta: 'The Dota 2 tier list on LastPick',
+    shareMine: 'My Dota 2 tier list — make yours on LastPick',
+    saved: 'The picture is downloaded',
+    savedLink: 'The picture is downloaded, the link is copied',
+    failed: 'Could not make the picture, try again',
+  },
+  ru: {
+    open: 'Поделиться тир-листом',
+    title: 'Тир-лист',
+    close: 'Закрыть',
+    hint: 'Перетащи героя в другой ряд или нажми на героя, а потом на ряд — получится твой тир-лист.',
+    keys: 'С клавиатуры: S, A, B, C, D, X на герое.',
+    tier: 'Тир',
+    out: 'Вне списка',
+    reset: 'Вернуть мету',
+    download: 'Скачать',
+    share: 'Поделиться',
+    metaState: 'Мета, как в таблице',
+    mine: 'Твой тир-лист (сохранён в этом браузере)',
+    imgMeta: 'Тир-лист Dota 2',
+    imgMine: 'Мой тир-лист Dota 2',
+    cta: 'Собери свой на lastpick.pro',
+    shareMeta: 'Тир-лист Dota 2 на LastPick',
+    shareMine: 'Мой тир-лист Dota 2 — собери свой на LastPick',
+    saved: 'Картинка скачана',
+    savedLink: 'Картинка скачана, ссылка скопирована',
+    failed: 'Не получилось сделать картинку, попробуй ещё раз',
+  },
+};
+
 /** "The meta for you" (renderHeroesIndex): the panel's words, also passed to its script. */
 const MY = {
   en: {
@@ -913,6 +963,7 @@ export function renderHeroesIndex(model, lang) {
 <div class="seg ranks-seg" data-f="rank">${RANKS.map((r) => rankButton(r, lang)).join('')}</div>
 <div class="seg" data-f="pos">${['all', ...LANES].map((p) => `<button type="button" data-v="${p}" aria-pressed="${p === 'all'}">${esc(t.pos[p])}</button>`).join('')}</div>
 <label class="search"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg><input type="search" class="q" placeholder="${esc(t.search)}" aria-label="${esc(t.search)}" autocomplete="off" /></label>
+<button type="button" class="btn tl-open" title="${esc(TL[lang].open)}" aria-label="${esc(TL[lang].open)}" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 15V3" /><path d="M7 8l5-5 5 5" /><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg><span class="long">${esc(TL[lang].open)}</span><span class="short">${esc(TL[lang].title)}</span></button>
 </div>`;
   const th = (k, label, cls = '') => `<th${cls ? ` class="${cls}"` : ''}><button type="button" data-sort="${k}">${esc(label)}</button></th>`;
   const table = `<div class="tablewrap"><table class="meta" id="meta">
@@ -1023,6 +1074,22 @@ ${plural.toString()}
   });
   document.querySelector('.filters .q').addEventListener('input', function (e) { st.text = e.target.value; draw(); });
   if (st.rank !== 'ALL' || st.pos !== 'all') draw();
+  // the tier list as a picture, and your own by dragging (public/pages/tierlist.mjs, loaded on the first press)
+  var tlBtn = document.querySelector('.tl-open');
+  tlBtn.hidden = false;
+  tlBtn.addEventListener('click', function () {
+    tlBtn.disabled = true;
+    import(${JSON.stringify(TL_HREF)}).then(function (m) {
+      var heroes = {}; D.heroes.forEach(function (h) { heroes[h.id] = { n: h.n, k: h.k }; });
+      var p = new URLSearchParams();
+      if (st.rank !== 'ALL') p.set('rank', RP[st.rank]);
+      if (st.pos !== 'all') p.set('pos', st.pos);
+      var qs = p.toString();
+      m.openTierList({ rows: metaRows(D.stats, D.ids, st.rank, st.pos), all: D.ids, heroes: heroes, view: st.rank + '.' + st.pos, patch: ${JSON.stringify(patch)},
+        sub: ${JSON.stringify(t.rank)}[st.rank] + ' · ' + ${JSON.stringify(t.pos)}[st.pos] + ' · ' + ${JSON.stringify(patch)},
+        link: location.origin + location.pathname + (qs ? '?' + qs : ''), site: ${JSON.stringify(`lastpick.pro${pageUrl('heroes', lang)}`)}, t: ${JSON.stringify(TL[lang])} });
+    }).catch(function () { /* offline: the button stays */ }).then(function () { tlBtn.disabled = false; });
+  });
   function markMine(rows) { ME.mark(rows); }
   (${myMetaClient.toString()})({ me: function (v) { ME = v; }, draw: draw, st: st, H: H, D: D, L: L, M: ${jsObject(my)}, rankName: ${JSON.stringify(t.rank)}, posName: ${JSON.stringify(t.pos)}, profileHref: ${JSON.stringify(appLink('/?player=', lang))} });
 })();

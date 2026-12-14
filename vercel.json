@@ -359,6 +359,19 @@
       ]
     },
     {
+      "source": "/pages/tierlist.mjs",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/javascript; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
       "source": "/pages/pages.css",
       "headers": [
         {
