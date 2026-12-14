@@ -161,6 +161,36 @@
     },
     {
       "source": "/ru/heroes",
+      "has": [
+        {
+          "type": "query",
+          "key": "tl"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Discordbot|TelegramBot|Twitterbot|facebookexternalhit|Facebot|WhatsApp|Slackbot|LinkedInBot|vkShare|SkypeUriPreview|redditbot|Embedly|Iframely|Mastodon|Pinterestbot|Viber|Snapchat|Bluesky|Cardyb|SignalBot|Line/|KakaoTalk|Applebot|Google-PageRenderer|Yahoo! Slurp|preview).*"
+        }
+      ],
+      "destination": "/api/moment?lang=ru&kind=tierlist"
+    },
+    {
+      "source": "/heroes",
+      "has": [
+        {
+          "type": "query",
+          "key": "tl"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Discordbot|TelegramBot|Twitterbot|facebookexternalhit|Facebot|WhatsApp|Slackbot|LinkedInBot|vkShare|SkypeUriPreview|redditbot|Embedly|Iframely|Mastodon|Pinterestbot|Viber|Snapchat|Bluesky|Cardyb|SignalBot|Line/|KakaoTalk|Applebot|Google-PageRenderer|Yahoo! Slurp|preview).*"
+        }
+      ],
+      "destination": "/api/moment?lang=en&kind=tierlist"
+    },
+    {
+      "source": "/ru/heroes",
       "destination": "/pages/ru/heroes.html"
     },
     {
@@ -401,7 +431,7 @@
   ],
   "functions": {
     "api/moment-image.ts": {
-      "includeFiles": "{api/_fonts/**,node_modules/@resvg/resvg-wasm/index_bg.wasm}",
+      "includeFiles": "{api/_fonts/**,node_modules/@resvg/resvg-wasm/index_bg.wasm,public/heroes/icons/**}",
       "memory": 1024,
       "maxDuration": 15
     },

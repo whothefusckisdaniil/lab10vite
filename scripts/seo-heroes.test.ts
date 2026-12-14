@@ -96,7 +96,8 @@ describe('hero pages', () => {
 
   it('vercel.json serves the pages; asset caching does not catch them', () => {
     const v = JSON.parse(readFileSync('vercel.json', 'utf8'));
-    const dest = (src: string) => v.rewrites.find((r: { source: string }) => r.source === src)?.destination;
+    // the page people get (link-preview bots with a shared tier list have their own rule: scripts/tierlist-preview.test.ts)
+    const dest = (src: string) => v.rewrites.find((r: { source: string; has?: unknown }) => r.source === src && !r.has)?.destination;
     expect(dest('/heroes')).toBe('/pages/en/heroes.html');
     expect(dest('/ru/heroes/:slug')).toBe('/pages/ru/heroes/:slug.html');
     const cache = v.headers.find((h: { source: string }) => h.source.startsWith('/(heroes|'));

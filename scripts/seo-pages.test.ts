@@ -63,7 +63,7 @@ describe('serving and crawling', () => {
     expect(JSON.stringify(pages)).not.toContain('"query"');
   });
   it('shared moment links: only link-preview bots get the server page, the language still from the path', () => {
-    const bots = vercel.rewrites.filter((r: { destination: string }) => r.destination.startsWith('/api/moment') && !r.destination.includes('kind=wrapped'));
+    const bots = vercel.rewrites.filter((r: { destination: string }) => r.destination.startsWith('/api/moment') && !r.destination.includes('kind=wrapped') && !r.destination.includes('kind=tierlist'));
     expect(bots.map((r: { source: string; destination: string }) => [r.source, r.destination])).toEqual([['/ru/', '/api/moment?lang=ru'], ['/', '/api/moment?lang=en']]);
     for (const r of bots) {
       const ua = r.has.find((x: { key: string }) => x.key === 'user-agent');

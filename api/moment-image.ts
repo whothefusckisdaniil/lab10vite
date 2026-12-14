@@ -2,12 +2,15 @@ import { loadPreview, readQuery } from './_lib/moment.js';
 import { renderMomentPng } from './_lib/momentCard.js';
 import { env } from './_lib/env.js';
 import { wrappedImage } from './_lib/wrappedImage.js';
+import { tierImage } from './_lib/tierlist.js';
 
 /** The card image of a shared moment (1200×630 PNG); the site's own image when the moment cannot be drawn. */
 export async function GET(req: Request): Promise<Response> {
   const url = new URL(req.url);
   // a shared Wrapped's card (same function: the Hobby plan allows 12)
   if (url.searchParams.get('kind') === 'wrapped') return wrappedImage(req);
+  // a shared tier list's picture
+  if (url.searchParams.get('kind') === 'tierlist') return tierImage(req);
   const q = readQuery(url);
   const fallback = () => Response.redirect(`${env.siteUrl()}/og-image.png?v=3`, 302);
   if (!q) return fallback();

@@ -60,11 +60,13 @@ describe('a tier list in a link', () => {
     for (const bad of ['', 'x', '!!!!', 'AAAA', encodeTiers({ S: [1], A: [], B: [], C: [], D: [] }) + 'AA', null]) expect(decodeTiers(bad, known)).toBeNull();
   });
 
-  it('links the meta as it is and an edited list with tl', async () => {
+  it('links the list with tl, the meta marked as untouched', async () => {
     // @ts-expect-error a plain .mjs module served as is
-    const { tierLink } = await import('../public/pages/tierlist.mjs');
+    const { tierLink, encodeTiers, decodeTiers } = await import('../public/pages/tierlist.mjs');
     const meta = { S: [1], A: [2], B: [], C: [], D: [] };
-    expect(tierLink('https://lastpick.pro/ru/heroes?rank=legend', meta, meta)).toBe('https://lastpick.pro/ru/heroes?rank=legend');
+    expect(tierLink('https://lastpick.pro/ru/heroes?rank=legend', meta, meta)).toBe('https://lastpick.pro/ru/heroes?rank=legend&tl=' + encodeTiers(meta, true));
+    expect(encodeTiers(meta, true)).not.toBe(encodeTiers(meta));
+    expect(decodeTiers(encodeTiers(meta, true), null)).toEqual(meta);
     expect(tierLink('https://lastpick.pro/ru/heroes', { S: [2], A: [1], B: [], C: [], D: [] }, meta)).toMatch(/^https:\/\/lastpick\.pro\/ru\/heroes\?tl=[A-Za-z0-9_-]+$/);
   });
 });

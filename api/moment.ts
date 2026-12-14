@@ -1,5 +1,6 @@
 import { loadPreview, readQuery, withMomentHead } from './_lib/moment.js';
 import { wrappedPage } from './_lib/wrappedPage.js';
+import { tierPage } from './_lib/tierlist.js';
 
 /**
  * A shared moment link opened by a link-preview bot (Discord, Telegram, X,
@@ -15,6 +16,8 @@ export async function GET(req: Request): Promise<Response> {
   const url = new URL(req.url);
   // a shared Wrapped (same function: the Hobby plan allows 12)
   if (url.searchParams.get('kind') === 'wrapped') return wrappedPage(req);
+  // a shared tier list of the meta page (/heroes?tl=…)
+  if (url.searchParams.get('kind') === 'tierlist') return tierPage(req);
   const q = readQuery(url);
   // the page and the moment at the same time: the slower of the two, not their sum
   const [page, r] = await Promise.all([

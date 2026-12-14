@@ -168,12 +168,13 @@ export async function renderTierList(d) {
 /* ------------------------------------------------------------------ */
 
 /**
- * A tier list in a link (`?tl=`): version 1, then for each of S…D its length
- * and its hero ids, every number a varint (7 bits a byte), as base64url.
- * Every hero of today ≈ 200 characters.
+ * A tier list in a link (`?tl=`): a version (1 — a list someone made, 2 — the
+ * meta as it was, untouched), then for each of S…D its length and its hero ids,
+ * every number a varint (7 bits a byte), as base64url. Every hero of today ≈ 200
+ * characters. The version only words the link's preview ("My tier list" or "Tier list").
  */
-export function encodeTiers(tiers) {
-  const bytes = [1];
+export function encodeTiers(tiers, meta = false) {
+  const bytes = [meta ? 2 : 1];
   const put = (n) => { while (n >= 128) { bytes.push((n & 127) | 128); n >>>= 7; } bytes.push(n); };
   for (const t of TIERS) { const ids = tiers[t] || []; put(ids.length); ids.forEach(put); }
   let bin = '';
@@ -188,7 +189,8 @@ export function decodeTiers(s, known) {
     const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
     let i = 0;
     const get = () => { let n = 0, k = 0, b; do { if (i >= bin.length || k > 21) throw new Error('short'); b = bin.charCodeAt(i++); n |= (b & 127) << k; k += 7; } while (b & 128); return n; };
-    if (get() !== 1) return null;
+    const v = get();
+    if (v !== 1 && v !== 2) return null;
     const seen = new Set();
     const out = {};
     for (const t of TIERS) {
@@ -203,10 +205,9 @@ export function decodeTiers(s, known) {
   }
 }
 
-/** The link to share: the view's link with the list when it is not the meta. */
+/** The link to share: the view's link with the list (marked as the meta when it is untouched, for the preview's words). */
 export function tierLink(base, tiers, meta) {
-  if (sameTiers(tiers, meta)) return base;
-  return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'tl=' + encodeTiers(tiers);
+  return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'tl=' + encodeTiers(tiers, sameTiers(tiers, meta));
 }
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
