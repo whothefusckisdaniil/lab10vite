@@ -181,6 +181,32 @@ export function rowHtml(x, i, h, t) {
     '</dl></td></tr>';
 }
 
+/**
+ * "The meta for you": the player's 90-day heroes (mine: [{ id, g, w }]) against
+ * the meta rows of their rank (metaRows(…, rank, 'all')). pos: hero id → main
+ * positions. Returns
+ * - good: played 5+ times, tier S–B and won at least half — keep playing them;
+ * - fallen: played 5+ times, now tier C or D;
+ * - fresh: tier S or A, played fewer than 3 times, sharing a main position with
+ *   the player's pool (the positions holding 20%+ of their games);
+ * - roles: those positions, the most played first.
+ * Up to 6 each.
+ */
+export function myMeta(rows, mine, pos) {
+  const byId = {}; rows.forEach((x) => { byId[x.id] = x; });
+  const played = mine.filter((m) => m.g > 0 && byId[m.id]).sort((a, b) => b.g - a.g);
+  const share = {}; let total = 0;
+  played.forEach((m) => { const p = pos[m.id] || []; p.forEach((r) => { share[r] = (share[r] || 0) + m.g / p.length; }); if (p.length) total += m.g; });
+  const roles = Object.keys(share).filter((r) => share[r] >= total * 0.2).sort((a, b) => share[b] - share[a]);
+  const often = played.filter((m) => m.g >= 5);
+  const good = often.filter((m) => 'SAB'.indexOf(byId[m.id].tier) >= 0 && m.w * 2 >= m.g)
+    .sort((a, b) => b.w / b.g - a.w / a.g || b.g - a.g).slice(0, 6);
+  const fallen = often.filter((m) => 'CD'.indexOf(byId[m.id].tier) >= 0).slice(0, 6);
+  const own = {}; mine.forEach((m) => { if (m.g >= 3) own[m.id] = 1; });
+  const fresh = rows.filter((x) => (x.tier === 'S' || x.tier === 'A') && !own[x.id] && (pos[x.id] || []).some((r) => roles.indexOf(r) >= 0)).slice(0, 6);
+  return { good, fallen, fresh, roles };
+}
+
 /* ------------------------------------------------------------------ */
 /* Data                                                                */
 /* ------------------------------------------------------------------ */
@@ -466,6 +492,238 @@ const COPY = {
   },
 };
 
+/** "The meta for you" (renderHeroesIndex): the panel's words, also passed to its script. */
+const MY = {
+  en: {
+    title: 'The meta for you',
+    lead: 'Enter your Dota ID and see your heroes in this meta: they light up in the table next to your own win rate, plus what to keep, what fell off and what to try.',
+    label: 'Dota ID or profile link',
+    placeholder: 'Dota ID or a Dotabuff / Steam link',
+    show: 'Show my meta',
+    privacy: 'Your matches load straight from public Dota data in your browser; the ID stays on this device.',
+    bad: 'This does not look like a Dota ID. Paste the number from the client (the friend code) or a Dotabuff / OpenDota / Steam profile link.',
+    vanity: 'A Steam link with a custom name cannot be read without Steam. Paste the number from a steamcommunity.com/profiles/… link or your Dota ID (the friend code in the client).',
+    loading: 'Loading your matches…',
+    notFound: 'No player with this ID. Check the number and try again.',
+    down: 'Your matches could not be loaded: the data service is unavailable right now — check back in 5 minutes.',
+    retry: 'Try again',
+    change: 'Change',
+    profile: 'Profile',
+    hiddenTitle: 'Your matches in Dota are hidden',
+    hiddenText: 'In Dota 2 turn on “Expose Public Match Data” (Settings → Options → Social) and play a match: games from then on will show up here (earlier ones stay hidden).',
+    empty: 'No matches in the last 90 days: the picks appear once you play.',
+    stats: (n, g) => `${n} heroes · ${g} matches in 90 days`,
+    rankNote: (r) => `The table shows your rank: ${r}.`,
+    onlyMine: 'Only my heroes',
+    you: 'you',
+    games: (n) => `${n} ${n === 1 ? 'game' : 'games'}`,
+    good: 'In the meta and working for you',
+    goodLead: 'Your heroes in tier S–B where you win at least half of the games.',
+    fallen: 'Your heroes that fell off the meta',
+    fallenLead: 'You play them often, but in your rank they are tier C or D now.',
+    fresh: 'Try: like your pool and strong now',
+    freshLead: (r) => `Tier S or A in your rank, on your roles (${r}), and you barely play them.`,
+    noneGood: 'None yet: play a hero 5+ times in the meta tiers S–B to see it here.',
+    tierNote: 'tier',
+  },
+  ru: {
+    title: 'Мета под тебя',
+    lead: 'Введи свой Dota ID и посмотри на свою мету: твои герои подсветятся в таблице рядом с твоим винрейтом, а ниже — кого оставить, кто выпал и кого попробовать.',
+    label: 'Dota ID или ссылка на профиль',
+    placeholder: 'Dota ID или ссылка Dotabuff / Steam',
+    show: 'Показать мою мету',
+    privacy: 'Матчи грузятся из открытых данных Dota прямо в браузере, ID остаётся на этом устройстве.',
+    bad: 'Это не похоже на Dota ID. Вставь число из клиента (код друга) или ссылку на профиль Dotabuff / OpenDota / Steam.',
+    vanity: 'Ссылку Steam с выбранным именем не прочитать без Steam. Вставь число из ссылки вида steamcommunity.com/profiles/… или свой Dota ID (код друга в клиенте).',
+    loading: 'Загружаем твои матчи…',
+    notFound: 'Игрока с таким ID нет. Проверь число и попробуй ещё раз.',
+    down: 'Не удалось загрузить матчи: сервис данных сейчас недоступен — проверьте через 5 минут.',
+    retry: 'Повторить',
+    change: 'Сменить',
+    profile: 'Профиль',
+    hiddenTitle: 'Твои матчи в Dota скрыты',
+    hiddenText: 'В Dota 2 включите «Общедоступная история матчей» (Expose Public Match Data: Настройки → Опции → Социальное) и сыграйте матч: игры с этого момента начнут появляться здесь (прошлые так и останутся скрытыми).',
+    empty: 'За последние 90 дней матчей нет: подборки появятся, когда сыграешь.',
+    stats: (n, g) => `${n} ${plural(n, 'герой', 'героя', 'героев')} · ${g} ${plural(g, 'матч', 'матча', 'матчей')} за 90 дней`,
+    rankNote: (r) => `Таблица показана для твоего ранга: ${r}.`,
+    onlyMine: 'Только мои герои',
+    you: 'ты',
+    games: (n) => `${n} ${plural(n, 'игра', 'игры', 'игр')}`,
+    good: 'В мете и у тебя получается',
+    goodLead: 'Твои герои в тирах S–B, на которых ты выигрываешь хотя бы половину игр.',
+    fallen: 'Твои герои выпали из меты',
+    fallenLead: 'Ты играешь на них часто, но на твоём ранге они сейчас в тире C или D.',
+    fresh: 'Попробуй: похож на твой пул и сейчас силён',
+    freshLead: (r) => `Тир S или A на твоём ранге, на твоих ролях (${r}), а ты на них почти не играешь.`,
+    noneGood: 'Пока никого: сыграй на герое 5+ игр из тиров S–B, и он появится здесь.',
+    tierNote: 'тир',
+  },
+};
+function plural(n, one, few, many) {
+  const a = n % 10, b = n % 100;
+  return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+}
+
+/**
+ * The browser side of "The meta for you", serialised into the page. The player:
+ * the one marked in the app ("this is me", localStorage lp.playerId, also set by
+ * Steam sign-in), else the signed-in account (/api/me), else the form. Their
+ * profile comes from the app's fresh cache (lp.players) or from OpenDota
+ * (/players/{id}, /wl, /heroes?date=90 — normal games, no Turbo).
+ * x: { me(v), draw, st, H, D, L, M: words, rankName, posName, profileHref }.
+ */
+function myMetaClient(x) {
+  var API = 'https://api.opendota.com/api', PK = 'lp.playerId', TTL = 6 * 3600 * 1000;
+  var box = document.getElementById('mymeta'); if (!box) return;
+  var body = box.querySelector('.mm-body'), M = x.M, L = x.L, H = x.H;
+  var BR = ['HERALD_GUARDIAN', 'CRUSADER_ARCHON', 'LEGEND_ANCIENT', 'DIVINE_IMMORTAL'];
+  var form = body.innerHTML, busy = 0, cur = null, urlRank = new URLSearchParams(location.search).has('rank');
+  var e = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
+  var f = function (v) { return v.toLocaleString(L.loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); };
+  var ls = function (k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) { return null; } };
+  function parseId(s) {
+    s = s.trim();
+    if (/steamcommunity\.com\/id\//i.test(s)) return 'vanity';
+    var m = s.match(/(?:dotabuff\.com|opendota\.com|stratz\.com)\/players\/(\d+)/i) || s.match(/steamcommunity\.com\/profiles\/(\d{17})/i);
+    var d = m ? m[1] : /^\d+$/.test(s) ? s : null;
+    if (!d) return null;
+    if (/^7656\d{13}$/.test(d)) { try { var n = BigInt(d) - BigInt('76561197960265728'); return n > 0n && n <= 4294967295n ? Number(n) : null; } catch (_) { return null; } }
+    return d.length <= 10 && +d > 0 && +d <= 4294967295 ? +d : null;
+  }
+  function get(path) {
+    var c = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var tm = setTimeout(function () { if (c) c.abort(); }, 15000);
+    return fetch(API + path, c ? { signal: c.signal } : {}).then(function (r) {
+      clearTimeout(tm);
+      if (r.status === 400 || r.status === 404) throw { kind: 'notFound' };
+      if (!r.ok) throw { kind: 'server' };
+      return r.json();
+    }, function () { clearTimeout(tm); throw { kind: 'server' }; });
+  }
+  // the app's cached profile (src/player/api.ts): any age; fresh = under 6 h
+  function cached(id) {
+    try {
+      var c = JSON.parse(localStorage.getItem('lp.players') || '{}')[String(id)];
+      if (!c || c.v !== 1 || !c.profile || !c.profile.heroes90) return null;
+      var p = c.profile;
+      return { id: id, name: p.name, avatar: p.avatar, rankTier: p.rankTier, hidden: p.hidden, heroes: p.heroes90.map(function (h) { return { id: h.heroId, g: h.games, w: h.win }; }), fresh: Date.now() - p.fetchedAt < TTL };
+    } catch (_) { return null; }
+  }
+  function fetchPlayer(id) {
+    return Promise.all([get('/players/' + id), get('/players/' + id + '/wl'), get('/players/' + id + '/heroes?date=90')]).then(function (r) {
+      var p = r[0] && r[0].profile, wl = r[1] || { win: 0, lose: 0 };
+      var hs = (r[2] || []).filter(function (h) { return h.games > 0; }).map(function (h) { return { id: +h.hero_id, g: h.games, w: h.win }; });
+      if (!p || (!p.personaname && wl.win + wl.lose === 0)) throw { kind: 'notFound' };
+      return { id: id, name: p.personaname || '#' + id, avatar: p.avatarfull || null, rankTier: r[0].rank_tier, hidden: !!p.fh_unavailable || wl.win + wl.lose === 0, heroes: hs };
+    });
+  }
+  function bracket(tier) { var m = Math.floor((tier || 0) / 10); return m < 1 || m > 8 ? null : BR[m <= 2 ? 0 : m <= 4 ? 1 : m <= 6 ? 2 : 3]; }
+  function btn(cls, text, attr) { return '<button type="button" class="btn ghost ' + cls + '"' + (attr || '') + '>' + e(text) + '</button>'; }
+  function head(p, extra) {
+    return '<div class="mm-me">' + (p.avatar ? '<img class="mm-ava" src="' + e(p.avatar) + '" alt="" width="48" height="48" />' : '<span class="mm-ava"></span>') +
+      '<div class="mm-who"><b>' + e(p.name) + '</b>' + (extra || '') + '</div><div class="mm-acts">' +
+      (p.hidden || !p.heroes.length ? '' : btn('mm-only', M.onlyMine, ' aria-pressed="false"')) + btn('mm-change', M.change) +
+      '<a class="mm-link" href="' + e(x.profileHref + p.id) + '">' + e(M.profile) + ' →</a></div></div>';
+  }
+  function card(id, note) {
+    var h = H[id];
+    return '<a class="hcard" href="' + e(h.s) + '"><img src="/heroes/' + e(h.k) + '.webp" alt="" width="128" height="72" loading="lazy" decoding="async" /><span class="nm">' + e(h.n) + '</span><span class="note">' + note + '</span></a>';
+  }
+  function tier(t) { return '<span class="tier t-' + t + '">' + t + '</span>'; }
+  function you(m) { return e(M.you) + ' ' + f((100 * m.w) / m.g) + '% · ' + e(M.games(m.g)); }
+  function list(title, lead, cards, none) {
+    if (!cards.length && !none) return '';
+    return '<div class="mm-list"><h3>' + e(title) + '</h3><p>' + e(lead) + '</p>' + (cards.length ? '<div class="hgrid">' + cards.join('') + '</div>' : '<p class="dim">' + e(none) + '</p>') + '</div>';
+  }
+  function show(html, me) { body.innerHTML = html; box.classList.toggle('has-me', !!me); }
+  function showForm(msg, value) {
+    var had = cur; x.me(null); cur = null;
+    if (had) x.draw();
+    show(form, false);
+    var input = body.querySelector('.mm-id'), out = body.querySelector('.mm-msg');
+    if (value) input.value = value;
+    if (msg) { out.textContent = msg; out.hidden = false; }
+    body.querySelector('.mm-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var id = parseId(input.value);
+      if (id === 'vanity' || !id) { out.textContent = id ? M.vanity : M.bad; out.hidden = false; input.focus(); return; }
+      load(id, true);
+    });
+    return input;
+  }
+  function ready(p) {
+    cur = p;
+    var br = bracket(p.rankTier), rank = br || 'ALL';
+    if (p.hidden) {
+      x.me(null); x.draw();
+      show(head(p) + '<div class="mm-hidden"><h3>' + e(M.hiddenTitle) + '</h3><p>' + e(M.hiddenText) + '</p></div>', true);
+      return;
+    }
+    var g = {}, games = 0; p.heroes.forEach(function (m) { if (H[m.id]) { g[m.id] = m; games += m.g; } });
+    var n = Object.keys(g).length;
+    if (br && !urlRank) x.st.rank = br;
+    var me = { g: g, only: false, mark: mark };
+    x.me(n ? me : null); x.draw();
+    var extra = '<span class="dim">' + (n ? e(M.stats(n, games)) : '') + (br ? (n ? ' · ' : '') + e(x.rankName[br]) : '') + '</span>';
+    if (!n) { show(head(p, extra) + '<p class="dim mm-empty">' + e(M.empty) + '</p>', true); return; }
+    var rows = metaRows(x.D.stats, x.D.ids, rank, 'all'), byId = {};
+    rows.forEach(function (r) { byId[r.id] = r; });
+    var pos = {}; for (var id in H) pos[id] = H[id].p;
+    var r = myMeta(rows, p.heroes.filter(function (m) { return H[m.id]; }), pos);
+    var roles = r.roles.map(function (k) { return x.posName[k]; }).join(', ');
+    show(head(p, extra) + (br && !urlRank ? '<p class="mm-rank">' + e(M.rankNote(x.rankName[br])) + '</p>' : '') + '<div class="mm-lists">' +
+      list(M.good, M.goodLead, r.good.map(function (m) { return card(m.id, tier(byId[m.id].tier) + you(m)); }), M.noneGood) +
+      list(M.fallen, M.fallenLead, r.fallen.map(function (m) { return card(m.id, tier(byId[m.id].tier) + you(m)); })) +
+      list(M.fresh, M.freshLead(roles), r.fresh.map(function (y) { return card(y.id, tier(y.tier) + f(y.wr) + '%'); })) + '</div>', true);
+    var only = body.querySelector('.mm-only');
+    if (only) only.addEventListener('click', function () { me.only = !me.only; only.setAttribute('aria-pressed', String(me.only)); x.draw(); });
+  }
+  // the table: the player's rows lit, their win rate next to everyone's
+  function mark(rows) {
+    var all = {}; rows.forEach(function (r) { all[r.id] = r; });
+    var me = this;
+    document.querySelectorAll('#meta tr.row').forEach(function (tr) {
+      var id = tr.getAttribute('data-id'), m = me.g[id], r = all[id];
+      if (!m || !r) return;
+      tr.classList.add('mine');
+      var wr = (100 * m.w) / m.g;
+      var s = document.createElement('span');
+      s.className = 'you';
+      s.innerHTML = e(M.you) + ' <b class="' + (wr >= r.wr ? 'pos' : 'neg') + '">' + f(wr) + '%</b> · ' + e(M.games(m.g));
+      tr.querySelector('td.hero').appendChild(s);
+    });
+  }
+  function load(id, typed) {
+    var my = ++busy, hit = cached(id);
+    if (hit && hit.fresh) { if (typed) ls(PK, String(id)); ready(hit); return; }
+    show('<p class="mm-wait"><span class="spin" aria-hidden="true"></span>' + e(M.loading) + '</p>');
+    fetchPlayer(id).then(function (p) { if (my !== busy) return; if (typed) ls(PK, String(id)); ready(p); }, function (err) {
+      if (my !== busy) return;
+      if (err && err.kind === 'notFound') { if (!typed && ls(PK) === String(id)) ls(PK, null); showForm(M.notFound, typed ? String(id) : ''); return; }
+      if (hit) { if (typed) ls(PK, String(id)); ready(hit); return; }
+      show('<div class="mm-down"><p>' + e(M.down) + '</p><div class="mm-acts">' + btn('mm-retry', M.retry) + btn('mm-change', M.change) + '</div></div>');
+      body.querySelector('.mm-retry').addEventListener('click', function () { load(id, typed); });
+    });
+  }
+  body.addEventListener('click', function (ev) {
+    if (!ev.target.closest('.mm-change')) return;
+    busy++;
+    var input = showForm('', '');
+    if (input) input.focus();
+  });
+  var saved = ls(PK);
+  if (saved && /^\d+$/.test(saved)) { load(+saved, false); return; }
+  showForm('', '');
+  fetch('/api/me', { credentials: 'same-origin' }).then(function (r) {
+    return (r.headers.get('content-type') || '').indexOf('application/json') >= 0 ? r.json() : null;
+  }).then(function (d) {
+    if (d && d.available && d.signedIn && d.accountId && !cur && !busy) load(d.accountId, false);
+  }, function () { /* no account */ });
+}
+
+/** An object literal for an inline script: strings as JSON, functions as source. */
+const jsObject = (o) => `{${Object.entries(o).map(([k, v]) => `${JSON.stringify(k)}:${typeof v === 'function' ? v.toString() : JSON.stringify(v)}`).join(',')}}`;
+
 function heroCard(model, lang, id, note) {
   const h = model.byId.get(id);
   return `<a class="hcard" href="${pageUrl(heroPath(h), lang)}">${portrait(h, 128)}<span class="nm">${esc(heroName(h, lang))}</span><span class="note">${note}</span></a>`;
@@ -510,6 +768,12 @@ export function renderHeroesIndex(model, lang) {
   ];
 
   const section = (title, lead, cards) => cards.length ? `<section><h2>${esc(title)}</h2><p>${esc(lead)}</p><div class="hgrid">${cards.join('')}</div></section>` : '';
+  const my = MY[lang];
+  // "The meta for you": the form until the script knows the player (src: the inline script below)
+  const mine = `<section class="mymeta" id="mymeta" aria-labelledby="mm-title">
+<div class="mm-top"><h2 id="mm-title">${esc(my.title)}</h2><p class="mm-lead">${esc(my.lead)}</p></div>
+<div class="mm-body" aria-live="polite"><form class="mm-form"><label class="sr" for="mm-id">${esc(my.label)}</label><input id="mm-id" class="mm-id" name="id" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="${esc(my.placeholder)}" /><button type="submit" class="btn">${esc(my.show)}</button><p class="mm-msg" role="alert" hidden></p><p class="mm-note">${esc(my.privacy)}</p></form></div>
+</section>`;
   const html = `<main class="wrap wide">
 <div class="hero">
 <p class="eyebrow">Dota 2 · ${esc(patch)} · ${esc(t.updated(dateOf(model, lang)))}</p>
@@ -517,6 +781,7 @@ export function renderHeroesIndex(model, lang) {
 <p class="lead">${esc(c.metaLead(patch, nMatches))}</p>
 ${patchNotice(model, lang)}
 </div>
+${mine}
 ${filters}
 ${table}
 <section><h2>${esc(c.best)}</h2><p>${esc(c.bestLead)}</p>
@@ -536,6 +801,8 @@ ${section(c.sleeper, c.sleeperLead, sleepers.map((x) => heroCard(model, lang, x.
 ${metaRows.toString()}
 ${sparkSvg.toString()}
 ${rowHtml.toString()}
+${myMeta.toString()}
+${plural.toString()}
 (function () {
   var D = JSON.parse(document.getElementById('meta-data').textContent);
   var L = ${JSON.stringify({ ...labels, spark: undefined })};
@@ -545,6 +812,7 @@ ${rowHtml.toString()}
   var q = new URLSearchParams(location.search);
   var st = { rank: PR[q.get('rank')] || 'ALL', pos: /^[1-5]$/.test(q.get('pos') || '') ? q.get('pos') : 'all', sort: 'score', dir: -1, text: '' };
   var tb = document.querySelector('#meta tbody'), empty = document.querySelector('.empty');
+  var ME = null; // the player of "The meta for you": { g: { heroId: { g, w } }, only }
   function norm(s) { return s.toLowerCase().replace(/ё/g, 'е').replace(/['’\\s.-]+/g, ''); }
   function draw() {
     var rows = metaRows(D.stats, D.ids, st.rank, st.pos);
@@ -557,7 +825,9 @@ ${rowHtml.toString()}
       rows = rows.filter(function (x) { var h = H[x.id]; return norm(h.n).indexOf(t) >= 0 || h.a.some(function (w, i) { var k = norm(w).indexOf(t); return i === 0 ? k >= 0 : k === 0; }); });
       rows = rows.map(function (x, i) { return [rank(H[x.id]), i, x]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (y) { return y[2]; });
     }
+    if (ME && ME.only) rows = rows.filter(function (x) { return ME.g[x.id]; });
     tb.innerHTML = rows.map(function (x, i) { return rowHtml(x, i, H[x.id], L); }).join('');
+    if (ME) markMine(rows);
     empty.hidden = rows.length > 0;
     document.querySelectorAll('.seg button').forEach(function (b) { var f = b.parentNode.getAttribute('data-f'); b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === st[f])); });
     document.querySelectorAll('th button').forEach(function (b) { b.parentNode.setAttribute('aria-sort', b.getAttribute('data-sort') === key ? (st.dir < 0 ? 'descending' : 'ascending') : 'none'); });
@@ -586,6 +856,8 @@ ${rowHtml.toString()}
   });
   document.querySelector('.filters .q').addEventListener('input', function (e) { st.text = e.target.value; draw(); });
   if (st.rank !== 'ALL' || st.pos !== 'all') draw();
+  function markMine(rows) { ME.mark(rows); }
+  (${myMetaClient.toString()})({ me: function (v) { ME = v; }, draw: draw, st: st, H: H, D: D, L: L, M: ${jsObject(my)}, rankName: ${JSON.stringify(t.rank)}, posName: ${JSON.stringify(t.pos)}, profileHref: ${JSON.stringify(appLink('/?player=', lang))} });
 })();
 </script>`;
 

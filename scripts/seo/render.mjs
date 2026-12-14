@@ -71,7 +71,6 @@ export function renderPage(slug, lang, shotsDir) {
     ...(p.faq?.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: p.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : []),
   ];
 
-  const nav = headerNav(lang, slug);
   const sections = p.sections.map((s) => [
     `<section>`,
     `<h2>${esc(s.h)}</h2>`,
@@ -124,12 +123,7 @@ ${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
-<header class="top"><div class="wrap">
-<a class="logo" href="${home}" aria-label="LastPick"><img src="/brand/lastpick-horizontal.svg" alt="LastPick" width="138" height="30" /></a>
-<nav aria-label="LastPick">${nav}</nav>
-<a class="lang" href="${pageUrl(slug, other)}" hreflang="${other}" lang="${other}">${esc(ui.langSwitch)}</a>
-<a class="btn" href="${home}"><span class="long">${esc(ui.open)}</span><span class="short">${esc(ui.openShort)}</span></a>
-</div></header>
+${siteHeader(lang, slug, null)}
 ${NY_GARLAND}
 <main class="wrap">
 <div class="hero">
@@ -146,12 +140,50 @@ ${faq}
 <div class="cta"><p>${esc(p.h1)}</p>${cta}</div>
 </main>
 <footer><div class="wrap">
-<nav>${footerNav(lang)}</nav>
+${siteFooterNav(lang)}
 <p>${esc(ui.footer)}</p>
 </div></footer>
 </body>
 </html>
 `;
+}
+
+/** The patch in the header's "Meta 7.42", as in the app's header. */
+const PATCH = (() => { try { return JSON.parse(readFileSync(fileURLToPath(new URL('../../public/data/meta.json', import.meta.url)), 'utf8')).latestPatch || ''; } catch { return ''; } })();
+const ICONS = {
+  meta: '<path d="M4 20h16" /><path d="M6 16V9" /><path d="M12 16V4" /><path d="M18 16v-5" />',
+  profile: '<circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" />',
+  match: '<path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 6-7" />',
+};
+const HEAD_TEXT = {
+  en: { meta: (p) => (p ? `Meta ${p}` : 'Heroes'), metaShort: 'Heroes', profile: 'My profile', match: 'Match analysis', language: 'Language' },
+  ru: { meta: (p) => (p ? `Мета ${p}` : 'Герои'), metaShort: 'Герои', profile: 'Мой профиль', match: 'Анализ матча', language: 'Язык' },
+};
+/**
+ * The header of every public page: the app's own header (src/App.tsx) — the
+ * logo, Meta, My profile, Match analysis, RU / EN — so moving between the app
+ * and the meta does not change it. Profile and match open the app. The public
+ * pages themselves are linked from the footer (siteFooterNav) and the text.
+ * `section` 'heroes' marks Meta as the current page. The "this is me" player's
+ * avatar (the app's profile cache) stands in for the profile icon, as in the app.
+ */
+export function siteHeader(lang, slug, section) {
+  const h = HEAD_TEXT[lang], other = lang === 'en' ? 'ru' : 'en', home = pageUrl(null, lang);
+  const icon = (k) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+  const btn = (k, href, label, short, on) => `<a class="hb${on ? ' on' : ''}" data-k="${k}" href="${esc(href)}" title="${esc(short)}"${on ? ' aria-current="page"' : ''}>${icon(k)}<span class="l">${esc(label)}</span><span class="sr s">${esc(short)}</span></a>`;
+  const langHref = slug === undefined ? pageUrl(null, other) : pageUrl(slug, other);
+  return `<header class="top"><div class="wrap">
+<a class="logo" href="${home}" aria-label="LastPick"><img class="mark" src="/brand/lastpick-mark-small.svg" alt="" width="26" height="26" /><span class="wm" aria-hidden="true">LAST<b>PICK</b></span></a>
+<nav class="acts" aria-label="LastPick">${btn('meta', pageUrl('heroes', lang), h.meta(PATCH), h.metaShort, section === 'heroes')}${btn('profile', `${home}?profile`, h.profile, h.profile, false)}${btn('match', `${home}?match`, h.match, h.match, false)}<a class="langsw" href="${langHref}" hreflang="${other}" lang="${other}" aria-label="${esc(h.language)}: ${other === 'ru' ? 'Русский' : 'English'}" title="${other === 'ru' ? 'Русский' : 'English'}"><span${lang === 'ru' ? ' class="cur"' : ''}>RU</span><i aria-hidden="true">/</i><span${lang === 'en' ? ' class="cur"' : ''}>EN</span></a></nav>
+</div></header>
+<script>(function(){try{var id=localStorage.getItem('lp.playerId'),c=id&&JSON.parse(localStorage.getItem('lp.players')||'{}')[id],a=c&&c.profile&&c.profile.avatar;if(!a||a.indexOf('https://')!==0)return;var s=document.querySelector('.top .hb[data-k="profile"] svg'),i=document.createElement('img');i.src=a;i.alt='';i.width=20;i.height=20;i.className='ava';i.onerror=function(){i.replaceWith(s)};s.replaceWith(i);}catch(e){}})();</script>`;
+}
+
+/** The footer's links: what LastPick can do (every public page), then about and the policies. */
+export function siteFooterNav(lang) {
+  const t = lang === 'ru' ? { can: 'Что умеет LastPick', about: 'О проекте' } : { can: 'What LastPick can do', about: 'About' };
+  return `<div class="fnav"><div><p class="fh">${esc(t.can)}</p><nav>${NAV.map((s) => `<a href="${pageUrl(s, lang)}">${esc(UI[lang].nav[s])}</a>`).join('')}</nav></div>
+<div><p class="fh">${esc(t.about)}</p><nav><a href="${pageUrl(null, lang)}">${esc(UI[lang].nav.home)}</a><a href="${pageUrl('methodology', lang)}">${esc(UI[lang].nav.methodology)}</a>${legalLinks(lang)}</nav></div></div>`;
 }
 
 /** The header's and the footer's pages: the hero pages first, then the tools. */
@@ -169,7 +201,6 @@ export function renderLegal(slug, lang) {
   const ui = UI[lang];
   const other = lang === 'en' ? 'ru' : 'en';
   const home = pageUrl(null, lang);
-  const nav = headerNav(lang, null);
   // section texts may hold our own links (mailto, the data page): written by us, not user input
   const body = p.sections.map((s) => [
     `<section>`, `<h2>${esc(s.h)}</h2>`,
@@ -201,12 +232,7 @@ export function renderLegal(slug, lang) {
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
-<header class="top"><div class="wrap">
-<a class="logo" href="${home}" aria-label="LastPick"><img src="/brand/lastpick-horizontal.svg" alt="LastPick" width="138" height="30" /></a>
-<nav aria-label="LastPick">${nav}</nav>
-<a class="lang" href="${pageUrl(slug, other)}" hreflang="${other}" lang="${other}">${esc(ui.langSwitch)}</a>
-<a class="btn" href="${home}"><span class="long">${esc(ui.open)}</span><span class="short">${esc(ui.openShort)}</span></a>
-</div></header>
+${siteHeader(lang, slug, null)}
 ${NY_GARLAND}
 <main class="wrap legal">
 <div class="hero">
@@ -216,7 +242,7 @@ ${NY_GARLAND}
 ${body}
 </main>
 <footer><div class="wrap">
-<nav>${footerNav(lang)}</nav>
+${siteFooterNav(lang)}
 <p>${esc(ui.footer)}</p>
 </div></footer>
 </body>
@@ -326,16 +352,11 @@ ${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
-<header class="top"><div class="wrap">
-<a class="logo" href="${home}" aria-label="LastPick"><img src="/brand/lastpick-horizontal.svg" alt="LastPick" width="138" height="30" /></a>
-<nav aria-label="LastPick">${headerNav(lang, section)}</nav>
-<a class="lang" href="${pageUrl(slug, other)}" hreflang="${other}" lang="${other}">${esc(ui.langSwitch)}</a>
-<a class="btn" href="${home}"><span class="long">${esc(ui.open)}</span><span class="short">${esc(ui.openShort)}</span></a>
-</div></header>
+${siteHeader(lang, slug, section)}
 ${NY_GARLAND}
 ${body}
 <footer><div class="wrap">
-<nav>${footerNav(lang)}</nav>
+${siteFooterNav(lang)}
 <p>${esc(ui.footer)}</p>
 </div></footer>
 ${script}

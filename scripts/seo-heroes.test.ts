@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs script
-import { heroSlug, heroSlugs, loadHeroData, metaRows, pairPages, pairPath, pairSlugs, parseRuNames, positionPages, positionSlugs, renderHeroesIndex, renderHeroPage, renderPairPage, renderPositionPage, rowHtml } from './seo/heroes.mjs';
+import { heroSlug, heroSlugs, loadHeroData, metaRows, pairPages, pairPath, pairSlugs, parseRuNames, positionPages, positionSlugs, renderHeroesIndex, renderHeroPage, renderPairPage, renderPositionPage, rowHtml, myMeta } from './seo/heroes.mjs';
 // @ts-expect-error a plain .mjs script
 import { sitemap } from './seo/render.mjs';
 // @ts-expect-error a plain .mjs script
@@ -180,5 +180,66 @@ describe('a new patch', () => {
     expect(renderPairPage(young, [...pairPages(model)][0], 'en')).toContain('class="notice"');
     expect(renderHeroesIndex(at(0), 'ru')).toContain('вышел сегодня');
     expect(renderHeroesIndex(at(10), 'ru')).not.toContain('class="notice"');
+  });
+});
+
+describe('the meta for you', () => {
+  // ten heroes: tiers by order S A A B B B B C C D (as metaRows sorts them)
+  const tiers = 'SAABBBBCCD';
+  const rows = [...tiers].map((tier, i) => ({ id: i + 1, tier, wr: 55 - i }));
+  const pos: Record<number, string[]> = { 1: ['1'], 2: ['2'], 3: ['5'], 4: ['1'], 5: ['3'], 6: ['4'], 7: ['1', '2'], 8: ['1'], 9: ['5'], 10: ['2'] };
+
+  it('keeps the meta heroes the player wins on, the fallen ones and fresh picks on their roles', () => {
+    const mine = [
+      { id: 4, g: 20, w: 12 }, // B, 60% → good
+      { id: 7, g: 6, w: 2 }, // B, 33% → neither
+      { id: 8, g: 15, w: 9 }, // C → fallen
+      { id: 10, g: 5, w: 1 }, // D → fallen
+      { id: 2, g: 4, w: 4 }, // A but under 5 games: not good, not fresh either (3+)
+      { id: 99, g: 30, w: 15 }, // not in the meta rows: ignored
+    ];
+    const r = myMeta(rows, mine, pos);
+    expect(r.good.map((m: { id: number }) => m.id)).toEqual([4]);
+    expect(r.fallen.map((m: { id: number }) => m.id)).toEqual([8, 10]);
+    // roles: carry has 20+15+3 of 50 games, mid 3+4+5 → both over 20%
+    expect(r.roles).toEqual(['1', '2']);
+    // S/A, not played 3+ times, on carry or mid: 1 (carry); 2 is played; 3 is a support
+    expect(r.fresh.map((x: { id: number }) => x.id)).toEqual([1]);
+  });
+
+  it('gives nothing for an empty pool', () => {
+    expect(myMeta(rows, [], pos)).toEqual({ good: [], fallen: [], fresh: [], roles: [] });
+  });
+
+  it('the meta page carries the form and the script for it', () => {
+    const ru = renderHeroesIndex(model, 'ru');
+    expect(ru).toContain('id="mymeta"');
+    expect(ru).toContain('Мета под тебя');
+    expect(ru).toContain('Твои матчи в Dota скрыты');
+    expect(ru).toContain('"/ru/?player="');
+    expect(renderHeroesIndex(model, 'en')).toContain('The meta for you');
+  });
+});
+
+describe('the public pages header', () => {
+  it('is the app header (meta, profile, match, language) with every public page linked from the footer', () => {
+    const ru = renderHeroesIndex(model, 'ru');
+    const header = /<header class="top">([\s\S]*?)<\/header>/.exec(ru)![1];
+    expect(header).toContain(`Мета ${model.patch}`);
+    expect(header).toContain('href="/ru/?profile"');
+    expect(header).toContain('href="/ru/?match"');
+    expect(header).toContain('aria-current="page"');
+    expect(header).not.toContain('/ru/counter-picks');
+    const footer = /<footer>([\s\S]*?)<\/footer>/.exec(ru)![1];
+    for (const s of ['heroes', 'features', 'counter-picks', 'match-analysis', 'player-comparison', 'player-stats', 'methodology']) expect(footer).toContain(`href="/ru/${s}"`);
+  });
+
+  it('every inline script of the meta page parses', () => {
+    for (const lang of ['en', 'ru']) {
+      const page = renderHeroesIndex(model, lang);
+      const scripts = [...page.matchAll(/<script(?![^>]*(?:src=|application\/))[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+      expect(scripts.length).toBeGreaterThan(1);
+      for (const s of scripts) expect(() => new Function(s)).not.toThrow();
+    }
   });
 });
