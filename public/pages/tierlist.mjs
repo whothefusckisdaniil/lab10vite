@@ -167,20 +167,64 @@ export async function renderTierList(d) {
 /* The editor                                                          */
 /* ------------------------------------------------------------------ */
 
+/**
+ * A tier list in a link (`?tl=`): version 1, then for each of S…D its length
+ * and its hero ids, every number a varint (7 bits a byte), as base64url.
+ * Every hero of today ≈ 200 characters.
+ */
+export function encodeTiers(tiers) {
+  const bytes = [1];
+  const put = (n) => { while (n >= 128) { bytes.push((n & 127) | 128); n >>>= 7; } bytes.push(n); };
+  for (const t of TIERS) { const ids = tiers[t] || []; put(ids.length); ids.forEach(put); }
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** The link's tier list, or null when it is not one. Unknown heroes and repeats are dropped (`known`: id → anything). */
+export function decodeTiers(s, known) {
+  try {
+    if (typeof s !== 'string' || !/^[A-Za-z0-9_-]{2,1200}$/.test(s)) return null;
+    const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+    let i = 0;
+    const get = () => { let n = 0, k = 0, b; do { if (i >= bin.length || k > 21) throw new Error('short'); b = bin.charCodeAt(i++); n |= (b & 127) << k; k += 7; } while (b & 128); return n; };
+    if (get() !== 1) return null;
+    const seen = new Set();
+    const out = {};
+    for (const t of TIERS) {
+      const n = get();
+      if (n > 400) return null;
+      out[t] = [];
+      for (let j = 0; j < n; j++) { const id = get(); if (known && !known[id]) continue; if (!seen.has(id)) { seen.add(id); out[t].push(id); } }
+    }
+    return i === bin.length ? out : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/** The link to share: the view's link with the list when it is not the meta. */
+export function tierLink(base, tiers, meta) {
+  if (sameTiers(tiers, meta)) return base;
+  return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'tl=' + encodeTiers(tiers);
+}
+
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (_) { return null; } return null; };
 
 /**
  * Opens the editor. o: { rows: [{ id, tier }] (the view, best first), all: [ids]
  * (every hero, for "not in the list"), heroes: { id: { n, k } }, view: 'RANK.pos',
- * patch, sub, link, site, t: words }.
+ * patch, sub, link, site, t: words, shared: a `tl` from a link (opens that
+ * list; it is never saved over the viewer's own), onClose }.
  */
 export function openTierList(o) {
   const t = o.t;
   const meta = metaTiers(o.rows);
   const saved = store(`${KEY}.${o.view}`);
   const copy = (x) => Object.fromEntries(TIERS.map((k) => [k, (x[k] || []).filter((id) => o.heroes[id])]));
-  let tiers = copy(saved && saved.patch === o.patch && saved.tiers ? saved.tiers : meta);
+  const shared = o.shared ? decodeTiers(o.shared, o.heroes) : null;
+  let tiers = copy(shared || (saved && saved.patch === o.patch && saved.tiers ? saved.tiers : meta));
   const opener = document.activeElement;
   const root = document.documentElement;
   const wasOverflow = root.style.overflow;
@@ -188,10 +232,10 @@ export function openTierList(o) {
   const box = document.createElement('div');
   box.className = 'tl-overlay';
   box.innerHTML = `<div class="tl-sheet" role="dialog" aria-modal="true" aria-labelledby="tl-title">
-<div class="tl-head"><div><h2 id="tl-title">${esc(t.title)}</h2><p class="tl-sub">${esc(o.sub)}</p></div><button type="button" class="tl-x" aria-label="${esc(t.close)}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="tl-head"><div><h2 id="tl-title">${esc(shared ? t.sharedTitle : t.title)}</h2><p class="tl-sub">${esc(o.sub)}</p></div><button type="button" class="tl-x" aria-label="${esc(t.close)}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <p class="tl-hint">${esc(t.hint)}<span class="tl-keys"> ${esc(t.keys)}</span></p>
 <div class="tl-board"></div>
-<div class="tl-foot"><span class="tl-state" aria-live="polite"></span><div class="tl-acts"><button type="button" class="btn ghost tl-reset">${esc(t.reset)}</button><button type="button" class="btn ghost tl-save">${esc(t.download)}</button><button type="button" class="btn tl-share">${esc(t.share)}</button></div></div>
+<div class="tl-foot"><span class="tl-state" aria-live="polite"></span><div class="tl-acts"><button type="button" class="btn ghost tl-reset">${esc(t.reset)}</button><button type="button" class="btn ghost tl-save">${esc(t.download)}</button><button type="button" class="btn ghost tl-copy">${esc(t.copyLink)}</button><button type="button" class="btn tl-share">${esc(t.share)}</button></div></div>
 </div>`;
   document.body.appendChild(box);
   root.style.overflow = 'hidden';
@@ -210,11 +254,12 @@ export function openTierList(o) {
     const rest = o.all.filter((id) => !inList.has(id) && o.heroes[id]);
     board.innerHTML = TIERS.map((x) => `<div class="tl-row" data-t="${x}"><div class="tl-lab t-${x}">${x}</div><div class="tl-cells" data-t="${x}" aria-label="${esc(t.tier)} ${x}">${tiers[x].map(hero).join('')}</div></div>`).join('') +
       `<div class="tl-row pool" data-t="X"><div class="tl-lab">${esc(t.out)}</div><div class="tl-cells" data-t="X" aria-label="${esc(t.out)}">${rest.map(hero).join('')}</div></div>`;
-    state.textContent = edited() ? t.mine : t.metaState;
+    state.textContent = shared ? (sameTiers(tiers, shared) ? t.sharedState : t.sharedEdited) : edited() ? t.mine : t.metaState;
     box.querySelector('.tl-reset').hidden = !edited();
   }
   function commit() {
-    store(`${KEY}.${o.view}`, edited() ? { patch: o.patch, tiers } : null);
+    // a list from a link stays out of the viewer's own (kept only in this window)
+    if (!shared) store(`${KEY}.${o.view}`, edited() ? { patch: o.patch, tiers } : null);
     draw();
   }
   /** Moves a hero to a row ('X' = out of the list) before `before` (an id) or at the end. */
@@ -319,6 +364,7 @@ export function openTierList(o) {
     document.removeEventListener('keydown', onKey);
     box.remove();
     root.style.overflow = wasOverflow;
+    if (o.onClose) o.onClose();
     if (opener && opener.focus) opener.focus();
   }
   function onKey(ev) {
@@ -351,16 +397,26 @@ export function openTierList(o) {
     try { download(await picture()); state.textContent = t.saved; } catch (_) { state.textContent = t.failed; }
     busy(false, ev.currentTarget);
   });
+  box.querySelector('.tl-copy').addEventListener('click', async () => {
+    const link = tierLink(o.link, tiers, meta);
+    try {
+      await navigator.clipboard.writeText(link);
+      state.textContent = edited() ? t.linkMine : t.linkMeta;
+    } catch (_) {
+      // no clipboard (an old browser, a blocked permission): the link to copy by hand
+      window.prompt(t.copyLink, link);
+    }
+  });
   box.querySelector('.tl-share').addEventListener('click', async (ev) => {
     const b = ev.currentTarget;
     busy(true, b);
     try {
       const file = await picture();
       if (typeof navigator.share === 'function' && navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], text: edited() ? t.shareMine : t.shareMeta, url: o.link });
+        await navigator.share({ files: [file], text: edited() ? t.shareMine : t.shareMeta, url: tierLink(o.link, tiers, meta) });
       } else {
         download(file);
-        if (navigator.clipboard) await navigator.clipboard.writeText(o.link).catch(() => undefined);
+        if (navigator.clipboard) await navigator.clipboard.writeText(tierLink(o.link, tiers, meta)).catch(() => undefined);
         state.textContent = t.savedLink;
       }
     } catch (e) {

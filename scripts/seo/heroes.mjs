@@ -628,6 +628,12 @@ const TL = {
     saved: 'The picture is downloaded',
     savedLink: 'The picture is downloaded, the link is copied',
     failed: 'Could not make the picture, try again',
+    copyLink: 'Copy link',
+    linkMine: 'The link to your tier list is copied',
+    linkMeta: 'The link is copied',
+    sharedTitle: 'A tier list from a link',
+    sharedState: 'From a link: change it and share your own',
+    sharedEdited: 'Changed: share it as your own',
   },
   ru: {
     open: 'Поделиться тир-листом',
@@ -650,6 +656,12 @@ const TL = {
     saved: 'Картинка скачана',
     savedLink: 'Картинка скачана, ссылка скопирована',
     failed: 'Не получилось сделать картинку, попробуй ещё раз',
+    copyLink: 'Ссылка',
+    linkMine: 'Ссылка на твой тир-лист скопирована',
+    linkMeta: 'Ссылка скопирована',
+    sharedTitle: 'Тир-лист по ссылке',
+    sharedState: 'Тир-лист по ссылке: поменяй и поделись своим',
+    sharedEdited: 'Изменён: поделись им как своим',
   },
 };
 
@@ -1077,7 +1089,9 @@ ${plural.toString()}
   // the tier list as a picture, and your own by dragging (public/pages/tierlist.mjs, loaded on the first press)
   var tlBtn = document.querySelector('.tl-open');
   tlBtn.hidden = false;
-  tlBtn.addEventListener('click', function () {
+  // a shared tier list (?tl=…) opens by itself over its rank and role
+  var shared = new URLSearchParams(location.search).get('tl');
+  function openTL(tl) {
     tlBtn.disabled = true;
     import(${JSON.stringify(TL_HREF)}).then(function (m) {
       var heroes = {}; D.heroes.forEach(function (h) { heroes[h.id] = { n: h.n, k: h.k }; });
@@ -1087,9 +1101,12 @@ ${plural.toString()}
       var qs = p.toString();
       m.openTierList({ rows: metaRows(D.stats, D.ids, st.rank, st.pos), all: D.ids, heroes: heroes, view: st.rank + '.' + st.pos, patch: ${JSON.stringify(patch)},
         sub: ${JSON.stringify(t.rank)}[st.rank] + ' · ' + ${JSON.stringify(t.pos)}[st.pos] + ' · ' + ${JSON.stringify(patch)},
-        link: location.origin + location.pathname + (qs ? '?' + qs : ''), site: ${JSON.stringify(`lastpick.pro${pageUrl('heroes', lang)}`)}, t: ${JSON.stringify(TL[lang])} });
+        link: location.origin + location.pathname + (qs ? '?' + qs : ''), site: ${JSON.stringify(`lastpick.pro${pageUrl('heroes', lang)}`)}, t: ${JSON.stringify(TL[lang])},
+        shared: tl, onClose: tl ? function () { var q = new URLSearchParams(location.search); q.delete('tl'); var s = q.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : '')); } : null });
     }).catch(function () { /* offline: the button stays */ }).then(function () { tlBtn.disabled = false; });
-  });
+  }
+  tlBtn.addEventListener('click', function () { openTL(null); });
+  if (shared) openTL(shared);
   function markMine(rows) { ME.mark(rows); }
   (${myMetaClient.toString()})({ me: function (v) { ME = v; }, draw: draw, st: st, H: H, D: D, L: L, M: ${jsObject(my)}, rankName: ${JSON.stringify(t.rank)}, posName: ${JSON.stringify(t.pos)}, profileHref: ${JSON.stringify(appLink('/?player=', lang))} });
 })();

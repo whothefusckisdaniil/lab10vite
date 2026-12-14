@@ -37,3 +37,34 @@ describe('the tier list picture', () => {
     expect(page).toMatch(/import\("\/pages\/tierlist\.mjs\?v=[0-9a-f]{10}"\)/);
   });
 });
+
+describe('a tier list in a link', () => {
+  const known = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [i + 1, 1]));
+  it('round-trips, short enough for a link', async () => {
+    // @ts-expect-error a plain .mjs module served as is
+    const { encodeTiers, decodeTiers } = await import('../public/pages/tierlist.mjs');
+    const ids = Array.from({ length: 128 }, (_, i) => i + 28);
+    const tiers = { S: ids.slice(0, 13), A: ids.slice(13, 38), B: ids.slice(38, 82), C: ids.slice(82, 107), D: ids.slice(107) };
+    const s = encodeTiers(tiers);
+    expect(s).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(s.length).toBeLessThan(240);
+    expect(decodeTiers(s, known)).toEqual(tiers);
+    // a future hero over 127 takes two bytes and still comes back
+    expect(decodeTiers(encodeTiers({ S: [300, 1], A: [], B: [], C: [], D: [155] }), null)).toEqual({ S: [300, 1], A: [], B: [], C: [], D: [155] });
+  });
+
+  it('drops unknown heroes and repeats; refuses garbage', async () => {
+    // @ts-expect-error a plain .mjs module served as is
+    const { encodeTiers, decodeTiers } = await import('../public/pages/tierlist.mjs');
+    expect(decodeTiers(encodeTiers({ S: [1, 999, 1], A: [1, 2], B: [], C: [], D: [] }), known)).toEqual({ S: [1], A: [2], B: [], C: [], D: [] });
+    for (const bad of ['', 'x', '!!!!', 'AAAA', encodeTiers({ S: [1], A: [], B: [], C: [], D: [] }) + 'AA', null]) expect(decodeTiers(bad, known)).toBeNull();
+  });
+
+  it('links the meta as it is and an edited list with tl', async () => {
+    // @ts-expect-error a plain .mjs module served as is
+    const { tierLink } = await import('../public/pages/tierlist.mjs');
+    const meta = { S: [1], A: [2], B: [], C: [], D: [] };
+    expect(tierLink('https://lastpick.pro/ru/heroes?rank=legend', meta, meta)).toBe('https://lastpick.pro/ru/heroes?rank=legend');
+    expect(tierLink('https://lastpick.pro/ru/heroes', { S: [2], A: [1], B: [], C: [], D: [] }, meta)).toMatch(/^https:\/\/lastpick\.pro\/ru\/heroes\?tl=[A-Za-z0-9_-]+$/);
+  });
+});
