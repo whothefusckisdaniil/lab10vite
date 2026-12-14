@@ -46,7 +46,7 @@ import { metaLine, useSlides, type BuildInfo, type DraftInfo, type Loadable, typ
 const ME_KEY = 'lp.dotaId';
 
 type LoadStatus = { kind: 'idle' } | { kind: 'loading' } | { kind: 'error'; error: MatchErrorKind } | { kind: 'ready'; model: MatchModel };
-type ParseStatus = { kind: 'idle' } | { kind: 'polling'; attempt: number; since: number } | { kind: 'timeout' } | { kind: 'failed' };
+type ParseStatus = { kind: 'idle' } | { kind: 'polling'; attempt: number; since: number } | { kind: 'timeout' } | { kind: 'failed' } | { kind: 'unavailable' };
 
 /** The three views of a match: what happened, the moments in order, the details by topic. */
 export type Tab = 'overview' | 'moments' | 'analysis';
@@ -256,7 +256,7 @@ export default function MatchPage() {
     const cached = cachedMatch(id);
     setLoad(cached ? { kind: 'ready', model: cached } : { kind: 'loading' });
     let alive = true;
-    // no parsed replay yet: ask OpenDota for one right away, the page waits for it
+    // no parsed replay yet: ask for one right away, the page waits for it
     fetchMatch(id, keyOf)
       .then((model) => {
         if (!alive) return;
@@ -567,12 +567,18 @@ export default function MatchPage() {
     const since = Date.now();
     setParse({ kind: 'polling', attempt: 0, since });
     try {
-      await requestParse(target);
-      const m = await waitForParse(target, keyOf, ac.signal, (attempt) => setParse({ kind: 'polling', attempt: attempt + 1, since }));
+      const jobId = await requestParse(target);
+      const m = await waitForParse(target, keyOf, ac.signal, (attempt) => setParse({ kind: 'polling', attempt: attempt + 1, since }), { jobId });
+      if (ac.signal.aborted || m == null) return;
+      if (m === 'timeout' || m === 'failed') { setParse({ kind: m }); return; }
+      setLoad({ kind: 'ready', model: m });
+      setParse({ kind: 'idle' });
+      announceReady();
+    } catch (e) {
       if (ac.signal.aborted) return;
-      if (m) { setLoad({ kind: 'ready', model: m }); setParse({ kind: 'idle' }); announceReady(); } else setParse({ kind: 'timeout' });
-    } catch {
-      if (!ac.signal.aborted) setParse({ kind: 'failed' });
+      // the service does not answer: say so (and when to come back) instead of waiting on
+      const down = e instanceof MatchError && (e.kind === 'server' || e.kind === 'network' || e.kind === 'rateLimit');
+      setParse({ kind: down ? 'unavailable' : 'failed' });
     }
   }
 
@@ -644,7 +650,7 @@ export default function MatchPage() {
   const sections = useMemo(() => sectionsOf(slides), [slides]);
   const section = sections.some((s) => s.id === nav.section) ? nav.section : sections[0]?.id ?? 'players';
   // an unparsed match: wait for the parse instead of showing the short version
-  const waiting = !!model && !model.parsed && analysable(model.gameMode, model.lobbyType) && !skipParse && parse.kind !== 'timeout' && parse.kind !== 'failed';
+  const waiting = !!model && !model.parsed && analysable(model.gameMode, model.lobbyType) && !skipParse && parse.kind !== 'timeout' && parse.kind !== 'failed' && parse.kind !== 'unavailable';
 
   // analytics: the analysis counts once it is on screen — loaded, and not
   // waiting for the replay parse (an API error never gets here)
@@ -781,6 +787,7 @@ export default function MatchPage() {
                 )}
                 {parse.kind === 'timeout' && <span className="text-[13px] text-muted">{t('match.parseTimeout')}</span>}
                 {parse.kind === 'failed' && <span className="text-[13px] text-neg">{t('match.parseFailed')}</span>}
+                {parse.kind === 'unavailable' && <span className="text-[13px] text-neg" role="status">{t('match.parseUnavailable')}</span>}
               </div>
             )}
 

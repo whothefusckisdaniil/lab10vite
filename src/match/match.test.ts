@@ -14,7 +14,7 @@ import { hasRealDraft, type MatchModel } from './model';
 import { STORY, swings, verdict } from './analyze/story';
 import { awards, economy, killShare, lobbyBracket, positions } from './analyze/players';
 import { reviewPurchases } from './analyze/builds';
-import { fetchMatch, MatchError, pollDelay, POLL_LIMIT_MS } from './api';
+import { fetchMatch, MatchError, pollDelay, POLL_LIMIT_MS, POLL_MAX_FAILURES, waitForParse } from './api';
 import { fights, fightScore } from './analyze/fights';
 import { laning } from './analyze/lanes';
 import { deaths, DEATHS } from './analyze/deaths';
@@ -285,6 +285,46 @@ describe('parse polling', () => {
   it('backs off 5 → 10 → 20 → 30 s and stops within the limit', () => {
     expect([0, 1, 2, 3, 4, 9].map(pollDelay)).toEqual([5000, 10000, 20000, 30000, 30000, 30000]);
     expect(POLL_LIMIT_MS).toBeLessThanOrEqual(10 * 60 * 1000);
+  });
+
+  // a fake clock: every pause moves time on, no real waiting
+  const clock = () => {
+    let t = 0;
+    return { now: () => t, sleep: async (ms: number) => { t += ms; } };
+  };
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+  it('stops with "server" after a few failed polls in a row instead of waiting on', async () => {
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('down', { status: 502 }));
+    const c = clock();
+    await expect(waitForParse(9100000001, keyOf, new AbortController().signal, undefined, c)).rejects.toMatchObject({ kind: 'server' });
+    expect(f).toHaveBeenCalledTimes(POLL_MAX_FAILURES);
+    f.mockRestore();
+  });
+
+  it('stops with "failed" when the parse job is gone and the match is still unparsed', async () => {
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json(unparsedRaw));
+    const c = clock();
+    const end = await waitForParse(9100000002, keyOf, new AbortController().signal, undefined, { ...c, jobId: 7, jobPending: async () => false });
+    expect(end).toBe('failed');
+    f.mockRestore();
+  });
+
+  it('keeps waiting while the job is queued, then ends at the time limit', async () => {
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json(unparsedRaw));
+    const c = clock();
+    const end = await waitForParse(9100000003, keyOf, new AbortController().signal, undefined, { ...c, jobId: 7, jobPending: async () => true });
+    expect(end).toBe('timeout');
+    expect(c.now()).toBeGreaterThanOrEqual(POLL_LIMIT_MS);
+    f.mockRestore();
+  });
+
+  it('returns the match once it is parsed; one hiccup is forgiven', async () => {
+    let n = 0;
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => (++n === 1 ? new Response('hiccup', { status: 503 }) : json(parsedRaw)));
+    const m = await waitForParse(9100000004, keyOf, new AbortController().signal, undefined, clock());
+    expect(m && typeof m === 'object' && m.parsed).toBe(true);
+    f.mockRestore();
   });
 });
 

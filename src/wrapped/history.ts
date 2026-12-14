@@ -39,6 +39,23 @@ export interface HistoryInput {
 const MAX_PAGES = 60;
 const RETRIES = 3;
 
+/** One page request may take this long; then it counts as a failure (retried, then given up). */
+export const PAGE_TIMEOUT_MS = 30_000;
+
+/** `run` with a signal that aborts on the caller's signal or after `ms`. */
+async function withTimeout<T>(ms: number, outer: AbortSignal | undefined, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const ctl = new AbortController();
+  const stop = () => ctl.abort();
+  const t = setTimeout(stop, ms);
+  outer?.addEventListener('abort', stop, { once: true });
+  try {
+    return await run(ctl.signal);
+  } finally {
+    clearTimeout(t);
+    outer?.removeEventListener('abort', stop);
+  }
+}
+
 const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve) => {
   if (signal?.aborted) return resolve();
   const t = setTimeout(done, ms);
@@ -62,7 +79,7 @@ export async function loadFullHistory(input: HistoryInput): Promise<{ status: Hi
     if (signal?.aborted) return { status: 'skipped', rows };
     let res: Response;
     try {
-      res = await fetchImpl(`/api/wrapped-history?account=${accountId}&page=${page}&ticket=${ticket}`, { signal });
+      res = await withTimeout(PAGE_TIMEOUT_MS, signal, (sig) => fetchImpl(`/api/wrapped-history?account=${accountId}&page=${page}&ticket=${ticket}`, { signal: sig }));
     } catch {
       if (signal?.aborted) return { status: 'skipped', rows };
       if (++failures > RETRIES) return { status: 'failed', rows };

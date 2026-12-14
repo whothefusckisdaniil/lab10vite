@@ -141,7 +141,7 @@ export const PAGES = {
         { h: 'Key moments', p: ['Every significant event of the match in one timeline: teamfights, Roshan, barracks pushes, costly deaths and gold swings, each told from your team\'s side. Filter by type or keep only the moments you took part in; each one opens the place in the analysis that shows it.'], shot: { file: 'moments', alt: 'The key moments timeline with filters' } },
         { h: 'Analysis by topic', p: ['Players, draft, laning, economy, teamfights (who killed whom), deaths and buybacks, items with the doubtful purchases marked, vision on a map, and objectives — one topic at a time, without scrolling through everything.'], shot: { file: 'analysis', alt: 'The Analysis tab: the teamfights section with the topic menu' } },
       ],
-      how: ['The match comes straight from OpenDota. If its replay has not been parsed yet, LastPick asks OpenDota to parse it and waits — the timeline, fights, vision and moments need the replay. Without it you still get the line-ups, totals and the summary.', 'Everything is computed by fixed rules from the match data: the same match always reads the same. Where the data does not show a reason, LastPick says so instead of guessing.'],
+      how: ['The match is loaded straight into your browser. If its replay has not been parsed yet, LastPick asks for a parse and waits — the timeline, fights, vision and moments need the replay. Without it you still get the line-ups, totals and the summary.', 'Everything is computed by fixed rules from the match data: the same match always reads the same. Where the data does not show a reason, LastPick says so instead of guessing.'],
       steps: ['Paste the match ID (or a link) and press “Analyze”. With your profile connected, your recent matches are listed — one tap.', 'Pick your hero in “Who are you?” to get the personal review and “My moments”.', 'Open a moment or a topic; share the match or a moment with a link.'],
       faq: [
         ['Why do some sections say there is no data?', 'They need the parsed replay. LastPick requests the parse automatically; it usually takes a minute or two.'],
@@ -162,7 +162,7 @@ export const PAGES = {
         { h: 'Ключевые моменты', p: ['Все значимые события матча в одной ленте: драки, Рошан, снос бараков, дорогие смерти и переломы по золоту — с точки зрения вашей команды. Фильтруйте по типу или оставьте только моменты с вашим участием; каждый открывает место в анализе, где он виден подробно.'], shot: { file: 'moments', alt: 'Лента ключевых моментов с фильтрами' } },
         { h: 'Анализ по темам', p: ['Игроки, драфт, лейнинг, экономика, драки (кто кого убил), смерти и выкупы, предметы с отмеченными сомнительными покупками, варды на карте и объекты — по одной теме за раз, без прокрутки всего подряд.'], shot: { file: 'analysis', alt: 'Вкладка «Анализ»: раздел драк и меню тем' } },
       ],
-      how: ['Матч загружается напрямую из OpenDota. Если реплей ещё не разобран, LastPick сам просит OpenDota его разобрать и ждёт — для поминутных данных, драк, вардов и моментов нужен реплей. Без него вы всё равно получите составы, итоги и сводку.', 'Всё считается по фиксированным правилам из данных матча: один и тот же матч всегда читается одинаково. Где данные не показывают причину, LastPick так и говорит, а не гадает.'],
+      how: ['Матч загружается прямо в браузер. Если реплей ещё не разобран, LastPick сам запрашивает разбор и ждёт — для поминутных данных, драк, вардов и моментов нужен реплей. Без него вы всё равно получите составы, итоги и сводку.', 'Всё считается по фиксированным правилам из данных матча: один и тот же матч всегда читается одинаково. Где данные не показывают причину, LastPick так и говорит, а не гадает.'],
       steps: ['Вставьте ID матча (или ссылку) и нажмите «Разобрать». С подключённым профилем ваши последние матчи будут в списке — одно нажатие.', 'Выберите своего героя в «Кто из них вы?» — появятся личный разбор и «Мои моменты».', 'Откройте момент или тему; отправьте матч или момент ссылкой.'],
       faq: [
         ['Почему в некоторых разделах нет данных?', 'Им нужен разобранный реплей. LastPick запрашивает разбор автоматически; обычно это минута-две.'],
@@ -223,11 +223,11 @@ export const PAGES = {
       sections: [
         { h: 'What the profile shows', list: ['Rank, win rate and recent form: the last 20 games with a streak.', 'A weekly review: this week against the week before.', 'Your hero pool: strongest heroes (win rate against the meta, weighted by games), comfort picks, hidden gems and heroes worth learning.', 'Results by patch, and a comparison with a friend you often play with.', 'Goals: track one improvement from a match review on a hero and see if it holds.'] },
         { h: 'Your pool in the draft', p: ['Connect your profile and the draft can recommend counters only from heroes you actually play — sorted by counter strength, by comfort, or both. Add up to ten favourite heroes to always keep them in the pool.'] },
-        { h: 'How it works', p: ['Profiles come from OpenDota, straight from your browser. “Strongest” is not raw win rate: a few lucky games do not beat a long record, so the edge over the meta is weighted by the number of games. Turbo is counted separately and never mixed with normal games.'] },
+        { h: 'How it works', p: ['Profiles are loaded straight into your browser. “Strongest” is not raw win rate: a few lucky games do not beat a long record, so the edge over the meta is weighted by the number of games. Turbo is counted separately and never mixed with normal games.'] },
       ],
       steps: ['Open “My profile” and enter your Dota ID, a link or a nickname.', 'Press “This is me” to keep it on this device — or sign in with Steam to have it everywhere.', 'Use the tabs: Overview, Heroes, Patches, Friends and the profile card to share.'],
       faq: [
-        ['Why do I see 0 games?', 'Your match data is hidden. In Dota 2 turn on “Expose Public Match Data” (Settings → Options → Social) and play a match; then open your page on opendota.com and press Refresh.'],
+        ['Why do I see 0 games?', 'Your match data is hidden. In Dota 2 turn on “Expose Public Match Data” (Settings → Options → Social) and play a match: games from then on will show up.'],
         ['Do I need to sign in?', 'No. Signing in with Steam is optional — it keeps your favourite heroes and roles on every device.'],
       ],
       related: ['counter-picks', 'match-analysis', 'player-comparison'],
@@ -242,11 +242,11 @@ export const PAGES = {
       sections: [
         { h: 'Что показывает профиль', list: ['Ранг, винрейт и текущая форма: последние 20 игр и серия.', 'Итоги недели: эта неделя против предыдущей.', 'Ваш пул героев: сильнейшие (винрейт относительно меты с учётом числа игр), комфортные, недооценённые и герои, которых стоит выучить.', 'Результаты по патчам и сравнение с другом, с которым вы часто играете.', 'Цели: возьмите один пункт из разбора матча на герое и следите, держится ли улучшение.'] },
         { h: 'Ваш пул в драфте', p: ['Подключите профиль — и драфт будет советовать контрпики только из героев, на которых вы реально играете, по силе контрпика, по комфорту или вместе. Добавьте до десяти любимых героев, чтобы они всегда были в пуле.'] },
-        { h: 'Как это работает', p: ['Профили загружаются из OpenDota прямо в браузере. «Сильнейшие» — не голый винрейт: несколько удачных игр не перевесят долгую историю, поэтому преимущество над метой взвешивается числом игр. Турбо считается отдельно и не смешивается с обычными играми.'] },
+        { h: 'Как это работает', p: ['Профили загружаются прямо в браузере. «Сильнейшие» — не голый винрейт: несколько удачных игр не перевесят долгую историю, поэтому преимущество над метой взвешивается числом игр. Турбо считается отдельно и не смешивается с обычными играми.'] },
       ],
       steps: ['Откройте «Мой профиль» и введите Dota ID, ссылку или ник.', 'Нажмите «Это я», чтобы запомнить профиль на этом устройстве, — или войдите через Steam, чтобы он был везде.', 'Пользуйтесь вкладками: «Обзор», «Герои», «Патчи», «Друзья» и «Карточка» для отправки.'],
       faq: [
-        ['Почему у меня 0 игр?', 'Данные матчей скрыты. В Dota 2 включите «Общедоступная история матчей» (Настройки → Опции → Социальное) и сыграйте матч; затем откройте свою страницу на opendota.com и нажмите Refresh.'],
+        ['Почему у меня 0 игр?', 'Данные матчей скрыты. В Dota 2 включите «Общедоступная история матчей» (Настройки → Опции → Социальное) и сыграйте матч: игры с этого момента начнут появляться.'],
         ['Нужно ли входить в аккаунт?', 'Нет. Вход через Steam — по желанию: он хранит любимых героев и роли на всех устройствах.'],
       ],
       related: ['counter-picks', 'match-analysis', 'player-comparison'],
