@@ -258,33 +258,34 @@ export default function App() {
                 <option value="lab">Scoring lab</option>
               </select>
             )}
-            {/* the meta of the patch: static pages of their own (scripts/seo/heroes.mjs) */}
-            <a href={i18n.lang === 'ru' ? '/ru/heroes' : '/heroes'} className="btn btn-sm btn-ghost !min-h-[36px] !px-2.5" title={t('nav.heroes')}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M4 20h16" /><path d="M6 16V9" /><path d="M12 16V4" /><path d="M18 16v-5" />
-              </svg>
-              {/* the patch in the label: "Meta 7.42" is what people look for after a patch */}
-              <span className="hidden lg:inline">{d.meta?.latestPatch ? t('nav.meta', { patch: d.meta.latestPatch }) : t('nav.heroes')}</span>
-              <span className="sr-only lg:hidden">{t('nav.heroes')}</span>
-            </a>
-            <button type="button" onClick={() => go(page === 'profile' ? 'main' : 'profile')} aria-pressed={page === 'profile'}
-              className={`btn btn-sm !min-h-[36px] !px-2.5 ${page === 'profile' ? 'btn-accent' : 'btn-ghost'}`} title={t('nav.profile')}>
-              {me.profile ? <Avatar src={me.profile.avatar} name={me.profile.name} size={20} /> : (
+            {/* the sections in one capsule; the current one lit (the same markup on the public pages: scripts/seo/render.mjs) */}
+            <nav className="nav-seg" aria-label="LASTPICK">
+              {/* the meta of the patch: static pages of their own (scripts/seo/heroes.mjs) */}
+              <a href={i18n.lang === 'ru' ? '/ru/heroes' : '/heroes'} className="nav-item" title={t('nav.heroes')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+                  <path d="M4 20h16" /><path d="M6 16V9" /><path d="M12 16V4" /><path d="M18 16v-5" />
                 </svg>
-              )}
-              <span className="hidden lg:inline">{t('nav.profile')}</span>
-              <span className="sr-only lg:hidden">{t('nav.profile')}</span>
-            </button>
-            <button type="button" onClick={() => go(page === 'match' ? 'main' : 'match')} aria-pressed={page === 'match'}
-              className={`btn btn-sm !min-h-[36px] !px-2.5 ${page === 'match' ? 'btn-accent' : 'btn-ghost'}`} title={t('nav.match')}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 6-7" />
-              </svg>
-              <span className="hidden lg:inline">{t('nav.match')}</span>
-              <span className="sr-only lg:hidden">{t('nav.match')}</span>
-            </button>
+                {/* the patch in the label: "Meta 7.42" is what people look for after a patch */}
+                <span className="hidden lg:inline">{d.meta?.latestPatch ? t('nav.meta', { patch: d.meta.latestPatch }) : t('nav.heroes')}</span>
+                <span className="sr-only lg:hidden">{t('nav.heroes')}</span>
+              </a>
+              <button type="button" onClick={() => go(page === 'profile' ? 'main' : 'profile')} aria-pressed={page === 'profile'} className="nav-item" title={t('nav.profile')}>
+                {me.profile ? <Avatar src={me.profile.avatar} name={me.profile.name} size={20} /> : (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+                  </svg>
+                )}
+                <span className="hidden lg:inline">{t('nav.profile')}</span>
+                <span className="sr-only lg:hidden">{t('nav.profile')}</span>
+              </button>
+              <button type="button" onClick={() => go(page === 'match' ? 'main' : 'match')} aria-pressed={page === 'match'} className="nav-item" title={t('nav.match')}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 6-7" />
+                </svg>
+                <span className="hidden lg:inline">{t('nav.match')}</span>
+                <span className="sr-only lg:hidden">{t('nav.match')}</span>
+              </button>
+            </nav>
             {ready && page === 'main' && me.profile && !me.profile.hidden && (
               <span className="hidden sm:inline-flex"><PoolChip profile={me.profile} on={me.poolOn} onToggle={() => setPoolOn(!me.poolWanted)} /></span>
             )}

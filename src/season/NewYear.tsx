@@ -124,7 +124,7 @@ export function SnowToggle({ on, onChange }: { on: boolean; onChange: (on: boole
   if (reducedMotion()) return null;
   return (
     <button type="button" onClick={() => onChange(!on)} aria-pressed={on} title={t(on ? 'ny.snowOff' : 'ny.snowOn')} aria-label={t(on ? 'ny.snowOff' : 'ny.snowOn')}
-      className={`btn btn-sm btn-ghost !hidden !min-h-[36px] !px-2.5 sm:!inline-flex ${on ? 'text-[#9FD0FF]' : 'text-muted'}`}>
+      className={`chip chip-icon !hidden sm:!inline-flex ${on ? '!text-[#9FD0FF]' : '!text-muted'}`}>
       <SnowflakeIcon />
     </button>
   );
