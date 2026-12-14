@@ -93,7 +93,9 @@ export function makeBalagan({ data, ru, heroes, ruNames }) {
     if (lang === 'en') return cap(row.en);
     return cap(row.ru ?? ru.labels?.[row.en] ?? row.en);
   };
-  return { data, list, hero, souvOf, relicOf, abilOf, text, label, build: data.source.build };
+  const abilHero = {};
+  for (const h of list) for (const a of h.abilities) abilHero[a] ??= h.key;
+  return { data, list, hero, souvOf, relicOf, abilOf, abilHero, text, label, build: data.source.build };
 }
 
 /** "BONUS ATTACK SPEED" → "Bonus attack speed"; sentence case kept. */
@@ -113,20 +115,31 @@ export const balaganSlugs = (m) => [BALAGAN, ...SUBS.map((s) => `${BALAGAN}/${s}
 const initials = (name) => name.replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 const cdnImg = (p, w, h) => `<img src="${CDN}/${esc(p)}" alt="" width="${w}" height="${h}" loading="lazy" decoding="async" />`;
 const itemIcon = (it, size = 32) => (it?.icon ? `<span class="ic item s${size}">${cdnImg(it.icon, Math.round(size * 1.375), size)}</span>` : `<span class="ic item s${size}" aria-hidden="true">${esc(initials(it?.name ?? '?'))}</span>`);
+/** The hero's pixel icon in a tile: the picture of an ability or souvenir the game's CDN does not have. */
+const pixTile = (key, size, cls = '') => `<span class="ic pix${cls} s${size}"><img src="/heroes/icons/${esc(key)}.png" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" /></span>`;
+/** A carnival badge with the initials: the last resort. */
+const badge = (name, size, cls) => `<span class="ic ${cls} s${size}" aria-hidden="true"><svg viewBox="0 0 40 40" width="${size}" height="${size}"><path d="M20 3l4.2 8.5 9.4 1.4-6.8 6.6 1.6 9.3L20 24.4l-8.4 4.4 1.6-9.3-6.8-6.6 9.4-1.4z" fill="currentColor" opacity=".22"/><text x="20" y="25" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor">${esc(initials(name))}</text></svg></span>`;
 const abilIcon = (m, a, size = 32) => {
   const ab = m.data.abilities[a];
-  return ab?.icon ? `<span class="ic s${size}">${cdnImg(ab.icon, size, size)}</span>` : `<span class="ic s${size}" aria-hidden="true">${esc(initials(ab?.name ?? '?'))}</span>`;
+  if (ab?.icon) return `<span class="ic s${size}">${cdnImg(ab.icon, size, size)}</span>`;
+  return m.abilHero[a] ? pixTile(m.abilHero[a], size) : badge(ab?.name ?? '?', size, 'souv');
 };
-/** A souvenir's picture: the ability it works on, or its initials on the carnival's purple. */
+/**
+ * A souvenir's picture: the hero's ability it works on; else the regular Dota
+ * ability or item it repeats (scripts/balagan/import.mjs); else the hero's icon.
+ */
 const souvIcon = (m, key, size = 40) => {
+  const s = m.data.souvenirs[key];
   const on = m.abilOf[key];
   const ab = on && m.data.abilities[on.ability];
   if (ab?.icon) return `<span class="ic souv abil s${size}">${cdnImg(ab.icon, size, size)}</span>`;
-  return `<span class="ic souv s${size}" aria-hidden="true">${esc(initials(m.data.souvenirs[key]?.name ?? '?'))}</span>`;
+  if (s?.icon) return `<span class="ic souv abil s${size}">${cdnImg(s.icon, s.icon.startsWith('items/') ? Math.round(size * 1.375) : size, size)}</span>`;
+  if (on) return pixTile(on.hero, size, ' souv');
+  return badge(s?.name ?? '?', size, 'souv');
 };
 const relicIcon = (m, key, size = 40) => {
   const r = m.data.antiques[key];
-  return r?.icon ? `<span class="ic item s${size}">${cdnImg(r.icon, Math.round(size * 1.375), size)}</span>` : `<span class="ic relic s${size}" aria-hidden="true">${esc(initials(r?.name ?? '?'))}</span>`;
+  return r?.icon ? `<span class="ic item s${size}">${cdnImg(r.icon, Math.round(size * 1.375), size)}</span>` : badge(r?.name ?? '?', size, 'relic item');
 };
 const heroPix = (h, lang) => `<img src="/heroes/icons/${esc(h.key)}.png" alt="${esc(heroName(h, lang))}" title="${esc(heroName(h, lang))}" width="24" height="24" loading="lazy" decoding="async" />`;
 const heroName = (h, lang) => (lang === 'ru' ? h.ru : h.name);

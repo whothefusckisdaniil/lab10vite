@@ -92,6 +92,9 @@
     "legion_commander_overwhelming_odds_dc": [
      "item_dark_carnival_relic_bronze_legion_emblem"
     ],
+    "legion_commander_press_the_attack": [
+     "item_dark_carnival_relic_pyrebrand"
+    ],
     "legion_commander_moment_of_courage_dc": [
      "item_dark_carnival_relic_stonehall_gauntlet"
     ],
@@ -1446,7 +1449,7 @@
     "item_dark_carnival_relic_unicycle"
    ],
    "byAbility": {
-    "troll_warlord_berserkers_rage": [
+    "troll_warlord_whirling_axes_ranged": [
      "item_dark_carnival_relic_berserkers_kit"
     ],
     "troll_warlord_fervor": [
@@ -2791,6 +2794,9 @@
     ],
     "mars_bulwark_dc": [
      "item_dark_carnival_relic_legion_standard"
+    ],
+    "mars_arena_of_blood_dc": [
+     "item_dark_carnival_relic_colosseum"
     ]
    }
   },
@@ -3890,7 +3896,8 @@
      "t": "Gain 20% Status Resistance.\n\nAlternate between a 25% movespeed bonus or 10% movespeed slow every 1s. When below 25% health gain 2% Max HP Regen."
     }
    ],
-   "src": "11b5321ebde0"
+   "src": "11b5321ebde0",
+   "icon": "abilities/brewmaster_drunken_brawler.png"
   },
   "item_dark_carnival_relic_tether": {
    "name": "Fundamental Threads",
@@ -3902,7 +3909,8 @@
      "t": "Automatically tether to the nearest 1 allied heroes within 600 units, granting 8% bonus movement speed to both. When you restore health or mana, the tethered unit gains a 40% of that amount.\n\nThe tether breaks when the allied unit moves over 1000 distance away."
     }
    ],
-   "src": "bc1917521a93"
+   "src": "bc1917521a93",
+   "icon": "abilities/wisp_tether.png"
   },
   "item_dark_carnival_relic_trample_hooves": {
    "name": "Trample Claws",
@@ -3914,7 +3922,8 @@
      "t": "Moving 350 units damages nearby enemies for 60% of your attack damage in a 300 area of effect."
     }
    ],
-   "src": "618e5ca67abc"
+   "src": "618e5ca67abc",
+   "icon": "abilities/centaur_stampede.png"
   },
   "item_dark_carnival_relic_wild_raptors": {
    "name": "Slom Whistle",
@@ -3926,7 +3935,8 @@
      "t": "Gain 2 Raptors that orbit around you and dive bomb nearby enemies for 5 + 60% of your Strength as damage, rooting them for 0.8s."
     }
    ],
-   "src": "4c3ad5099bf2"
+   "src": "4c3ad5099bf2",
+   "icon": "abilities/beastmaster_call_of_the_wild_hawk.png"
   },
   "item_dark_carnival_relic_bronze_legion_emblem": {
    "name": "Bronze Legion Emblem",
@@ -3938,7 +3948,8 @@
      "t": "While enemies are within Overwhelming Odds' radius, every 3 seconds a 25% size Overwhelming Odds strikes a random enemy within that radius. It grants 25% of its attack speed and Shard barrier."
     }
    ],
-   "src": "97c67832fd2a"
+   "src": "97c67832fd2a",
+   "icon": null
   },
   "item_dark_carnival_relic_pyrebrand": {
    "name": "Pyrebrand",
@@ -3950,7 +3961,8 @@
      "t": "Press the Attack grants 1% max health regeneration, and burns enemies within 600 range for magical damage per second equal to 100% of the buffed unit's total health regeneration."
     }
    ],
-   "src": "16364ee54b09"
+   "src": "16364ee54b09",
+   "icon": null
   },
   "item_dark_carnival_relic_stonehall_gauntlet": {
    "name": "Stonehall Gauntlet",
@@ -3962,7 +3974,8 @@
      "t": "Your attacks have a 25% chance to trigger Moment of Courage without resetting its count. Allied heroes' attacks have half that chance to trigger a Moment of Courage counter-attack of their own."
     }
    ],
-   "src": "84b7e0c66164"
+   "src": "84b7e0c66164",
+   "icon": null
   },
   "item_dark_carnival_relic_commanders_warhorn": {
    "name": "Commander's Warhorn",
@@ -3974,7 +3987,8 @@
      "t": "Gladiators, Unite! can be learned at level 1 and gains +1 max level.\n\nGladiators Unite summons 3 invulnerable Stonehall Troopers that fight enemies inside its arena for its duration. Each Trooper's base attack damage is 20 plus 3x Gladiators Unite's max permanent damage per cast for Legion Commander, plus all the permanent bonus damage Legion Commander has earned from Gladiators Unite. Kills by Troopers grant Gladiators Unite's rewards to all allies in the arena."
     }
    ],
-   "src": "1e975aa24162"
+   "src": "1e975aa24162",
+   "icon": null
   },
   "item_dark_carnival_relic_dark_rift_scythe": {
    "name": "Aziyog Scythe",
@@ -3986,7 +4000,8 @@
      "t": "Killing an enemy grants cleave which grows 35 units per kill (4x for Captains). Each extension lasts 8 seconds. Melee attacks cleave for 40% damage."
     }
    ],
-   "src": "b0143a2d4863"
+   "src": "b0143a2d4863",
+   "icon": "items/bfury.png"
   },
   "item_dark_carnival_relic_shadow_wave": {
    "name": "Shadow Priest's Chasuble",
@@ -3998,7 +4013,8 @@
      "t": "When you or an ally within 700 units takes over 200 damage at once, release a Shadow Wave toward them that bounces up to 5 times. Allies hit heal 125 and enemies hit take 125 physical damage. Allies hit gain 4 armor and enemies hit lose 4 armor for 5s."
     }
    ],
-   "src": "eab7c37be62a"
+   "src": "eab7c37be62a",
+   "icon": "abilities/dazzle_shadow_wave.png"
   },
   "item_dark_carnival_relic_purification": {
    "name": "Circlet of the Omniscience",
@@ -4010,7 +4026,8 @@
      "t": "Healing a unit deals magical damage equal to 75% of the healing to enemies within 450 units. Bonus health regeneration also counts as healing."
     }
    ],
-   "src": "2b2842422d37"
+   "src": "2b2842422d37",
+   "icon": "abilities/omniknight_purification.png"
   },
   "item_dark_carnival_relic_counter_helix": {
    "name": "Axe",
@@ -4022,7 +4039,8 @@
      "t": "Every 5 attacks you perform or receive, spin and deal 50% of your attack damage as pure damage to enemies within 275 units."
     }
    ],
-   "src": "d1467142a625"
+   "src": "d1467142a625",
+   "icon": "abilities/axe_counter_helix.png"
   },
   "item_dark_carnival_relic_jaw_of_the_vile": {
    "name": "Jaw of the Vile",
@@ -4034,7 +4052,8 @@
      "t": "Grants 18% lifesteal. Permanently gain 1 max health for every 10 creeps you kill, and 10 max health for every Captain you kill."
     }
    ],
-   "src": "cc284cb6af71"
+   "src": "cc284cb6af71",
+   "icon": "items/vladmir.png"
   },
   "item_dark_carnival_relic_old_pebble": {
    "name": "Old Pebble",
@@ -4046,7 +4065,8 @@
      "t": "When acquired and each time you complete a combat stage, you grow 7% larger, permanently gaining 1 armor, 20 base attack damage and 4 movement speed, but losing 5% attack speed."
     }
    ],
-   "src": "720983a743c9"
+   "src": "720983a743c9",
+   "icon": "abilities/tiny_grow.png"
   },
   "item_dark_carnival_relic_veil_of_avernus": {
    "name": "Veil of Avernus",
@@ -4058,7 +4078,8 @@
      "t": "20% of your max health is converted into an all-damage barrier. Every 22 seconds receive a strong dispel and a new barrier.\n\nWhen a barrier is fully depleted or replaced, it detonates, dealing damage equal to 80% of the barrier's maximum to enemies within 675 range."
     }
    ],
-   "src": "40231b5a7c55"
+   "src": "40231b5a7c55",
+   "icon": "abilities/abaddon_aphotic_shield.png"
   },
   "item_dark_carnival_relic_bristleback": {
    "name": "Rigwarl's Backplate",
@@ -4070,7 +4091,8 @@
      "t": "Take 10% less damage from the sides and 25% less damage from behind.\n\nEvery 3s, and every 200 damage taken from behind, releases a Quill Spray that deals 40 physical damage to enemies within 650 units. Each hit adds 15 damage to later Quill Sprays on that enemy for 14s, up to 400."
     }
    ],
-   "src": "a273e3923d06"
+   "src": "a273e3923d06",
+   "icon": "abilities/bristleback_bristleback.png"
   },
   "item_dark_carnival_relic_shopkeepers_favor": {
    "name": "Shopkeeper's Favor",
@@ -4082,7 +4104,8 @@
      "t": "The first 2 shop re-roll(s) each stage are free and do not raise the re-roll price."
     }
    ],
-   "src": "ee21e5bdaf6e"
+   "src": "ee21e5bdaf6e",
+   "icon": "items/hand_of_midas.png"
   },
   "item_dark_carnival_relic_goblins_greed": {
    "name": "Razzil's Midas Tonic",
@@ -4094,7 +4117,8 @@
      "t": "Killing a unit drops a gold bag which awards 2 to 5 gold."
     }
    ],
-   "src": "44a6ad67418a"
+   "src": "44a6ad67418a",
+   "icon": "abilities/alchemist_goblins_greed.png"
   },
   "item_dark_carnival_relic_strygwyrs_tooth": {
    "name": "Strygwyr's Tooth",
@@ -4106,7 +4130,8 @@
      "t": "Heal 1% max health on killing a unit.\n\nCasting your first ability paints a Blood Rite with a 600 radius at its target. After 2.6s, it deals 150 + 10% of your current health as pure damage to enemies inside.\nCooldown: 10s"
     }
    ],
-   "src": "ce95ce731278"
+   "src": "ce95ce731278",
+   "icon": "abilities/bloodseeker_blood_bath.png"
   },
   "item_dark_carnival_relic_admirals_cutlass": {
    "name": "Admiral's Cutlass",
@@ -4118,7 +4143,8 @@
      "t": "Your next attack deals 35 + 150% of your Strength as bonus damage and has 150% cleave damage in a 775 long and 550 wide area.\nCooldown: 13s"
     }
    ],
-   "src": "adb458f32e97"
+   "src": "adb458f32e97",
+   "icon": "abilities/kunkka_tidebringer.png"
   },
   "item_dark_carnival_relic_aggrons_lucky_tibia": {
    "name": "Aggron's Lucky Tibia",
@@ -4130,7 +4156,8 @@
      "t": "After an ability is cast, it has a 25% chance to be refreshed."
     }
    ],
-   "src": "f1688bdc54df"
+   "src": "f1688bdc54df",
+   "icon": "items/refresher.png"
   },
   "item_dark_carnival_relic_supernova": {
    "name": "Phoenix Ash",
@@ -4142,7 +4169,8 @@
      "t": "Upon dying, turn into a burning sun that burns nearby enemies for 40 + 100% of your Strength as magical damage per second. After 6 seconds the sun explodes, stunning nearby enemies for 1.5 seconds and reviving you with full health and mana and refreshed abilities. The sun has 8 pip health.\n\nCan only trigger once per stage."
     }
    ],
-   "src": "b0169aa921c5"
+   "src": "b0169aa921c5",
+   "icon": "abilities/phoenix_supernova.png"
   },
   "item_dark_carnival_relic_gummy_vitamin": {
    "name": "Gummy Vitamin",
@@ -4154,7 +4182,8 @@
      "t": "When attacking an enemy, spawn 1 zombie(s) that deal 20 + 10% of your Strength as damage and last for 4s."
     }
    ],
-   "src": "09f0dbec3729"
+   "src": "09f0dbec3729",
+   "icon": "abilities/undying_tombstone.png"
   },
   "item_dark_carnival_relic_clasureme_cloak": {
    "name": "Claszureme Cloak",
@@ -4166,7 +4195,8 @@
      "t": "Grants a 20% chance to gain phased movement, invulnerability and 1000 movement speed for 1.5s when taking damage, once every 5 seconds."
     }
    ],
-   "src": "2fb8c6c8751a"
+   "src": "2fb8c6c8751a",
+   "icon": "items/manta.png"
   },
   "item_dark_carnival_relic_tailwind": {
    "name": "Zaru'Kina Cape",
@@ -4178,7 +4208,8 @@
      "t": "Every attack grants a stack which gives 6% movement speed and 3% evasion for 6s. Your movement speed is uncapped."
     }
    ],
-   "src": "6e12cf90122c"
+   "src": "6e12cf90122c",
+   "icon": "abilities/windrunner_tailwind.png"
   },
   "item_dark_carnival_relic_kazurai_katana": {
    "name": "Flightless Tachi",
@@ -4190,7 +4221,8 @@
      "t": "Attacks apply a stacking bleed to enemies that deals 4% of the original attack's damage as physical damage per second for 7s."
     }
    ],
-   "src": "4fb834ff060f"
+   "src": "4fb834ff060f",
+   "icon": "abilities/kez_kazurai_katana.png"
   },
   "item_dark_carnival_relic_tag_team": {
    "name": "Snowball from Cobalt",
@@ -4202,7 +4234,8 @@
      "t": "Enemies within 350 units are slowed by 10%, lose 40 attack speed and take 10% more physical damage.\n\nYour attacks have a 20% chance to Walrus Punch for a 250% critical strike, and a 5% chance to Walrus Kick for a 150% critical strike."
     }
    ],
-   "src": "12d4618d9a01"
+   "src": "12d4618d9a01",
+   "icon": "abilities/tusk_tag_team.png"
   },
   "item_dark_carnival_relic_blade_dance": {
    "name": "Yurnero's Katana",
@@ -4214,7 +4247,8 @@
      "t": "Your attacks have a 15% chance to critically strike. The critical strike deals 100% + 1% per point of Agility.\n\nYour next attack triggers a Swiftslash for 2s, granting 50 attack speed. Every Swiftslash attack critically strikes. You are invulnerable for 0.3s after it ends.\nCooldown: 15s"
     }
    ],
-   "src": "8599545d3e12"
+   "src": "8599545d3e12",
+   "icon": "abilities/juggernaut_blade_dance.png"
   },
   "item_dark_carnival_relic_holy_persuasion": {
    "name": "Aiushtha's Pendant",
@@ -4226,7 +4260,8 @@
      "t": "On killing a unit, there is a 25% chance they come back as a friendly uncontrollable ally with 25% bonus health and 20 bonus move speed. The revived unit will live for 10s."
     }
    ],
-   "src": "1b8871c1d6da"
+   "src": "1b8871c1d6da",
+   "icon": "abilities/chen_holy_persuasion.png"
   },
   "item_dark_carnival_relic_kraken_shell": {
    "name": "Fishing Pole",
@@ -4238,7 +4273,8 @@
      "t": "Blocks 20 physical damage from each attack. Every 600 damage you take applies a strong dispel to you.\n\nKilling a Captain, or a Captain dying with one of your debuffs on it, drops a fish. Eating a fish permanently grants 5 attack range and 2 damage block."
     }
    ],
-   "src": "9926f03d047b"
+   "src": "9926f03d047b",
+   "icon": "abilities/tidehunter_kraken_shell.png"
   },
   "item_dark_carnival_relic_berserkers_blood": {
    "name": "Nothl Spear",
@@ -4250,7 +4286,8 @@
      "t": "You no longer have mana. Your abilities have a health cost of 1.5x their mana cost. Gain health regeneration equal to 4% of your Strength. Your attacks burn enemies for 12 magical damage per second for 8s. Each attack adds a stack."
     }
    ],
-   "src": "4a200ffec61e"
+   "src": "4a200ffec61e",
+   "icon": "abilities/huskar_berserkers_blood.png"
   },
   "item_dark_carnival_relic_spectral_prowlers": {
    "name": "Spectral Prowlers",
@@ -4262,7 +4299,8 @@
      "t": "Become permanently phased and gain 20% movement speed.\n\nAs you move, you leave a spectral trail that lasts 1s. Allies on the trail are phased and gain the same movement speed. Enemies on the trail take 20 + 50% of your Agility as pure damage per second."
     }
    ],
-   "src": "c512788871fc"
+   "src": "c512788871fc",
+   "icon": "abilities/spectre_spectral_dagger.png"
   },
   "item_dark_carnival_relic_unicycle": {
    "name": "Unicycle",
@@ -4274,7 +4312,8 @@
      "t": "Press your neutral item key to mount a unicycle. While riding, you turn sharply toward where you click, can still attack and cast spells, and ride through enemies, dealing 200 magical damage to each enemy you hit. Press your neutral item key, Stop or Hold to dismount."
     }
    ],
-   "src": "abaa31afd3f9"
+   "src": "abaa31afd3f9",
+   "icon": "abilities/ringmaster_summon_unicycle.png"
   },
   "item_dark_carnival_relic_side_gunner": {
    "name": "Side Gunner",
@@ -4286,7 +4325,8 @@
      "t": "Gain 1 Side Gunner(s) which attack enemies with your attack every 1.5s."
     }
    ],
-   "src": "ff0303048833"
+   "src": "ff0303048833",
+   "icon": "abilities/gyrocopter_flak_cannon.png"
   },
   "item_dark_carnival_relic_gorgons_gem": {
    "name": "Gorgon's Gem",
@@ -4298,7 +4338,8 @@
      "t": "100% of your base Strength becomes Intelligence. Mana becomes an all-damage barrier. Spells restore mana equal to 15% of the damage they deal."
     }
    ],
-   "src": "5dbddeb32584"
+   "src": "5dbddeb32584",
+   "icon": "abilities/medusa_mana_shield.png"
   },
   "item_dark_carnival_relic_seed_repeater": {
    "name": "Seed Repeater",
@@ -4310,7 +4351,8 @@
      "t": "Your attacks have a 24% chance to fire an Acorn Shot at the target."
     }
    ],
-   "src": "7e0d8ecd54f2"
+   "src": "7e0d8ecd54f2",
+   "icon": null
   },
   "item_dark_carnival_relic_bandits_net": {
    "name": "Bandit's Net",
@@ -4322,7 +4364,8 @@
      "t": "Bushwhack's net also grows a tree where it lands, lasting 9 seconds. Every tree you plant is a Bushwhack mine that detonates around itself every 3 seconds."
     }
    ],
-   "src": "617f3b3d04f3"
+   "src": "617f3b3d04f3",
+   "icon": null
   },
   "item_dark_carnival_relic_conifer_caltrops": {
    "name": "Conifer Caltrops",
@@ -4334,7 +4377,8 @@
      "t": "While Scurry is active, you instantly plant a tree and once every 400 distance traveled. The tree immediately fires an Acorn Shot at an enemy within 500 units of it that bounces 25% as many times as Acorn Shot."
     }
    ],
-   "src": "2de7688a8c8c"
+   "src": "2de7688a8c8c",
+   "icon": null
   },
   "item_dark_carnival_relic_squirrel_scope": {
    "name": "Squirrel Scope",
@@ -4346,7 +4390,8 @@
      "t": "Sharpshooter can be learned at level 1 and gains +1 max level.\n\nKilling an enemy Captain with Sharpshooter refreshes its cooldown and permanently grants 1% Spell Amplification, up to 5% per stage."
     }
    ],
-   "src": "4ec62363b69f"
+   "src": "4ec62363b69f",
+   "icon": null
   },
   "item_dark_carnival_relic_arcane_bolt": {
    "name": "Staff of the Scion",
@@ -4358,7 +4403,8 @@
      "t": "Every 1.2s, fires an Arcane Bolt at the closest enemy within 1200 units. The bolt deals 25 + 150% of your Intelligence as magical damage."
     }
    ],
-   "src": "5d5fc12b75d9"
+   "src": "5d5fc12b75d9",
+   "icon": "abilities/skywrath_mage_arcane_bolt.png"
   },
   "item_dark_carnival_relic_death_ward": {
    "name": "Voodoo Staff",
@@ -4370,7 +4416,8 @@
      "t": "Casting your ultimate summons a Death Ward at your location for 7s. The ward attacks nearby enemies for 75 pure damage, and its attacks bounce up to 6 times between enemies within 575 units.\n\nCooldown: 20"
     }
    ],
-   "src": "0b8224c377c8"
+   "src": "0b8224c377c8",
+   "icon": "abilities/witch_doctor_death_ward.png"
   },
   "item_dark_carnival_relic_proximity_mine": {
    "name": "Explosive Boots",
@@ -4382,7 +4429,8 @@
      "t": "Plant a Proximity Mine every 1000 units you walk. Mines arm after 1s and explode when an enemy comes within 175 units, dealing 200 magical damage to enemies within 300 units.\n\nEnemies hit receive a stacking 10% magic resistance reduction debuff for 5s."
     }
    ],
-   "src": "31c93c94c351"
+   "src": "31c93c94c351",
+   "icon": "abilities/techies_land_mines.png"
   },
   "item_dark_carnival_relic_deploy_turrets": {
    "name": "Keen Beacon",
@@ -4394,7 +4442,8 @@
      "t": "Every 3 spells you cast drops 2 turrets around you. The drop deals 50 magical damage to enemies within 250 units and knocks them back.\n\nEach turret fires a missile every 1s for 9s. Missiles deal 40 + 50% of your Intelligence as magical damage and 50% of that to enemies within 200 units."
     }
    ],
-   "src": "508fdbb0c71e"
+   "src": "508fdbb0c71e",
+   "icon": "abilities/tinker_deploy_turrets.png"
   },
   "item_dark_carnival_relic_wisp_spirits": {
    "name": "Ball of Light",
@@ -4406,7 +4455,8 @@
      "t": "Spawn a spirit every 2s, up to 3. Spirits explode upon hitting Captains, dealing 125 + 20% of your combined attributes as damage, and pass through normal units for 50% of their explosion damage."
     }
    ],
-   "src": "9aabd7361ce2"
+   "src": "9aabd7361ce2",
+   "icon": "abilities/wisp_spirits.png"
   },
   "item_dark_carnival_relic_stormcrafters_armor": {
    "name": "Stormcrafter's Armor",
@@ -4418,7 +4468,8 @@
      "t": "Receiving more damage than 15% max health knocks back enemies within 400 units to 50 units past that range and damages them for 100% of that amount plus 300% of your Intelligence as magical damage. You become invulnerable for 0.4s."
     }
    ],
-   "src": "c966abc4c260"
+   "src": "c966abc4c260",
+   "icon": "items/blade_mail.png"
   },
   "item_dark_carnival_relic_eldwurms_heart": {
    "name": "Slyrak's Heart",
@@ -4430,7 +4481,8 @@
      "t": "Turn into a ranged Dragon after killing 20 enemies for 15s.\n\nWhile a dragon, you gain 35 movement speed, 300 attack range and 150 ability cast range. Additionally your attacks deal 35% splash damage to enemies within 275 units."
     }
    ],
-   "src": "4c21157d2bb0"
+   "src": "4c21157d2bb0",
+   "icon": "abilities/dragon_knight_elder_dragon_form.png"
   },
   "item_dark_carnival_relic_chaotic_sacrifice": {
    "name": "Chaotic Sacrifice",
@@ -4442,7 +4494,8 @@
      "t": "When a stage starts, when you die, or when an allied hero dies, summon a controllable golem which lasts for 360s. The Golem has 500 max health, 5 health regen, 8 armor, deals 50 attack damage,"
     }
    ],
-   "src": "aad3c2eaa8ae"
+   "src": "aad3c2eaa8ae",
+   "icon": "abilities/warlock_rain_of_chaos.png"
   },
   "item_dark_carnival_relic_frostbite_skull": {
    "name": "Frostburn Skull",
@@ -4454,7 +4507,8 @@
      "t": "Dealing magical or pure damage to an enemy applies a stack of Frostbite for 4s. The debuff deals 10 base damage, and each stack slows by 3% and deals 10% of your intelligence as additional magical damage per second."
     }
    ],
-   "src": "820ef7bf4bcc"
+   "src": "820ef7bf4bcc",
+   "icon": null
   },
   "item_dark_carnival_relic_lightning_hands": {
    "name": "Olympian Gauntlets",
@@ -4466,7 +4520,8 @@
      "t": "Your attacks have a 50% chance to release an Arc Lightning that deals 10 + 50% of your intelligence as magical damage and jumps between up to 6 enemies within 450 units."
     }
    ],
-   "src": "8d0397f11029"
+   "src": "8d0397f11029",
+   "icon": "abilities/zuus_lightning_hands.png"
   },
   "item_dark_carnival_relic_overload": {
    "name": "Lightning General's Hat",
@@ -4478,7 +4533,8 @@
      "t": "After casting an ability, your next 3 attacks will deal damage in a 300 radius equal to 10% your max mana."
     }
    ],
-   "src": "b4896fde8643"
+   "src": "b4896fde8643",
+   "icon": "abilities/storm_spirit_overload.png"
   },
   "item_dark_carnival_relic_gatling_core": {
    "name": "Gatling Core",
@@ -4490,7 +4546,8 @@
      "t": "Gain a stack of 20 attack speed every time you attack (Up to a max of 10). Moving removes all stacks."
     }
    ],
-   "src": "e9426ea677ac"
+   "src": "e9426ea677ac",
+   "icon": "abilities/troll_warlord_fervor.png"
   },
   "item_dark_carnival_relic_mark": {
    "name": "Shodo Tanto",
@@ -4502,7 +4559,8 @@
      "t": "The highest health enemy within 700 units becomes Marked for 10s. Attacking the Marked target deals 175% Critical Damage and stuns for 0.6s to them and all enemies within 250 units.\n\nThe next Mark gets applied after 4s."
     }
    ],
-   "src": "ff30c31ae4ff"
+   "src": "ff30c31ae4ff",
+   "icon": "abilities/bounty_hunter_track.png"
   },
   "item_dark_carnival_relic_moon_glaive": {
    "name": "Nightsilver Glaive",
@@ -4514,7 +4572,8 @@
      "t": "Your attacks create glaives to bounce 3 times between enemies within 500 range, dealing 50% less damage per bounce."
     }
    ],
-   "src": "23e41780bc5d"
+   "src": "23e41780bc5d",
+   "icon": "abilities/luna_moon_glaive.png"
   },
   "item_dark_carnival_relic_revenant_charm": {
    "name": "Revenant Charm",
@@ -4526,7 +4585,8 @@
      "t": "The Calling no longer forms a ring. Instead, its revenants rise as invulnerable spirits that hunt nearby enemies, moving at a speed equal to The Calling's radius. Each revenant attack deals The Calling's damage and applies its silence and slow. Revenants last as long as The Calling and attack every 2.25 seconds."
     }
    ],
-   "src": "7f15da11ba57"
+   "src": "7f15da11ba57",
+   "icon": null
   },
   "item_dark_carnival_relic_deadeye_flintlocks": {
    "name": "Deadeye Flintlocks",
@@ -4538,7 +4598,8 @@
      "t": "When Gunslinger procs, hit targets fire off a Dead Shot with 50% of Dead Shot's damage."
     }
    ],
-   "src": "efeb71ab0e25"
+   "src": "efeb71ab0e25",
+   "icon": null
   },
   "item_dark_carnival_relic_restless_round": {
    "name": "Restless Round",
@@ -4550,7 +4611,8 @@
      "t": "When Dead Shot hits an enemy, a revenant rises and circles where it was struck for up to 4 seconds. It vanishes after one full circle or after striking 1 time(s), dealing The Calling's damage and silence to the enemies it touches. Each enemy can only be struck once per revenant. Hitting a Captain raises 2 revenants. Requires The Calling to be learned."
     }
    ],
-   "src": "19d1063893af"
+   "src": "19d1063893af",
+   "icon": null
   },
   "item_dark_carnival_relic_veilwalkers_shroud": {
    "name": "Veilwalker's Shroud",
@@ -4562,7 +4624,8 @@
      "t": "Pierce the Veil can be learned at level 1 and gains +1 max level.\n\nWhile Pierce the Veil is active, Muerta gains 20% movement speed and flying movement. Each kill extends Pierce the Veil by 0.1s, or 2s for captains and bosses. Bonus duration is capped at 200% of the base duration."
     }
    ],
-   "src": "3d710feec7f2"
+   "src": "3d710feec7f2",
+   "icon": null
   },
   "item_dark_carnival_relic_healing_hammer": {
    "name": "Paragon's Hammer",
@@ -4574,7 +4637,8 @@
      "t": "Your attacks on enemies deal 20% of your attack damage as bonus pure damage and grant a stack of Zeal. While you have Zeal, you can attack allies to consume a stack and heal them for 75% of your attack damage."
     }
    ],
-   "src": "c343f957ba5e"
+   "src": "c343f957ba5e",
+   "icon": "abilities/omniknight_hammer_of_purity.png"
   },
   "item_dark_carnival_relic_caustic_finale": {
    "name": "King's Pincer",
@@ -4586,7 +4650,8 @@
      "t": "Applying a debuff to an enemy injects them with venom for 6s. Envenomed enemies explode when they die, dealing 50 + 20% of your combined attributes as magical damage to enemies within 400 units."
     }
    ],
-   "src": "129d73bc4ebb"
+   "src": "129d73bc4ebb",
+   "icon": "abilities/sandking_caustic_finale.png"
   },
   "item_dark_carnival_relic_curiosity": {
    "name": "Grand Magus Staff",
@@ -4598,7 +4663,8 @@
      "t": "Whenever you or an allied unit within 800 units casts an ability, gain 1 Curiosity for 10s. Killing a captain with an ability grants 1 permanent Curiosity.\n\nEach Curiosity grants 1 base attack damage, 0.5% buff and debuff duration, and 2 AoE bonus."
     }
    ],
-   "src": "b61d19c48637"
+   "src": "b61d19c48637",
+   "icon": "abilities/rubick_curiosity.png"
   },
   "item_dark_carnival_relic_medic_spring": {
    "name": "Medic Spring",
@@ -4610,7 +4676,8 @@
      "t": "Blast Off! gains 400 cast range.\n\nWhile casting Blast Off!, right-click allied heroes within 300 range to load them in, or have allies right-click Techies to climb aboard. Use Launch to end the windup early. Loaded allies are carried along with him. When he lands, Techies, the allies he carried, and allies in the explosion are healed for 50% of Blast Off!'s damage."
     }
    ],
-   "src": "15cd68c2017f"
+   "src": "15cd68c2017f",
+   "icon": null
   },
   "item_dark_carnival_relic_cluster_charge": {
    "name": "Cluster Charge",
@@ -4622,7 +4689,8 @@
      "t": "When a Sticky Bomb explodes, it releases 2 more Sticky Bombs, each dealing 50% less damage."
     }
    ],
-   "src": "847a57e4431d"
+   "src": "847a57e4431d",
+   "icon": null
   },
   "item_dark_carnival_relic_bombastic_ordnance": {
    "name": "Bombastic Ordnance",
@@ -4634,7 +4702,8 @@
      "t": "Proximity Mines can be learned at level 1 and gains +1 max level.\n\nWhen Techies steps within 50 units of one of his Proximity Mines, it detonates instantly, launching him 450 units forward. The explosion's area is 100% of normal, and enemies caught in it are knocked 350 units away from the mine."
     }
    ],
-   "src": "decd2f7bfec3"
+   "src": "decd2f7bfec3",
+   "icon": null
   },
   "item_dark_carnival_relic_spare_coil": {
    "name": "Spare Coil",
@@ -4646,7 +4715,8 @@
      "t": "Reactive Tazer's explosion radius is increased by 200 and causes it to periodically shock nearby enemies within Reactive Tazer's explosion radius every 1 second(s).\n\nReactive Tazer can also target the ground to place a Tesla Coil that shocks enemies and that lasts twice as long as Reactive Tazer's duration, exploding when it expires."
     }
    ],
-   "src": "df08a9e2dba2"
+   "src": "df08a9e2dba2",
+   "icon": null
   },
   "item_dark_carnival_relic_fire_remnant": {
    "name": "Xin's Flame",
@@ -4658,7 +4728,8 @@
      "t": "Enemies within 300 units of you take 50% of your primary attribute as magical damage per second.\n\nWhen you teleport or are moved by an allied spell or item, leave a Fire Remnant of yourself which lasts for 60s. Right click the remnant to dash to it and explode in a 450 unit radius. All enemies you pass through and are caught in the explosion are dealt 500% of your primary attribute as magical damage."
     }
    ],
-   "src": "f207656abe13"
+   "src": "f207656abe13",
+   "icon": "abilities/ember_spirit_activate_fire_remnant.png"
   },
   "item_dark_carnival_relic_froglings": {
    "name": "Frogling Bell",
@@ -4670,7 +4741,8 @@
      "t": "Casting a spell or applying a buff to an ally summons a Frogling for 10s that plays a song every 2s. Each new Frogling plays the next song in turn:\n\nBullbelly Blitz: deals 30 magical damage to nearby enemies and gives allied heroes 25% of attack damage as bonus magical damage and 8% spell amplification.\nHotfeet Hustle: gives allies 12% movement speed and 75% slow resistance.\nIsland Elixir: heals allied heroes for 40."
     }
    ],
-   "src": "fbe00b67ba43"
+   "src": "fbe00b67ba43",
+   "icon": "items/ward_observer.png"
   },
   "item_dark_carnival_relic_nishai_totem": {
    "name": "Nishai Totem",
@@ -4682,7 +4754,8 @@
      "t": "Casting an ability stuns enemies within 350 range for 1.1 seconds and deals 90 damage. Enemies killed by your abilities are launched away, dealing 100 + 50% of your Strength as magical damage to enemies they pass through and stunning them for 1.1 seconds."
     }
    ],
-   "src": "7731d66ff86c"
+   "src": "7731d66ff86c",
+   "icon": "abilities/earthshaker_aftershock.png"
   },
   "item_dark_carnival_relic_healing_ward": {
    "name": "Calming Mask",
@@ -4694,7 +4767,8 @@
      "t": "Standing still without attacking or casting for 0.5s turns you into a Healing Ward. While you are a ward, you and allies within 400 units heal 4% of their max health per second."
     }
    ],
-   "src": "2859db911598"
+   "src": "2859db911598",
+   "icon": "abilities/juggernaut_healing_ward.png"
   },
   "item_dark_carnival_relic_adepts_talon": {
    "name": "Adept's Talon",
@@ -4706,7 +4780,8 @@
      "t": "Shodo Sai can parry any type of damage. Attacks that trigger a parry mark have 50% lifesteal."
     }
    ],
-   "src": "b50402092bb2"
+   "src": "b50402092bb2",
+   "icon": null
   },
   "item_dark_carnival_relic_kraws_old_faithful": {
    "name": "Kraw's Old Faithful",
@@ -4718,7 +4793,8 @@
      "t": "Raptor Dance can be learned at level 1.\n\nGrappling Claw's attack has 100% lifesteal.\n\nCasting Grappling Claw leaves an image behind at your starting position, every 250 distance you are pulled, and where you land. After 1 second, each image performs a Raptor Dance strike with 25% of its radius and 100% of its damage."
     }
    ],
-   "src": "bf65cedb46f3"
+   "src": "bf65cedb46f3",
+   "icon": null
   },
   "item_dark_carnival_relic_resonant_uchigatana": {
    "name": "Resonant Uchigatana",
@@ -4730,7 +4806,8 @@
      "t": "Echo Slash width is increased by 10. Each Echo Slash strike is followed half a strike interval later by an echo slashing backwards from where Kez started."
     }
    ],
-   "src": "086d9699a81f"
+   "src": "086d9699a81f",
+   "icon": null
   },
   "item_dark_carnival_relic_shadowhawks_charm": {
    "name": "Shadowhawk's Charm",
@@ -4742,7 +4819,8 @@
      "t": "Raven's Veil can be learned at level 1 and gains +1 max level.\n\nRaven's Veil also grants its buff to allies as it spreads. Triggering a mark reduces the cooldown of Kez's ability with the longest cooldown and its paired ability by 3s, and grants 3s of Raven's Veil invisibility."
     }
    ],
-   "src": "be7548cb813e"
+   "src": "be7548cb813e",
+   "icon": null
   },
   "item_dark_carnival_relic_bone_guard": {
    "name": "Skeletal Grimoire",
@@ -4754,7 +4832,8 @@
      "t": "Each kill raises a Skeleton Warrior or Skeleton Archer for 10s. Skeletons fight on their own and cannot be controlled.\n\nSkeleton Warriors have 200 health and deal 30 damage. Skeleton Archers have 150 health and deal 25 damage.\n\nMax Skeletons: 20"
     }
    ],
-   "src": "a8b93d162277"
+   "src": "a8b93d162277",
+   "icon": "abilities/skeleton_king_bone_guard.png"
   },
   "item_dark_carnival_relic_juxtapose": {
    "name": "Azwraith's Spear",
@@ -4766,7 +4845,8 @@
      "t": "Your attacks have a 40% chance to create an illusion that attacks your target for 7s. Illusions deal 40% damage and take 300% damage. Illusions have a 9% chance to create illusions with half the duration. Up to 6 illusions can exist at once."
     }
    ],
-   "src": "05e9851d4287"
+   "src": "05e9851d4287",
+   "icon": "abilities/phantom_lancer_juxtapose.png"
   },
   "item_dark_carnival_relic_whirling_death": {
    "name": "Rizzrak's Saw",
@@ -4778,7 +4858,8 @@
      "t": "Casting an ability whirls extremely sharp edges around you, dealing 100 + 10 times your armor as pure damage to enemies within 325 units and cutting down trees, with 16 bonus damage per tree.\n\nBeing attacked grants a Reactive Armor stack for 10s, up to 10 stacks. Each stack grants 1 armor and 0.5 health regeneration."
     }
    ],
-   "src": "0bc58edd1ad3"
+   "src": "0bc58edd1ad3",
+   "icon": "abilities/shredder_whirling_death.png"
   },
   "item_dark_carnival_relic_miasma_fang": {
    "name": "Miasma Fang",
@@ -4790,7 +4871,8 @@
      "t": "Once every 5 seconds, when an enemy affected by Venomous Gale dies, a ring of Poison Nova expands from where it died out to 500 units. Enemies it touches take magic damage equal to Venomous Gale's damage per tick every second and lose 15% magic resistance for 7 seconds."
     }
    ],
-   "src": "1e90504fdb30"
+   "src": "1e90504fdb30",
+   "icon": null
   },
   "item_dark_carnival_relic_serpent_locket": {
    "name": "Serpent Locket",
@@ -4802,7 +4884,8 @@
      "t": "Attacks by allies under the effect of Snakekiss instantly deal 40% of the target's remaining Poison Sting damage, consuming it. If the target has no Poison Sting, the attack applies it instead.\n\nSnakekiss also sacrifices itself to strong dispel the next 1 debuff(s) enemies apply to its target."
     }
    ],
-   "src": "f5b6ac57eb69"
+   "src": "f5b6ac57eb69",
+   "icon": null
   },
   "item_dark_carnival_relic_nesting_urn": {
    "name": "Nesting Urn",
@@ -4814,7 +4897,8 @@
      "t": "Casting Plague Ward absorbs your other Plague Wards within 200 units into a greater Plague Ward with a refreshed duration, 85% of their combined max health and 85% of their combined damage."
     }
    ],
-   "src": "dcd1ec0322d7"
+   "src": "dcd1ec0322d7",
+   "icon": null
   },
   "item_dark_carnival_relic_spiteblood_gland": {
    "name": "Spiteblood Gland",
@@ -4826,7 +4910,8 @@
      "t": "Noxious Plague can be learned at level 1 and gains +1 max level.\n\nOnce every 6 seconds, when Venomancer loses more than 30% of his max health within 2 seconds, he spreads Noxious Plague to the attacker. That plague deals 50% of its impact damage and damage per second.\n\nVenomancer takes 20% less damage from enemies affected by his Noxious Plague."
     }
    ],
-   "src": "e2161377f743"
+   "src": "e2161377f743",
+   "icon": null
   },
   "item_dark_carnival_relic_fatal_bonds": {
    "name": "Ultimyr Hellchains",
@@ -4838,7 +4923,8 @@
      "t": "Applying a debuff to an enemy fatally bonds it for 8s. When you damage a Fatally Bonded enemy, every other enemy you have Fatally Bonded takes 15% of that damage."
     }
    ],
-   "src": "ff40b50ff352"
+   "src": "ff40b50ff352",
+   "icon": "abilities/warlock_fatal_bonds.png"
   },
   "item_dark_carnival_relic_bottomless_gullet": {
    "name": "Bottomless Gullet",
@@ -4850,7 +4936,8 @@
      "t": "When Catchy Lick kills its primary target, Largo permanently gains 0.5 Strength (3x from Captains) and gains a barrier that blocks damage of all types equal to 5x his Strength for 10 seconds."
     }
    ],
-   "src": "777402914be0"
+   "src": "777402914be0",
+   "icon": null
   },
   "item_dark_carnival_relic_frogling_flippers": {
    "name": "Frogling Flippers",
@@ -4862,7 +4949,8 @@
      "t": "Frogstomp deals 1% more damage for every 2 Strength Largo has."
     }
    ],
-   "src": "092031408f6f"
+   "src": "092031408f6f",
+   "icon": null
   },
   "item_dark_carnival_relic_swan_song_score": {
    "name": "Swan Song Score",
@@ -4874,7 +4962,8 @@
      "t": "Enemies that die with Croak of Genius damage still remaining explode, dealing 50% of the remaining damage to enemies within 350 units."
     }
    ],
-   "src": "739b3befd020"
+   "src": "739b3befd020",
+   "icon": null
   },
   "item_dark_carnival_relic_stomping_metronome": {
    "name": "Stomping Metronome",
@@ -4886,7 +4975,8 @@
      "t": "Amphibian Rhapsody can be learned at level 1 and gains +1 max level.\n\nWhenever Largo hits a song on the beat during Amphibian Rhapsody, a single-pulse Frogstomp dealing 30% of Frogstomp's damage flies out at a random enemy within 400 units."
     }
    ],
-   "src": "6190a4e74923"
+   "src": "6190a4e74923",
+   "icon": null
   },
   "item_dark_carnival_relic_sun_beam": {
    "name": "Bright Feather",
@@ -4898,7 +4988,8 @@
      "t": "Casting a unit-targeted ability unleashes a 1000 unit beam in the direction you face, dealing 60 + 100% of your Strength as magical damage per second to enemies and healing allies for 30 + 50% of your Strength as health per second.\n\nThe beam lasts 3s and has a cooldown of 7s."
     }
    ],
-   "src": "24c29659fc26"
+   "src": "24c29659fc26",
+   "icon": "abilities/phoenix_sun_ray.png"
   },
   "item_dark_carnival_relic_spread_shooter": {
    "name": "Spread Shooter",
@@ -4910,7 +5001,8 @@
      "t": "Lil' Shredder attacks also fire at 2 additional enemies."
     }
    ],
-   "src": "b723c07ee2fd"
+   "src": "b723c07ee2fd",
+   "icon": null
   },
   "item_dark_carnival_relic_sugarsnaps": {
    "name": "Sugarsnaps",
@@ -4922,7 +5014,8 @@
      "t": "Firesnap Cookie heals its target for the cookie's impact damage. After landing, the target gains 40% movement speed for 2s."
     }
    ],
-   "src": "d1d4dce37f87"
+   "src": "d1d4dce37f87",
+   "icon": null
   },
   "item_dark_carnival_relic_autocannon": {
    "name": "Autocannon",
@@ -4934,7 +5027,8 @@
      "t": "Mortimer Kisses can be learned at level 1 and gains +1 max level.\n\nWhile Mortimer Kisses is active, Snapfire blasts the closest enemy within 450 range with Scatterblast every 1s."
     }
    ],
-   "src": "4e2f2ed763ce"
+   "src": "4e2f2ed763ce",
+   "icon": null
   },
   "item_dark_carnival_relic_dragon_shells": {
    "name": "Dragon Shells",
@@ -4946,7 +5040,8 @@
      "t": "Mortimer Kisses can be learned at level 1.\n\nScatterblast gains 2 charges. Enemies hit by Scatterblast are knocked back 300 units and burned by Mortimer Kisses' magma for the duration of its pools."
     }
    ],
-   "src": "68b3441e5174"
+   "src": "68b3441e5174",
+   "icon": null
   },
   "item_dark_carnival_relic_starcallers_sight": {
    "name": "Starcaller's Sight",
@@ -4958,7 +5053,8 @@
      "t": "Starstorm becomes a channeled ability cast at a target area up to 800 units away. While Mirana channels, for up to 4 seconds, a meteor strikes a random enemy in the area every 0.25 seconds. Each Starstorm secondary target adds another meteor per strike."
     }
    ],
-   "src": "e3689e6ad314"
+   "src": "e3689e6ad314",
+   "icon": null
   },
   "item_dark_carnival_relic_moonlit_fletching": {
    "name": "Moonlit Fletching",
@@ -4970,7 +5066,8 @@
      "t": "Killing a Captain or Boss with Sacred Arrow permanently increases Sacred Arrow's damage by 3%."
     }
    ],
-   "src": "61b3570229b4"
+   "src": "61b3570229b4",
+   "icon": null
   },
   "item_dark_carnival_relic_moonstrider_saddle": {
    "name": "Moonstrider Saddle",
@@ -4982,7 +5079,8 @@
      "t": "Mirana is immune to debuffs and damage during Leap. When she lands, allies within 300 units also gain Leap's bonuses, and Mirana and those allies gain Moonlight Shadow and 20% magic resistance for the duration of Leap's bonuses. Moonlight Shadow's invisibility has a 1 second fade delay."
     }
    ],
-   "src": "bb166fc58f3d"
+   "src": "bb166fc58f3d",
+   "icon": null
   },
   "item_dark_carnival_relic_sunburst_quiver": {
    "name": "Sunburst Quiver",
@@ -4994,7 +5092,8 @@
      "t": "Solar Flare can be learned at level 1 and gains +1 max level.\n\nCasting Solar Flare gives Mirana and her allies' attacks 50% of Celestial Quiver's bonus magical damage and item potency for the duration."
     }
    ],
-   "src": "9e47b63dcada"
+   "src": "9e47b63dcada",
+   "icon": null
   },
   "item_dark_carnival_relic_dancing_dragon": {
    "name": "Dragon Wings",
@@ -5006,7 +5105,8 @@
      "t": "Dragon Slave gains 100 cast range. Every 250 units Dragon Slave travels, it calls down a Light Strike Array with 50% radius and damage.\n\nWhile Dragon Slave is on alt-cast, Lina rides it to the target location, invulnerable and out of the world until she arrives."
     }
    ],
-   "src": "9a5a2daa68bc"
+   "src": "9a5a2daa68bc",
+   "icon": null
   },
   "item_dark_carnival_relic_brightest_core": {
    "name": "Brightest Core",
@@ -5018,7 +5118,8 @@
      "t": "When Light Strike Array lands, it shoots out 5 fireballs toward the closest enemies within Lina's attack range. Each fireball flies at her attack projectile speed and attacks every enemy it passes through."
     }
    ],
-   "src": "1d75b8a45150"
+   "src": "1d75b8a45150",
+   "icon": null
   },
   "item_dark_carnival_relic_smoldering_soul": {
    "name": "Smoldering Soul",
@@ -5030,7 +5131,8 @@
      "t": "Lina's attacks apply Slow Burn based on their damage, at 3% power per Fiery Soul stack."
     }
    ],
-   "src": "a03cf9fa978d"
+   "src": "a03cf9fa978d",
+   "icon": null
   },
   "item_dark_carnival_relic_splintered_bolt": {
    "name": "Splintered Bolt",
@@ -5042,7 +5144,8 @@
      "t": "Laguna Blade can be learned at level 1 and gains +1 max level.\n\nLaguna Blade deals 200 more damage. Casting it also fires 2 extra bolts at the highest health enemies in a cone in front of Lina, one every 0.4 seconds. Extra bolts can hit the same target if no other targets are around."
     }
    ],
-   "src": "91e5ca408b5b"
+   "src": "91e5ca408b5b",
+   "icon": null
   },
   "item_dark_carnival_relic_frosty_locket": {
    "name": "Frosty Locket",
@@ -5054,7 +5157,8 @@
      "t": "Crystal Nova has global cast range. Allies in Crystal Nova's area receive the Glacial Guard barrier from the cast plus 50% of Crystal Nova's damage."
     }
    ],
-   "src": "5ad4b9ec2f20"
+   "src": "5ad4b9ec2f20",
+   "icon": null
   },
   "item_dark_carnival_relic_miniature_igloo": {
    "name": "Miniature Igloo",
@@ -5066,7 +5170,8 @@
      "t": "Frostbite lasts 1 seconds longer and can target Crystal Maiden or allies. Friendly Frostbite does not root, heals for 50% of its damage, and enemies that attack the target are Frostbitten for 50% of the duration."
     }
    ],
-   "src": "fc7c0d483f90"
+   "src": "fc7c0d483f90",
+   "icon": null
   },
   "item_dark_carnival_relic_chilling_cane": {
    "name": "Chilling Cane",
@@ -5078,7 +5183,8 @@
      "t": "Once Arcane Aura is learned, gain a toggle ability. While toggled on, Crystal Maiden's spells cost 20% more mana but deal 20% more damage."
     }
    ],
-   "src": "30a52797995c"
+   "src": "30a52797995c",
+   "icon": null
   },
   "item_dark_carnival_relic_arctic_coat": {
    "name": "Arctic Coat",
@@ -5090,7 +5196,8 @@
      "t": "Freezing Field can be learned at level 1 and gains +1 max level.\n\nFreezing Field becomes point targeted with 800 cast range. While it is active, Crystal Maiden stays in place and right-clicking moves the field toward that point at 400 speed."
     }
    ],
-   "src": "ed4541e08147"
+   "src": "ed4541e08147",
+   "icon": null
   },
   "item_dark_carnival_relic_shukuchi": {
    "name": "Loomkeeper's Chausses",
@@ -5102,7 +5209,8 @@
      "t": "Press your neutral item key to gain max movement speed and become invisible for 4s. Passing through units deals 150 magical damage to each enemy you touch. Cooldown: 9s"
     }
    ],
-   "src": "8fda5b7629a3"
+   "src": "8fda5b7629a3",
+   "icon": "abilities/weaver_shukuchi.png"
   },
   "item_dark_carnival_relic_drum_magazine": {
    "name": "Drum Magazine",
@@ -5114,7 +5222,8 @@
      "t": "While Take Aim is active, each attack Sniper fires grants a stacking +50 attack speed for the rest of the duration."
     }
    ],
-   "src": "5be5f6ff4081"
+   "src": "5be5f6ff4081",
+   "icon": null
   },
   "item_dark_carnival_relic_sawed_off_barrel": {
    "name": "Sawed-off Barrel",
@@ -5126,7 +5235,8 @@
      "t": "Headshot can be cast to fire Sniper's attack at every enemy in a 600 range cone in front of him. Each enemy hit takes a guaranteed Headshot with 10x slow and 50% of that multiplier as knockback.\n\nCooldown: 10s. Mana cost: 50."
     }
    ],
-   "src": "9305c20f7dcd"
+   "src": "9305c20f7dcd",
+   "icon": null
   },
   "item_dark_carnival_relic_training_scope": {
    "name": "Training Scope",
@@ -5138,7 +5248,8 @@
      "t": "Assassinate can be learned at level 1 and gains +1 max level.\n\nAssassinate punches through into a cone behind the target, dealing 60% of its damage to everything caught in it. Each Captain killed by Assassinate permanently grants Sniper +3 agility, +30 Assassinate damage, and 5% Assassinate cast time reduction, up to 50%. Up to 5 Captain kills count per stage."
     }
    ],
-   "src": "68a33f2334cb"
+   "src": "68a33f2334cb",
+   "icon": null
   },
   "item_dark_carnival_relic_flak_bombs": {
    "name": "Flak Bombs",
@@ -5150,7 +5261,8 @@
      "t": "Enemies that die under Shrapnel explode, stunning enemies within 325 units for 1s and dealing 50% of the Shrapnel damage they took."
     }
    ],
-   "src": "b1bb82d948aa"
+   "src": "b1bb82d948aa",
+   "icon": null
   },
   "item_dark_carnival_relic_lifeline_chain": {
    "name": "Lifeline Chain",
@@ -5162,7 +5274,8 @@
      "t": "Casting Timber Chain grants Timbersaw a barrier equal to 100% of Timber Chain's damage for 10 seconds. Additionally Timber Chain can target allied heroes, also granting them the barrier."
     }
    ],
-   "src": "dca3345756f7"
+   "src": "dca3345756f7",
+   "icon": null
   },
   "item_dark_carnival_relic_warped_saw": {
    "name": "Warped Saw",
@@ -5174,7 +5287,8 @@
      "t": "Chakram can be learned at level 1 and gains +1 max level.\n\nOnce Chakram is learned, grants Twisted Chakram, which launches a second independent Chakram that follows a curved path and returns to Timbersaw, damaging and slowing enemies it passes through."
     }
    ],
-   "src": "5db137762e1d"
+   "src": "5db137762e1d",
+   "icon": null
   },
   "item_dark_carnival_relic_barbed_plate": {
    "name": "Barbed Plate",
@@ -5186,7 +5300,8 @@
      "t": "Chakram can be learned at level 1.\n\nFor every 10 active Reactive Armor stacks, a miniature chakram orbits Timbersaw, dealing 50% of Chakram's pass damage as pure damage to enemies it passes through. Each chakram can hit the same enemy once every 0.5 seconds."
     }
    ],
-   "src": "bfae36b20a53"
+   "src": "bfae36b20a53",
+   "icon": null
   },
   "item_dark_carnival_relic_whirlwind_rig": {
    "name": "Whirlwind Rig",
@@ -5198,7 +5313,8 @@
      "t": "Timber Chain triggers Whirling Death at 40% power when it latches and again when Timbersaw arrives."
     }
    ],
-   "src": "27ee88803900"
+   "src": "27ee88803900",
+   "icon": null
   },
   "item_dark_carnival_relic_rocket_rig": {
    "name": "Rocket Rig",
@@ -5210,7 +5326,8 @@
      "t": "Rocket Barrage lasts 1 second(s) longer.\n\nRocket Barrage becomes ally or ground targeted with 650 cast range. Targeting an ally makes them fire the barrage. Targeting the ground deploys a turret that fires the barrage and is invulnerable to enemies."
     }
    ],
-   "src": "292c027c3d30"
+   "src": "292c027c3d30",
+   "icon": null
   },
   "item_dark_carnival_relic_aviators_radio": {
    "name": "Aviator's Radio",
@@ -5222,7 +5339,8 @@
      "t": "Call Down can be learned at level 1.\n\nWhen Homing Missile hits its target, it calls in a single Call Down strike at the target's location with 30% of its damage and slow duration."
     }
    ],
-   "src": "6007e5b15808"
+   "src": "6007e5b15808",
+   "icon": null
   },
   "item_dark_carnival_relic_napalm_array": {
    "name": "Napalm Array",
@@ -5234,7 +5352,8 @@
      "t": "Every shot from Flak Cannon's first 1 attack(s) leaves a trail of fire along its path for 4 seconds, dealing 40% of Gyrocopter's attack damage to enemies in it every 0.5 seconds."
     }
    ],
-   "src": "d9249c0edc03"
+   "src": "d9249c0edc03",
+   "icon": null
   },
   "item_dark_carnival_relic_wingmans_badge": {
    "name": "Wingman's Badge",
@@ -5246,7 +5365,8 @@
      "t": "Call Down can be learned at level 1 and gains +1 max level.\n\nEach Call Down strike summons 2 wingmen that fly over the battlefield, hitting every enemy in range with Rocket Barrage."
     }
    ],
-   "src": "a1347de5ac39"
+   "src": "a1347de5ac39",
+   "icon": null
   },
   "item_dark_carnival_relic_trick_hatchets": {
    "name": "Trick Hatchets",
@@ -5258,7 +5378,8 @@
      "t": "After switching to Ranged Form, Troll Warlord's first attack also throws a Whirling Axe (Ranged) at each of up to 1 different random enemies within 700 range. After switching to Melee Form, his first attack releases a single Whirling Axe (Melee) that whirls around him.\nCooldown: 3s"
     }
    ],
-   "src": "ae14e2d8d851"
+   "src": "ae14e2d8d851",
+   "icon": "abilities/troll_warlord_whirling_axes_ranged.png"
   },
   "item_dark_carnival_relic_berserkers_kit": {
    "name": "Berserker's Kit",
@@ -5270,7 +5391,8 @@
      "t": "Whirling Axes always apply Berserker's Rage effects. Whirling Axes (Ranged) always Maim, and Whirling Axes (Melee) always Ensnare, at 50% of their normal damage and duration."
     }
    ],
-   "src": "cd626344b9b2"
+   "src": "cd626344b9b2",
+   "icon": null
   },
   "item_dark_carnival_relic_rage_band": {
    "name": "Rage Band",
@@ -5282,7 +5404,8 @@
      "t": "Fervor keeps 50% of its stacks when Troll Warlord switches targets. When his Fervor target dies, he releases a ranged attack for each Fervor stack, each at a different random enemy in attack range, dealing 50% damage."
     }
    ],
-   "src": "5af4c162678f"
+   "src": "5af4c162678f",
+   "icon": null
   },
   "item_dark_carnival_relic_hypnotic_salts": {
    "name": "Hypnotic Salts",
@@ -5294,7 +5417,8 @@
      "t": "Battle Trance can be learned at level 1 and gains +1 max level.\n\nWhen Troll Warlord kills an enemy during Battle Trance, its duration is extended by 0.1 seconds, or 2 seconds for captains and bosses. Bonus duration is capped at 200% of the base duration."
     }
    ],
-   "src": "3516eb178aed"
+   "src": "3516eb178aed",
+   "icon": null
   },
   "item_dark_carnival_relic_sea_legs": {
    "name": "Sea Legs",
@@ -5306,7 +5430,8 @@
      "t": "While affected by X Marks the Spot, every 300 distance you move summons a Torrent at your location that deals 60% of its damage."
     }
    ],
-   "src": "ec535f961dce"
+   "src": "ec535f961dce",
+   "icon": null
   },
   "item_dark_carnival_relic_captains_wheel": {
    "name": "Captain's Wheel",
@@ -5318,7 +5443,8 @@
      "t": "Ghostship can be learned at level 1 and gains +1 max level.\n\nWhen Ghostship crashes, Torrents erupt at random points within 300 range of the crash site every 0.25 seconds for 3 seconds."
     }
    ],
-   "src": "4bba6886050f"
+   "src": "4bba6886050f",
+   "icon": null
   },
   "item_dark_carnival_relic_claddish_cutlass": {
    "name": "Claddish Cutlass",
@@ -5330,7 +5456,8 @@
      "t": "Tidebringer gains 2 charges. Each enemy cleaved by Tidebringer grants 4% bonus movement speed and damage for 5 seconds, stacking up to 10 times."
     }
    ],
-   "src": "785fdb4f24cd"
+   "src": "785fdb4f24cd",
+   "icon": null
   },
   "item_dark_carnival_relic_tiny_boat": {
    "name": "Tiny Boat",
@@ -5342,7 +5469,8 @@
      "t": "Ghostship can be learned at level 1.\n\nCasting Torrent sends a small Ghostship toward the Torrent, crashing as it erupts. The boat is 20% the size of Ghostship, deals 20% of its damage to enemies it passes through, and grants allied heroes 20% of its Rum effect and duration."
     }
    ],
-   "src": "92b449a4a275"
+   "src": "92b449a4a275",
+   "icon": null
   },
   "item_dark_carnival_relic_damathryx_belt": {
    "name": "Damathryx' Belt",
@@ -5354,7 +5482,8 @@
      "t": "Units affected by Surge heal 1 health for every 10 units traveled."
     }
    ],
-   "src": "814b90403c29"
+   "src": "814b90403c29",
+   "icon": null
   },
   "item_dark_carnival_relic_quantum_knuckles": {
    "name": "Quantum Knuckles",
@@ -5366,7 +5495,8 @@
      "t": "Each enemy pulled by Vacuum grants 3 Intelligence for 12s. While active, your attacks cleave for 30% of their damage in an area 100% the size of Vacuum's radius."
     }
    ],
-   "src": "1e4bc776db49"
+   "src": "1e4bc776db49",
+   "icon": null
   },
   "item_dark_carnival_relic_ishkafels_kaleidoscope": {
    "name": "Ishkafel's Kaleidoscope",
@@ -5378,7 +5508,8 @@
      "t": "Ion Shell can target the ground, creating an Ion Shell at that location that lasts 50% as long, but can no longer target enemies. Enemies inside any of your Ion Shells are slowed by 20%."
     }
    ],
-   "src": "e3c48d070cc1"
+   "src": "e3c48d070cc1",
+   "icon": null
   },
   "item_dark_carnival_relic_pocket_mirror": {
    "name": "Pocket Mirror",
@@ -5390,7 +5521,8 @@
      "t": "Wall of Replica can be learned at level 1 and gains +1 max level.\n\nWhenever you cast a spell, create a Wall of Replica illusion of yourself that lasts 12s. These illusions take 2x as much damage as Wall of Replica illusions."
     }
    ],
-   "src": "175c71404af2"
+   "src": "175c71404af2",
+   "icon": null
   },
   "item_dark_carnival_relic_runic_infusion": {
    "name": "Rune Cache",
@@ -5402,7 +5534,8 @@
      "t": "Gain the effect of a random power rune at 100% effectiveness at the start of each stage and every 50 seconds."
     }
    ],
-   "src": "c21147e043e0"
+   "src": "c21147e043e0",
+   "icon": "abilities/arc_warden_runic_infusion.png"
   },
   "item_dark_carnival_relic_raging_rotor": {
    "name": "Raging Rotor",
@@ -5414,7 +5547,8 @@
      "t": "Counter Helix can be activated for 60 mana. Activating it 5 times within 2 seconds sends Axe into a frenzy: he takes flight and automatically Counter Helixes every 0.25 seconds for 3 seconds."
     }
    ],
-   "src": "e953aa0f516a"
+   "src": "e953aa0f516a",
+   "icon": null
   },
   "item_dark_carnival_relic_red_mist_war_drum": {
    "name": "Bloody Banner",
@@ -5426,7 +5560,8 @@
      "t": "Berserker's Call stays active around Axe for 7 seconds, taunting enemies that come near him. Each new enemy taunted extends the duration by 0.1 seconds and grants Axe 0.5 bonus armor. Attacks from taunted enemies count as 2 attacks towards Counter Helix. Bonus duration is capped at 200% of the base duration."
     }
    ],
-   "src": "969c5383beed"
+   "src": "969c5383beed",
+   "icon": null
   },
   "item_dark_carnival_relic_executioners_whetstone": {
    "name": "Executioner's Whetstone",
@@ -5438,7 +5573,8 @@
      "t": "Each creep Axe kills with Culling Blade adds 20 pure damage to his next Culling Blade that lands near a Captain or Boss. That Culling Blade deals the bonus damage to every enemy it hits."
     }
    ],
-   "src": "a2980e1c81aa"
+   "src": "a2980e1c81aa",
+   "icon": null
   },
   "item_dark_carnival_relic_bloody_stew": {
    "name": "Bloody Stew",
@@ -5450,7 +5586,8 @@
      "t": "Battle Hunger's healing and lifesteal also restore health to allies within 600 units of the affected unit at 50% efficiency."
     }
    ],
-   "src": "67786861fe03"
+   "src": "67786861fe03",
+   "icon": null
   },
   "item_dark_carnival_relic_dimensional_blade": {
    "name": "Dimensional Blade",
@@ -5462,7 +5599,8 @@
      "t": "Astral Step can be learned at level 1 and gains +1 max level.\n\nAfter casting Astral Step, Void Spirit's next 3 attacks cleave 700 units ahead of him. Every enemy caught in the cleave is struck and marked by Astral Step."
     }
    ],
-   "src": "81afe67850d6"
+   "src": "81afe67850d6",
+   "icon": null
   },
   "item_dark_carnival_relic_rift_aid_kit": {
    "name": "Rift Aid Kit",
@@ -5474,7 +5612,8 @@
      "t": "Increases Dissimilate's phase duration to 1.5 seconds.\nVoid Spirit can load allied units into Dissimilate who are within 350 units. Additionally opens a portal next to every allied hero not nearby. Loaded allies travel with him to the exit portal and upon exiting, all receive a heal for 50% of Dissimilate's damage."
     }
    ],
-   "src": "0740045ab80f"
+   "src": "0740045ab80f",
+   "icon": null
   },
   "item_dark_carnival_relic_reverberating_gloves": {
    "name": "Reverberating Gloves",
@@ -5486,7 +5625,8 @@
      "t": "While Resonant Pulse's barrier is up, Void Spirit gains attack speed equal to 50% of the barrier's full amount, even as the barrier takes damage."
     }
    ],
-   "src": "2b305f09cd1c"
+   "src": "2b305f09cd1c",
+   "icon": null
   },
   "item_dark_carnival_relic_aether_echoes": {
    "name": "Aether Echoes",
@@ -5498,7 +5638,8 @@
      "t": "Astral Step can be learned at level 1.\n\nWhenever Void Spirit teleports, including Astral Step and Dissimilate, he leaves an Aether Remnant at the start and end of the teleport, each one facing the other. These remnants last 4 seconds and have 70% of Aether Remnant's damage and pull duration. Requires Aether Remnant to be learned."
     }
    ],
-   "src": "6c93523ae59d"
+   "src": "6c93523ae59d",
+   "icon": null
   },
   "item_dark_carnival_relic_frostbound_compass": {
    "name": "Sadron's Fourfold Splinter",
@@ -5510,7 +5651,8 @@
      "t": "Cold Snap causes icicles to fly out of its target, dealing 100% of the freeze damage to enemies they pass through and applying 50% of Ice Wall's damage and slow. If the target dies, Cold Snap bounces to the nearest enemy within 500 units."
     }
    ],
-   "src": "796af69cf39d"
+   "src": "796af69cf39d",
+   "icon": null
   },
   "item_dark_carnival_relic_resounding_gong": {
    "name": "Buluphont's Aureal Halo",
@@ -5522,7 +5664,8 @@
      "t": "Deafening Blast fires in all directions. Instead of being disarmed, enemies become confused for 150% of the disarm duration. Confused enemies become ranged, gain 100 attack speed and 25% bonus damage, and attack their nearest ally, or themselves if there is no ally."
     }
    ],
-   "src": "88f9cd65e4d8"
+   "src": "88f9cd65e4d8",
+   "icon": null
   },
   "item_dark_carnival_relic_emberfall_gauntlets": {
    "name": "Gaster's Focusing Lens",
@@ -5534,7 +5677,8 @@
      "t": "Alacrity lasts 3s longer and causes attacks to become fireballs. Fireballs hit their target and continue traveling for 700 units, dealing 100% of the original attack damage to every enemy and burning them for 20% of Sun Strike's damage per second for 3 seconds."
     }
    ],
-   "src": "821451329c8c"
+   "src": "821451329c8c",
+   "icon": null
   },
   "item_dark_carnival_relic_meteoric_lodestone": {
    "name": "Tarak's Triune Orb",
@@ -5546,7 +5690,8 @@
      "t": "Chaos Meteor calls down 2 additional meteors alongside the first."
     }
    ],
-   "src": "4b73c516759a"
+   "src": "4b73c516759a",
+   "icon": null
   },
   "item_dark_carnival_relic_solar_mirror": {
    "name": "Sol Apex Mirror",
@@ -5558,7 +5703,8 @@
      "t": "Sun Strike gains 2 charges, 200 radius, and lands after 0.5 seconds. Casting Sun Strike also triggers one at Invoker's position. Upon landing, all units within each Sun Strike are teleported to the other. All enemies hit take 75% of Chaos Meteor's damage and burn for 3 seconds."
     }
    ],
-   "src": "0437b3782382"
+   "src": "0437b3782382",
+   "icon": null
   },
   "item_dark_carnival_relic_porters_gauntlets": {
    "name": "Porter's Gauntlets",
@@ -5570,7 +5716,8 @@
      "t": "Dispose grabs every unit within 250 units of the target and holds them overhead for up to 4 seconds. While holding, Dispose is replaced by Throw, which hurls all held units to a location up to Dispose's throw distance plus 600 units away, dealing Dispose's damage plus 20 for each thrown enemy, and Dispose's slow, to enemies in the landing area."
     }
    ],
-   "src": "0bc0f9bbb2c9"
+   "src": "0bc0f9bbb2c9",
+   "icon": null
   },
   "item_dark_carnival_relic_springstep_boots": {
    "name": "Springstep Boots",
@@ -5582,7 +5729,8 @@
      "t": "Unleash can be learned at level 1.\n\nIf Marci has Unleash leveled, after landing from Rebound she gains a full Fury combo with 50% effectiveness. If Unleash is already active, its duration is instead extended by 3 seconds."
     }
    ],
-   "src": "61e98df5d70d"
+   "src": "61e98df5d70d",
+   "icon": null
   },
   "item_dark_carnival_relic_tempest_wraps": {
    "name": "Tempest Wraps",
@@ -5594,7 +5742,8 @@
      "t": "Unleash can be learned at level 1 and gains +1 max level.\n\nWhenever Marci finishes a Fury combo, she gains 500 movement speed for 2.5 seconds. This speed ignores the movement speed limit.\n\nEach Unleash pulse that hits an enemy reduces the remaining cooldowns of Marci's non-ultimate abilities by 2 seconds."
     }
    ],
-   "src": "10373896601c"
+   "src": "10373896601c",
+   "icon": null
   },
   "item_dark_carnival_relic_royal_escort_sash": {
    "name": "Royal Escort Sash",
@@ -5606,7 +5755,8 @@
      "t": "Bodyguard no longer needs a target to be casted and is instead an aura, applying to all nearby allies within 400 of Marci. The barrier is fully shared and is 175% of its base value. Allies can replenish the barrier by dealing damage to Captains."
     }
    ],
-   "src": "3afdc639beaa"
+   "src": "3afdc639beaa",
+   "icon": null
   },
   "item_dark_carnival_relic_flux_repulsor": {
    "name": "Flux Capacitor",
@@ -5618,7 +5768,8 @@
      "t": "Flux deals 2x damage to all enemies around the knockback area. Increases Flux knockback radius by 75."
     }
    ],
-   "src": "4345314a709d"
+   "src": "4345314a709d",
+   "icon": null
   },
   "item_dark_carnival_relic_double_bubble": {
    "name": "Double Bubble",
@@ -5630,7 +5781,8 @@
      "t": "Magnetic Field has 2 charges. Magnetic Field Attack Speed Bonus stacks with itself, and each Magnetic Field also grants stacking +50 Attack Damage and +50 Attack Range.\n\nMelee units receive 25% of the Attack Range Bonus."
     }
    ],
-   "src": "19da951c5384"
+   "src": "19da951c5384",
+   "icon": null
   },
   "item_dark_carnival_relic_blastfire_wraith": {
    "name": "Blastfire Wraith",
@@ -5642,7 +5794,8 @@
      "t": "Spark Wraith becomes a passive ability. Every 3 attacks launches a Spark Wraith that deals 100% damage at the nearest enemy to your target."
     }
    ],
-   "src": "61230a7d3983"
+   "src": "61230a7d3983",
+   "icon": null
   },
   "item_dark_carnival_relic_attunement_core": {
    "name": "Attunement Core",
@@ -5654,7 +5807,8 @@
      "t": "Tempest Double can be learned at level 1 and gains +1 max level.\n\nTempest Double no longer has any penalties and lasts 6s longer."
     }
    ],
-   "src": "ce61107aac6a"
+   "src": "ce61107aac6a",
+   "icon": null
   },
   "item_dark_carnival_relic_dezun_charm": {
    "name": "Dezun Charm",
@@ -5666,7 +5820,8 @@
      "t": "When Shadow Wave heals an ally, it also gives them a physical barrier equal to 10 times their Weave stacks for 6s."
     }
    ],
-   "src": "4c5e98c95e37"
+   "src": "4c5e98c95e37",
+   "icon": null
   },
   "item_dark_carnival_relic_gravediggers_cloak": {
    "name": "Gravedigger's Cloak",
@@ -5678,7 +5833,8 @@
      "t": "While a unit is under Shallow Grave, it heals for 1% of its max health whenever it kills an enemy unit."
     }
    ],
-   "src": "64062cd05471"
+   "src": "64062cd05471",
+   "icon": null
   },
   "item_dark_carnival_relic_hexbloom_orchid": {
    "name": "Hexbloom Orchid",
@@ -5690,7 +5846,8 @@
      "t": "Attacks on a unit afflicted by Poison Touch have a 25% chance to deal an additional 100 physical damage, re-apply Weave to the target, and spread Poison Touch to all enemies within 450 units."
     }
    ],
-   "src": "d4f24581fdec"
+   "src": "d4f24581fdec",
+   "icon": null
   },
   "item_dark_carnival_relic_nothl_sigil": {
    "name": "Nothl Sigil",
@@ -5702,7 +5859,8 @@
      "t": "Nothl Projection can be learned at level 1 and gains +1 max level.\n\nDazzle's soul gains +50 attack speed and its attacks heal the body for 20% of the damage dealt."
     }
    ],
-   "src": "583fd67f7553"
+   "src": "583fd67f7553",
+   "icon": null
   },
   "item_dark_carnival_relic_frenzied_whistle": {
    "name": "Frenzied Whistle",
@@ -5714,7 +5872,8 @@
      "t": "After reaching its target, Charge of Darkness automatically recasts on a random valid enemy at least 2000 distance away (or the furthest valid enemy if none are that far) as long as Spirit Breaker has enough mana. Each recast costs Charge of Darkness's mana, up to 2 additional charges. Each additional charge increases Spirit Breaker's movement speed by 25 until the chain ends."
     }
    ],
-   "src": "2056ff22b13c"
+   "src": "2056ff22b13c",
+   "icon": null
   },
   "item_dark_carnival_relic_imperators_regalia": {
    "name": "Imperator's Regalia",
@@ -5726,7 +5885,8 @@
      "t": "For every 600 units traveled while affected by Bulldoze, Spirit Breaker leaves a Spirit Clone behind. The first time an enemy comes within 150 units of a clone, it applies a Greater Bash with 50% effectiveness to all enemies within 400 units, then dies. Clones last up to 30s."
     }
    ],
-   "src": "8484ba4d56ec"
+   "src": "8484ba4d56ec",
+   "icon": null
   },
   "item_dark_carnival_relic_heavy_dice": {
    "name": "Heavy Dice",
@@ -5738,7 +5898,8 @@
      "t": "When Greater Bash ends, it has a chance to bash the same unit again equal to 60% of Greater Bash's chance to bash. This can chain indefinitely."
     }
    ],
-   "src": "dcaa975a44ee"
+   "src": "dcaa975a44ee",
+   "icon": null
   },
   "item_dark_carnival_relic_planeshifting_gauntlets": {
    "name": "Planeshifting Gauntlets",
@@ -5750,7 +5911,8 @@
      "t": "Nether Strike can be learned at level 1 and gains +1 max level.\n\nAfter casting Nether Strike, Spirit Breaker becomes ethereal for 6s and gains 40 attack speed. He can still attack while ethereal."
     }
    ],
-   "src": "775201fc5b97"
+   "src": "775201fc5b97",
+   "icon": null
   },
   "item_dark_carnival_relic_rampage_paws": {
    "name": "Rampage Paws",
@@ -5762,7 +5924,8 @@
      "t": "Enrage can be learned at level 1 and gains +1 max level.\n\nWhen Enrage is cast, Ursa releases an Earthshock at his position, and again every 1s while it is active. It uses Earthshock's current damage, slow and radius, and costs no mana."
     }
    ],
-   "src": "be8694fb0b5c"
+   "src": "be8694fb0b5c",
+   "icon": null
   },
   "item_dark_carnival_relic_bear_scouts_sash": {
    "name": "Bear Scout's Sash",
@@ -5774,7 +5937,8 @@
      "t": "Fury Swipes can be cast for 50 mana with a 20s cooldown to summon 3 invulnerable bear cubs for 10s. Cubs attack nearby enemies and apply Fury Swipes, dealing 35% of Ursa's Fury Swipes bonus damage."
     }
    ],
-   "src": "6d0270627618"
+   "src": "6d0270627618",
+   "icon": null
   },
   "item_dark_carnival_relic_dirty_claws": {
    "name": "Dirty Claws",
@@ -5786,7 +5950,8 @@
      "t": "Earthshock applies 1 Fury Swipes stack(s) to each enemy it damages, then deals bonus magical damage equal to the enemy's Fury Swipes bonus damage. Earthshock has 30% spell lifesteal."
     }
    ],
-   "src": "511a9eec9808"
+   "src": "511a9eec9808",
+   "icon": null
   },
   "item_dark_carnival_relic_sharp_shredders": {
    "name": "Sharp Shredders",
@@ -5798,7 +5963,8 @@
      "t": "While Overpower is active, killing an enemy refreshes Overpower's duration and grants 1 extra Overpower attack(s)."
     }
    ],
-   "src": "d5cc13a18d2b"
+   "src": "d5cc13a18d2b",
+   "icon": null
   },
   "item_dark_carnival_relic_wheel_of_fortune": {
    "name": "Wheel of Fortune",
@@ -5810,7 +5976,8 @@
      "t": "Fortune's End has a 35% chance to critically strike for 400% damage to all enemies hit."
     }
    ],
-   "src": "1ecf0472a652"
+   "src": "1ecf0472a652",
+   "icon": null
   },
   "item_dark_carnival_relic_fatespinners_threads": {
    "name": "Fatespinner's Threads",
@@ -5822,7 +5989,8 @@
      "t": "Damage reduced by Fate's Edict is also reflected as 300% of the reduced amount as magic damage to all enemies within 900 units of the ally. Purifying Flames damage is reflected at the normal damage reduction values instead of the full amount."
     }
    ],
-   "src": "1d0fecf8c4ce"
+   "src": "1d0fecf8c4ce",
+   "icon": null
   },
   "item_dark_carnival_relic_pyromancers_flint": {
    "name": "Flameweaver's Spark",
@@ -5834,7 +6002,8 @@
      "t": "Whenever Oracle casts one of his other abilities, also cast Purifying Flames at 90% efficacy."
     }
    ],
-   "src": "bc28a281154b"
+   "src": "bc28a281154b",
+   "icon": null
   },
   "item_dark_carnival_relic_false_prophets_manuscripts": {
    "name": "False Prophet's Manuscripts",
@@ -5846,7 +6015,8 @@
      "t": "False Promise can be learned at level 1.\n\nAfter False Promise ends on a hero or whenever an allied hero dies and is revived, they gain 15% movement speed and 20% damage amplification for the rest of the stage, stacking. Oracle receives 1.5x the bonuses."
     }
    ],
-   "src": "49d3e8173d88"
+   "src": "49d3e8173d88",
+   "icon": null
   },
   "item_dark_carnival_relic_celestial_saddle": {
    "name": "Celestial Saddle",
@@ -5858,7 +6028,8 @@
      "t": "Enemies hit by Illuminate are affected by Solar Bind for 4s. Allies hit by Illuminate gain 20% movement speed for 4s."
     }
    ],
-   "src": "e5977eb98487"
+   "src": "e5977eb98487",
+   "icon": null
   },
   "item_dark_carnival_relic_sanctified_shroud": {
    "name": "Sanctified Shroud",
@@ -5870,7 +6041,8 @@
      "t": "Blinding Light gives allies in its area of effect a barrier that blocks all damage equal to 75% of Blinding Light's damage. The barrier lasts 150% of Blinding Light's debuff duration."
     }
    ],
-   "src": "96e4989b9f22"
+   "src": "96e4989b9f22",
+   "icon": null
   },
   "item_dark_carnival_relic_prayer_beads": {
    "name": "Prayer Beads",
@@ -5882,7 +6054,8 @@
      "t": "Chakra Magic affects 1 additional heroes."
     }
    ],
-   "src": "11551ccdc85f"
+   "src": "11551ccdc85f",
+   "icon": null
   },
   "item_dark_carnival_relic_wizards_staff": {
    "name": "Wizard's Staff",
@@ -5894,7 +6067,8 @@
      "t": "Spirit Form can be learned at level 1 and gains +1 max level.\n\nWhile in Spirit Form, Keeper of the Light has phased movement and deals 10 + 15% of his Intelligence as magical damage per second to enemies within 250 units.\n\nCasting a spell increases the damage and radius by 50% for 6s. Stacks independently."
     }
    ],
-   "src": "02958a4122d6"
+   "src": "02958a4122d6",
+   "icon": null
   },
   "item_dark_carnival_relic_sunbreeze_twine": {
    "name": "Sunbreeze Twine",
@@ -5906,7 +6080,8 @@
      "t": "For each target Shackleshot hits (including the primary target), Windranger gains 20% damage amplification for 8s. Creeps and trees grant 10% of the bonus."
     }
    ],
-   "src": "b59d15f59463"
+   "src": "b59d15f59463",
+   "icon": null
   },
   "item_dark_carnival_relic_behemoths_sinew": {
    "name": "Behemoth's Sinew",
@@ -5918,7 +6093,8 @@
      "t": "Permanently increase Powershot's damage by 8 if an Elite, Captain, or Boss dies within 3s of being hit by Powershot."
     }
    ],
-   "src": "8c6c0a41aa5b"
+   "src": "8c6c0a41aa5b",
+   "icon": null
   },
   "item_dark_carnival_relic_bladed_fletchettes": {
    "name": "Bladed Fletchettes",
@@ -5930,7 +6106,8 @@
      "t": "Windrun is now a global aura that affects all allied heroes.\n\nWhenever Windranger or an ally with Windrun evades an attack, she fires an arrow back at the attacker that deals 70% attack damage and applies attack modifiers."
     }
    ],
-   "src": "354e727f4020"
+   "src": "354e727f4020",
+   "icon": null
   },
   "item_dark_carnival_relic_scattering_prism": {
    "name": "Scattering Prism",
@@ -5942,7 +6119,8 @@
      "t": "Focus Fire can be self-cast to cast Whirlwind, firing at random enemies within her attack range + 150 instead of a single target. Whirlwind fires a fixed number of attacks per second, can only hit the same enemy every 4 shots, and prioritizes Heroes.\n\nWhirlwind lasts 75% as long as Focus Fire."
     }
    ],
-   "src": "ca69046ea965"
+   "src": "ca69046ea965",
+   "icon": null
   },
   "item_dark_carnival_relic_boomstick": {
    "name": "Boomstick",
@@ -5954,7 +6132,8 @@
      "t": "When Spear of Mars reaches the end of its travel, it explodes, dealing 150% of Spear of Mars damage and knocking back enemies within 600 radius. Enemies are knocked back 200 units. Skewered enemies are flung in random directions. Captains struck after Spear of Mars has skewered its maximum number of Captains each explode individually. An enemy can only be hit by one explosion per Spear."
     }
    ],
-   "src": "178ee0a77c71"
+   "src": "178ee0a77c71",
+   "icon": "abilities/snapfire_boomstick.png"
   },
   "item_dark_carnival_relic_total_rebuke": {
    "name": "Total Rebuke",
@@ -5966,7 +6145,8 @@
      "t": "Mars blinks to the target location of God's Rebuke and strikes with God's Rebuke both in front of him and behind him."
     }
    ],
-   "src": "4e9c24074b19"
+   "src": "4e9c24074b19",
+   "icon": null
   },
   "item_dark_carnival_relic_legion_standard": {
    "name": "Legion Standard",
@@ -5978,7 +6158,8 @@
      "t": "While Bulwark is active, 4 invulnerable soldiers move in formation with Mars. The formation cycles between a line at his sides, a square around him, and a V behind him each time Bulwark is activated. The formation is also cycled when Mars casts Spear of Mars or God's Rebuke while Bulwark is active. Once per second, each soldier attacks every enemy in front of it with Mars's attack plus 75 damage, knocking them back 325 units and slowing them by 30% for 1s. Each enemy is hit by only one soldier per attack. Soldier attacks can't crit, cleave, lifesteal, or trigger on-hit effects."
     }
    ],
-   "src": "eb27b4df261b"
+   "src": "eb27b4df261b",
+   "icon": null
   },
   "item_dark_carnival_relic_colosseum": {
    "name": "Colosseum",
@@ -5990,7 +6171,8 @@
      "t": "Arena of Blood raises 2 concentric walls. Each wall has its own spears, and the bonuses from every wall a unit stands inside stack."
     }
    ],
-   "src": "88e0d828891a"
+   "src": "88e0d828891a",
+   "icon": null
   },
   "item_dark_carnival_relic_gleaming_hammer": {
    "name": "Gleaming Hammer",
@@ -6002,7 +6184,8 @@
      "t": "Solar Guardian can be learned at level 1.\n\nCelestial Hammer stays on the ground for 10 seconds, or until Dawnbreaker recalls it with Converge. While grounded, it radiates a Solar Guardian aura with 50% of Solar Guardian's radius, pulsing for 40% of Solar Guardian's damage and healing. Starbreaker can be casted while the hammer is on the ground."
     }
    ],
-   "src": "464ceb267d4f"
+   "src": "464ceb267d4f",
+   "icon": null
   },
   "item_dark_carnival_relic_pulsar_explosion": {
    "name": "Pulsar Explosion",
@@ -6014,7 +6197,8 @@
      "t": "Solar Guardian can be learned at level 1 and gains +1 max level.\n\nWhen Dawnbreaker lands with Solar Guardian, 8 Celestial Hammers fire in all directions. Each hammer stays on the ground for 1 second, then returns to Dawnbreaker, leaving a burning trail. Landing also doubles Break of Dawn's max stacks, fills them, and holds them for 8 seconds."
     }
    ],
-   "src": "010b70edfda6"
+   "src": "010b70edfda6",
+   "icon": null
   },
   "item_dark_carnival_relic_solar_battery": {
    "name": "Solar Battery",
@@ -6026,7 +6210,8 @@
      "t": "Luminosity can be cast for 25 mana with a 15s cooldown. For 5 seconds, Dawnbreaker gains 100 attack speed and every attack is a powered-up Luminosity attack."
     }
    ],
-   "src": "9b615a8fb4ec"
+   "src": "9b615a8fb4ec",
+   "icon": null
   },
   "item_dark_carnival_relic_sunward_armor": {
    "name": "Sunward Armor",
@@ -6038,7 +6223,8 @@
      "t": "When attacked, or when taking more than 100 spell damage, Dawnbreaker has a 17% chance to counter with a Starbreaker swipe. Luminosity's charged attack becomes a Starbreaker smash."
     }
    ],
-   "src": "b40841dba7e2"
+   "src": "b40841dba7e2",
+   "icon": null
   },
   "item_dark_carnival_relic_bloated_bilesac": {
    "name": "Bloated Bilesac",
@@ -6050,7 +6236,8 @@
      "t": "Cosmic Horrors explode when they die, dealing 100% of Cosmic Horrors' Impact Damage and Madness to all enemies within its Impact Radius. Enemies hit are slowed by 100% for 0.2s.\n\nLesser horrors explode for 50% of the damage, Madness, and slow duration."
     }
    ],
-   "src": "1f0257016675"
+   "src": "1f0257016675",
+   "icon": null
   },
   "item_dark_carnival_relic_fertile_wraps": {
    "name": "Fertile Wraps",
@@ -6062,7 +6249,8 @@
      "t": "Enemies that die while under the effects of Eldritch Grasp have a 50% chance to spawn a Cosmic Horror. Requires Cosmic Horrors to be learned."
     }
    ],
-   "src": "12bdc1271ba3"
+   "src": "12bdc1271ba3",
+   "icon": null
   },
   "item_dark_carnival_relic_curse_whistle": {
    "name": "Curse Whistle",
@@ -6074,7 +6262,8 @@
      "t": "Allies hit by Shriek are healed for Shriek's damage and gain 40% physical and magical lifesteal for 3s. Bex has the lifesteal buff while Shriek is active."
     }
    ],
-   "src": "3b41f98ff1be"
+   "src": "3b41f98ff1be",
+   "icon": null
   },
   "item_dark_carnival_relic_engorgers_orb": {
    "name": "Engorger's Orb",
@@ -6086,7 +6275,8 @@
      "t": "The Howling Mass can be learned at level 1 and gains +1 max level.\n\nWhile The Howling Mass is active, each enemy Bex kills within 600 units grants +1 AoE bonus for the rest of The Howling Mass and extends its duration by 1s for captains or 0.1s for other units. Bonus duration is capped at 200% of the base duration."
     }
    ],
-   "src": "259b81ba5399"
+   "src": "259b81ba5399",
+   "icon": null
   }
  },
  "antiques": {
@@ -6593,7 +6783,7 @@
     }
    ],
    "src": "a5a40dbd350c",
-   "icon": null
+   "icon": "items/force_field.png"
   },
   "item_dc_vindicators_axe": {
    "name": "Vindicator's Axe",
@@ -7443,7 +7633,7 @@
   "item_dc_fairy_trinket": {
    "name": "Fairy's Trinket",
    "cost": 850,
-   "icon": null
+   "icon": "items/mysterious_hat.png"
   },
   "item_boots": {
    "name": "Boots of Speed",

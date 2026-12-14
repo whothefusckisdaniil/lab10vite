@@ -187,3 +187,5 @@ details.bz-more summary { cursor: pointer; color: var(--accent); font-weight: 60
   .bz-heroes { grid-template-columns: repeat(2, 1fr); }
 }
 .bz-find select { flex: 1 1 160px; }
+.ic.pix img { image-rendering: pixelated; object-fit: contain; padding: 12%; }
+.ic svg { display: block; width: 100%; height: 100%; }

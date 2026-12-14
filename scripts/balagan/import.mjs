@@ -241,9 +241,9 @@ async function main() {
     for (const key of h.souvenirs) {
       const s = souvenirs[key];
       if (!s) continue;
-      const text = s.en.map((b) => `${b.h ?? ''} ${b.t}`).join(' ');
+      const text = s.en.map((b) => `${b.h ?? ''} ${b.t}`).join(' ').toLowerCase();
       // the ability named first in the text (a souvenir may mention two)
-      const a = [...h.abilities, ...h.extra].map((x) => [x, text.indexOf(abilities[x].name)]).filter(([, i]) => i >= 0).sort((x, y) => x[1] - y[1])[0]?.[0];
+      const a = [...h.abilities, ...h.extra].map((x) => [x, text.indexOf(abilities[x].name.toLowerCase().replace(/\s*\(.*\)$/, ''))]).filter(([, i]) => i >= 0).sort((x, y) => x[1] - y[1])[0]?.[0];
       if (a) (h.byAbility[a] ??= []).push(key);
     }
     h.abilities = [...h.abilities, ...h.extra.filter((a) => h.byAbility[a])];
@@ -319,12 +319,41 @@ async function main() {
   /* pictures on the game's CDN */
   // relics that are old items under another name keep that item's picture
   const PIC_ALIAS = { item_necronomicon_4: 'book_of_the_dead', item_necronomicon_3: 'necronomicon_3', item_dc_khanda: 'angels_demise' };
-  const pic = (key) => `items/${PIC_ALIAS[key] ?? key.replace(/^item_(dc_)?/, '')}.png`;
+  // a regular item with the same English name (Arcanist's Armor is the old item_force_field)
+  const itemByName = new Map();
+  for (const [k, v] of abilEn) { const m = /^dota_tooltip_ability_item_([a-z0-9_]+)$/.exec(k); if (m && !itemByName.has(v.trim().toLowerCase())) itemByName.set(v.trim().toLowerCase(), m[1]); }
+  const pics = (key, name) => [`items/${PIC_ALIAS[key] ?? key.replace(/^item_(dc_)?/, '')}.png`, ...(itemByName.has(name?.toLowerCase()) ? [`items/${itemByName.get(name.toLowerCase())}.png`] : [])];
   const abilPic = (a) => `abilities/${abilities[a].base}.png`;
-  const have = await exists([...Object.keys(items).map(pic), ...Object.keys(antiques).map(pic), ...Object.keys(abilities).map(abilPic)]);
-  for (const [k, v] of Object.entries(items)) v.icon = have.get(pic(k)) ? pic(k) : null;
-  for (const [k, v] of Object.entries(antiques)) v.icon = have.get(pic(k)) ? pic(k) : null;
+  /*
+   * A souvenir's picture (the game's own are not public): the regular Dota
+   * ability or item it repeats — by its key (relic_counter_helix →
+   * axe_counter_helix) or, for the ones named after cosmetics, the ability
+   * its text describes (SOUV_PIC). Souvenirs for one of the hero's abilities
+   * show that ability (the pages do it).
+   */
+  const SOUV_PIC = {
+    strygwyrs_tooth: 'abilities/bloodseeker_blood_bath', eldwurms_heart: 'abilities/dragon_knight_elder_dragon_form', admirals_cutlass: 'abilities/kunkka_tidebringer',
+    aggrons_lucky_tibia: 'items/refresher', gummy_vitamin: 'abilities/undying_tombstone', veil_of_avernus: 'abilities/abaddon_aphotic_shield', gorgons_gem: 'abilities/medusa_mana_shield',
+    proximity_mine: 'abilities/techies_land_mines', sun_beam: 'abilities/phoenix_sun_ray', dark_rift_scythe: 'items/bfury', chaotic_sacrifice: 'abilities/warlock_rain_of_chaos',
+    gatling_core: 'abilities/troll_warlord_fervor', jaw_of_the_vile: 'items/vladmir', side_gunner: 'abilities/gyrocopter_flak_cannon', spectral_prowlers: 'abilities/spectre_spectral_dagger',
+    clasureme_cloak: 'items/manta', stormcrafters_armor: 'items/blade_mail', shopkeepers_favor: 'items/hand_of_midas', trample_hooves: 'abilities/centaur_stampede',
+    wild_raptors: 'abilities/beastmaster_call_of_the_wild_hawk', mark: 'abilities/bounty_hunter_track', nishai_totem: 'abilities/earthshaker_aftershock', oyo_malt_draught: 'abilities/brewmaster_drunken_brawler',
+    old_pebble: 'abilities/tiny_grow', froglings: 'items/ward_observer', healing_hammer: 'abilities/omniknight_hammer_of_purity', trick_hatchets: 'abilities/troll_warlord_whirling_axes_ranged',
+  };
+  const vanillaAbil = [...abilEn.keys()].map((k) => /^dota_tooltip_ability_([a-z0-9_]+)$/.exec(k)?.[1]).filter((k) => k && !k.includes('relic') && !k.startsWith('special_bonus') && !k.startsWith('item_'));
+  const souvPics = (key) => {
+    const suf = key.replace(/^item_dark_carnival_relic_/, '');
+    return [...(SOUV_PIC[suf] ? [`${SOUV_PIC[suf]}.png`] : []), ...vanillaAbil.filter((a) => a === suf || a.endsWith(`_${suf}`)).map((a) => `abilities/${a}.png`), `items/${suf}.png`];
+  };
+  const have = await exists([
+    ...Object.keys(items).flatMap((k) => pics(k, items[k].name)), ...Object.keys(antiques).flatMap((k) => pics(k, antiques[k].name)),
+    ...Object.keys(abilities).map(abilPic), ...Object.keys(souvenirs).flatMap(souvPics),
+  ]);
+  const first = (list) => list.find((p) => have.get(p)) ?? null;
+  for (const [k, v] of Object.entries(items)) v.icon = first(pics(k, v.name));
+  for (const [k, v] of Object.entries(antiques)) v.icon = first(pics(k, v.name));
   for (const [k, v] of Object.entries(abilities)) v.icon = have.get(abilPic(k)) ? abilPic(k) : null;
+  for (const [k, v] of Object.entries(souvenirs)) v.icon = first(souvPics(k));
 
   /* the upgrade tree («Странный обмен») */
   const nodes = Object.entries(tree.m_mapBlessings).map(([key, n]) => ({
