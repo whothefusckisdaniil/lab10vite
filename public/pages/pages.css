@@ -362,3 +362,10 @@ html.ny .filters, html.ny .secnav { top: calc(var(--head-h) + 6px); }
 .mm-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .mymeta.closed { padding-top: 12px; padding-bottom: 12px; }
 @media (max-width: 640px) { .mm-top { flex-wrap: wrap; } .mm-toggle { width: 100%; justify-content: center; } }
+/* the meta table's "30 days": the win rate by day (scripts/seo/heroes.mjs daySpark) */
+.spark.days path { stroke-width: 1.8; }
+.spark.flat path { stroke: var(--muted); }
+.meta td.days .tr { color: var(--muted); }
+.meta tr.row td.days svg.up + .tr { color: var(--pos); }
+.meta tr.row td.days svg.down + .tr { color: var(--neg); }
+.patchshift h3 { margin: 18px 0 0; font-size: 16px; }

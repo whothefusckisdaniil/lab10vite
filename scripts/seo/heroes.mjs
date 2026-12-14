@@ -42,7 +42,7 @@ const TEXT = {
     posLong: { 1: 'carry (position 1)', 2: 'mid (position 2)', 3: 'offlaner (position 3)', 4: 'soft support (position 4)', 5: 'hard support (position 5)' },
     attr: { str: 'Strength', agi: 'Agility', int: 'Intelligence', all: 'Universal' },
     attack: { Melee: 'Melee', Ranged: 'Ranged' },
-    col: { hero: 'Hero', tier: 'Tier', wr: 'Win rate', pick: 'Pick rate', games: 'Matches', curve: 'By rank', roles: 'Roles' },
+    col: { hero: 'Hero', tier: 'Tier', wr: 'Win rate', pick: 'Pick rate', games: 'Matches', curve: 'By rank', days: '30 days', roles: 'Roles' },
     search: 'Find a hero',
     filters: 'Rank and role',
     none: 'No hero matches.',
@@ -59,7 +59,7 @@ const TEXT = {
     posLong: { 1: 'керри (позиция 1)', 2: 'мидер (позиция 2)', 3: 'оффлейнер (позиция 3)', 4: 'саппорт четвёртой позиции', 5: 'саппорт пятой позиции' },
     attr: { str: 'Сила', agi: 'Ловкость', int: 'Интеллект', all: 'Универсальный' },
     attack: { Melee: 'Ближний бой', Ranged: 'Дальний бой' },
-    col: { hero: 'Герой', tier: 'Тир', wr: 'Винрейт', pick: 'Пикрейт', games: 'Матчи', curve: 'По рангам', roles: 'Роли' },
+    col: { hero: 'Герой', tier: 'Тир', wr: 'Винрейт', pick: 'Пикрейт', games: 'Матчи', curve: 'По рангам', days: '30 дней', roles: 'Роли' },
     search: 'Найти героя',
     filters: 'Ранг и роль',
     none: 'Таких героев нет.',
@@ -149,6 +149,92 @@ export function sparkSvg(curve, trend) {
 }
 
 /**
+ * Win rates by day (public/data/daily.json, scripts/stratz/daily.mjs) for one
+ * rank ('ALL' = every rank group summed): { heroId: [week, …line] }, ×10 and
+ * rounded (one decimal) to keep the page light.
+ * - week: the last 7 days against the 7 before, in points (null under 300
+ *   games in either week);
+ * - line: the win rate of each day over 3 days (that day and the two before;
+ *   null for the first two days and under 60 games).
+ * `since` (unix seconds, the patch's release): days up to its day are left
+ * out, so a patch's jump does not swamp its own meta's line.
+ * daily.json's population differs from the table's, so only changes are shown.
+ */
+export function dayTrends(daily, rank, since = null) {
+  const brs = rank === 'ALL' ? Object.keys(daily.brackets) : [rank];
+  const idx = daily.days.map((_, i) => i).filter((i) => since == null || daily.days[i] > Math.floor(since / 86400) * 86400);
+  const n = idx.length;
+  const out = {};
+  if (!brs.length || !daily.brackets[brs[0]]) return out;
+  for (const id of Object.keys(daily.brackets[brs[0]])) {
+    const cells = idx.map((i) => brs.reduce((a, b) => { const c = daily.brackets[b][id][i]; return [a[0] + c[0], a[1] + c[1]]; }, [0, 0]));
+    const sum = (from, to) => cells.slice(Math.max(0, from), to).reduce((a, c) => [a[0] + c[0], a[1] + c[1]], [0, 0]);
+    let week = null;
+    if (n >= 14) {
+      const a = sum(n - 7, n), b = sum(n - 14, n - 7);
+      if (a[0] >= 300 && b[0] >= 300) week = Math.round(10 * ((100 * a[1]) / a[0] - (100 * b[1]) / b[0]));
+    }
+    const line = cells.map((_, i) => { if (i < 2) return null; const s = sum(i - 2, i + 1); return s[0] >= 60 ? Math.round((1000 * s[1]) / s[0]) : null; });
+    out[id] = [week, ...line];
+  }
+  return out;
+}
+
+/** Rows of metaRows with their day trends (dayTrends of the same rank): x.week (points or null), x.days (the line in %). */
+export function withDays(rows, trends) {
+  rows.forEach((x) => {
+    const d = trends && trends[x.id];
+    x.week = d && d[0] != null ? d[0] / 10 : null;
+    x.days = d ? d.slice(1).map((v) => (v == null ? null : v / 10)) : null;
+  });
+  return rows;
+}
+
+/**
+ * The 30-day line, 76 × 22: the hero's win rate by day around its own average
+ * (dashed), coloured by the week's change. No scale: only the shape and the
+ * week's number are meaningful (see dayTrends).
+ */
+export function daySpark(line, week) {
+  const vals = (line || []).filter((v) => v != null);
+  if (vals.length < 5) return '<span class="dim">—</span>';
+  const mean = vals.reduce((a, v) => a + v, 0) / vals.length;
+  const span = Math.max(2.5, ...vals.map((v) => Math.abs(v - mean)));
+  const step = 72 / Math.max(1, line.length - 1);
+  const y = (v) => (11 - ((v - mean) / span) * 8).toFixed(1);
+  let d = '', pen = false, last = null;
+  line.forEach((v, i) => {
+    if (v == null) { pen = false; return; }
+    d += (pen ? 'L' : 'M') + (2 + i * step).toFixed(1) + ',' + y(v); pen = true; last = [2 + i * step, v];
+  });
+  const tone = week == null ? 'flat' : week >= 1 ? 'up' : week <= -1 ? 'down' : 'flat';
+  return '<svg class="spark days ' + tone + '" viewBox="0 0 76 22" width="76" height="22" aria-hidden="true"><line x1="2" x2="74" y1="11" y2="11" class="mid"/><path d="' + d + '"/><circle cx="' + last[0].toFixed(1) + '" cy="' + y(last[1]) + '" r="2.4"/></svg>';
+}
+
+/**
+ * The patch's winners and losers (daily.json's patch baseline): each hero's
+ * win rate on the complete days after the release day against the week
+ * before it, in points. { heroId: { delta, g } } for heroes with 300+ games
+ * before and 1 000+ after; null without a baseline.
+ */
+export function patchShift(daily, rank = 'ALL') {
+  const p = daily && daily.patch;
+  if (!p || !p.pre) return null;
+  const brs = rank === 'ALL' ? Object.keys(p.pre) : [rank];
+  const release = Math.floor(Date.parse(p.releasedUtc) / 1000 / 86400) * 86400;
+  const after = daily.days.map((d, i) => (d > release ? i : -1)).filter((i) => i >= 0);
+  if (after.length < 3) return null;
+  const out = {};
+  for (const id of Object.keys(p.pre[brs[0]])) {
+    const pre = brs.reduce((a, b) => [a[0] + p.pre[b][id][0], a[1] + p.pre[b][id][1]], [0, 0]);
+    const post = after.reduce((a, i) => brs.reduce((s, b) => { const c = daily.brackets[b][id][i]; return [s[0] + c[0], s[1] + c[1]]; }, a), [0, 0]);
+    if (pre[0] < 300 || post[0] < 1000) continue;
+    out[id] = { delta: (100 * post[1]) / post[0] - (100 * pre[1]) / pre[0], g: post[0] };
+  }
+  return out;
+}
+
+/**
  * One hero of the meta table: the row (on a phone only Hero, Tier, Win rate)
  * and its details row, opened by a tap (pick rate, matches, the rank curve with
  * its four win rates, roles). Fewer than 2 000 matches: marked "few data".
@@ -164,6 +250,8 @@ export function rowHtml(x, i, h, t) {
   const values = t.ranks.map((r, k) => r + ' ' + (x.curve[k] == null ? '—' : f(x.curve[k]) + '%')).join(' · ');
   const curve = t.spark(x.curve, x.trend) + (trend ? '<span class="tr">' + trend + '</span>' : '');
   const roles = h.p.map((p) => '<span class="chip">' + e(t.chips[p]) + '</span>').join('');
+  const wk = x.week == null ? '' : (x.week >= 0 ? '+' : '−') + f(Math.abs(x.week)) + '\u00a0' + t.pp;
+  const days = x.days ? t.daySpark(x.days, x.week) + (wk ? '<span class="tr">' + wk + '</span>' : '') : '<span class="dim">—</span>';
   return '<tr class="row" data-id="' + x.id + '"><td class="n">' + (i + 1) + '</td>' +
     '<td class="hero"><a href="' + e(h.s) + '"><img src="/heroes/sm/' + e(h.k) + '.webp" alt="" width="64" height="36" loading="lazy" decoding="async" /><span>' + e(h.n) + '</span></a></td>' +
     '<td><span class="tier t-' + x.tier + '" role="img" aria-label="' + e(t.tierWord) + ' ' + x.tier + '" title="' + e(t.tierWord) + ' ' + x.tier + '">' + x.tier + '</span></td>' +
@@ -171,12 +259,14 @@ export function rowHtml(x, i, h, t) {
     '<td class="num opt-m">' + f(x.pick) + '%</td>' +
     '<td class="num opt">' + Math.round(x.g).toLocaleString(t.loc) + '</td>' +
     '<td class="curve opt-m" title="' + e(values) + '">' + curve + '</td>' +
+    '<td class="curve days opt-m" title="' + e(t.dayTip) + '">' + days + '</td>' +
     '<td class="opt roles">' + roles + '</td>' +
     '<td class="exp"><button type="button" aria-expanded="false" aria-label="' + e(t.more + ': ' + h.n) + '"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></td></tr>' +
-    '<tr class="more" data-for="' + x.id + '"><td colspan="9"><dl>' +
+    '<tr class="more" data-for="' + x.id + '"><td colspan="10"><dl>' +
     '<div><dt>' + e(t.col.pick) + '</dt><dd>' + f(x.pick) + '%</dd></div>' +
     '<div><dt>' + e(t.col.games) + '</dt><dd>' + Math.round(x.g).toLocaleString(t.loc) + few + '</dd></div>' +
     '<div class="wide"><dt>' + e(t.col.curve) + '</dt><dd>' + curve + '<span class="vals">' + e(values) + '</span></dd></div>' +
+    (x.days ? '<div class="wide"><dt>' + e(t.col.days) + '</dt><dd>' + days + '<span class="vals">' + e(t.dayTip) + '</span></dd></div>' : '') +
     (roles ? '<div class="wide"><dt>' + e(t.col.roles) + '</dt><dd>' + roles + '</dd></div>' : '') +
     '</dl></td></tr>';
 }
@@ -223,6 +313,7 @@ export function loadHeroData(root) {
     buildIndex: maybe('public/builds/index.json'),
     build: (id) => maybe(`public/builds/${id}.json`),
     lanes: (id) => maybe(`public/builds/lanes/${id}.json`),
+    daily: maybe('public/data/daily.json'),
     ru: parseRuNames(readFileSync(path.join(root, 'src/i18n/heroNamesRu.ts'), 'utf8')),
     enAliases: parseEnAliases(readFileSync(path.join(root, 'src/i18n/heroAliasesEn.ts'), 'utf8')),
   });
@@ -418,7 +509,9 @@ const rowLabels = (lang) => ({
   few: FEW_TEXT[lang].few,
   fewTip: FEW_TEXT[lang].tip,
   more: lang === 'ru' ? 'Подробнее' : 'Details',
+  dayTip: lang === 'ru' ? 'Винрейт по дням за 30 дней (все позиции) и изменение за неделю: последние 7 дней против 7 до них.' : 'Win rate by day over 30 days (all positions) and the change this week: the last 7 days against the 7 before.',
   spark: sparkSvg,
+  daySpark,
 });
 
 /** The sample-size mark: fewer than 2 000 matches behind a number. */
@@ -441,15 +534,24 @@ const COPY = {
     skillLead: 'Their win rate grows from Herald–Guardian to Divine–Immortal: they reward practice and coordination.',
     stomp: 'Strongest in low ranks',
     stompLead: 'They win most in Herald–Guardian and lose ground as the rank goes up: simple to play well, easy to punish later.',
+    weekUp: 'Up this week',
+    weekUpLead: 'The biggest win rate gains over the last 7 days against the 7 before, all ranks.',
+    weekDown: 'Down this week',
+    weekDownLead: 'The biggest win rate drops over the last 7 days against the 7 before, all ranks.',
+    patchTitle: (p) => `Winners and losers of patch ${p}`,
+    patchLead: (p, n) => `How each hero's win rate changed after ${p} came out: the days since the release against the ${n} days before it, ranked matches of all ranks.`,
+    patchUp: 'Winners',
+    patchDown: 'Losers',
     sleeper: 'Underrated: winning, rarely picked',
     sleeperLead: 'A high win rate, picked in fewer than one match in twenty-five.',
     how: 'How to read the table',
-    tableNote: 'Tap a column header to sort. By rank: win rate in Herald, Crusader, Legend and Divine brackets (four dots, the dashed line is 50%) and the change from first to last in percentage points. “Few data”: under 2,000 matches.',
+    tableNote: 'Tap a column header to sort. By rank: win rate in Herald, Crusader, Legend and Divine brackets (four dots, the dashed line is 50%) and the change from first to last in percentage points. 30 days: the win rate by day and the change over the last week. “Few data”: under 2,000 matches.',
     howText: [
       'Tier ranks the heroes in the chosen view by win rate, corrected for sample size (a hero with few games is pulled toward 50%): S is the top 10%, then A 20%, B 35%, C 20% and D the rest.',
       'Pick rate is the share of matches with the hero (in the chosen role). A role lists only heroes that really play it — 8% of their games or more.',
       'By rank: the hero\'s win rate in Herald–Guardian, Crusader–Archon, Legend–Ancient and Divine–Immortal (four dots; the dashed line is 50%), and the difference between the first and the last in percentage points (pp).',
       'A number marked “few data” rests on fewer than 2,000 matches and can still move noticeably.',
+      '30 days: the hero\'s win rate by day (each point over 3 days, the dashed line is the hero\'s own average) and the change this week — the last 7 complete days against the 7 before, in points. It comes from ranked matches by day, a different sample from the table, so it shows how a hero moves, not its level.',
     ],
     source: (n, d, days) => `Source: ${n} ranked and unranked public matches of patch ${d}, the last ${days} days. Rebuilt every day.`,
     faq: 'Questions',
@@ -471,15 +573,24 @@ const COPY = {
     skillLead: 'Их винрейт растёт от Рекрута–Стража к Божеству–Титану: они вознаграждают опыт и игру командой.',
     stomp: 'Сильнее всего на низких рангах',
     stompLead: 'Больше всего побеждают на Рекруте–Страже и сдают с ростом ранга: в них легко играть, но выше их легко наказать.',
+    weekUp: 'За неделю выросли',
+    weekUpLead: 'Сильнее всего прибавили в винрейте: последние 7 дней против 7 до них, все ранги.',
+    weekDown: 'За неделю упали',
+    weekDownLead: 'Сильнее всего потеряли в винрейте: последние 7 дней против 7 до них, все ранги.',
+    patchTitle: (p) => `Победители и проигравшие патча ${p}`,
+    patchLead: (p, n) => `Как изменился винрейт героев после выхода ${p}: дни после релиза против ${n} ${n === 1 ? 'дня' : 'дней'} до него, рейтинговые матчи всех рангов.`,
+    patchUp: 'Победители',
+    patchDown: 'Проигравшие',
     sleeper: 'Недооценённые: побеждают, но их редко берут',
     sleeperLead: 'Высокий винрейт, а пикают реже чем в одном матче из двадцати пяти.',
     how: 'Как читать таблицу',
-    tableNote: 'Нажми на заголовок колонки, чтобы отсортировать. По рангам — винрейт на Рекруте, Рыцаре, Легенде и Божестве (четыре точки, пунктир — 50%) и разница между первым и последним в процентных пунктах. «Мало данных» — меньше 2 000 матчей.',
+    tableNote: 'Нажми на заголовок колонки, чтобы отсортировать. По рангам — винрейт на Рекруте, Рыцаре, Легенде и Божестве (четыре точки, пунктир — 50%) и разница между первым и последним в процентных пунктах. 30 дней — винрейт по дням и изменение за последнюю неделю. «Мало данных» — меньше 2 000 матчей.',
     howText: [
       'Тир — место героя в выбранном срезе по винрейту с поправкой на объём выборки (герой с малым числом игр тянется к 50%): S — лучшие 10%, затем A 20%, B 35%, C 20% и D остальные.',
       'Пикрейт — доля матчей с этим героем (в выбранной роли). В роли показаны только герои, которые реально на ней играют — от 8% их игр.',
       'По рангам — винрейт героя на Рекруте–Страже, Рыцаре–Герое, Легенде–Властелине и Божестве–Титане (четыре точки, пунктир — 50%) и разница между первым и последним в процентных пунктах (п.п.).',
       'Число с пометкой «мало данных» опирается меньше чем на 2 000 матчей и ещё может заметно сдвинуться.',
+      '30 дней — винрейт героя по дням (каждая точка за 3 дня, пунктир — собственное среднее героя) и изменение за неделю: последние 7 полных дней против 7 до них, в процентных пунктах. Это рейтинговые матчи по дням — другая выборка, чем в таблице, поэтому она показывает, куда движется герой, а не его уровень.',
     ],
     source: (n, d, days) => `Источник: ${n} рейтинговых и обычных публичных матчей патча ${d} за последние ${days} дней. Пересчитывается каждый день.`,
     faq: 'Вопросы',
@@ -768,6 +879,12 @@ export function renderHeroesIndex(model, lang) {
   const labels = rowLabels(lang);
   const heroLite = (h) => ({ id: h.id, n: heroName(h, lang), a: h.search, s: pageUrl(heroPath(h), lang), k: h.key, p: model.mainPositions(h.id) });
   const lite = new Map(model.heroes.map((h) => [h.id, heroLite(h)]));
+  // win rates by day: the "30 days" column for every rank, the week's and the patch's lists for all ranks
+  const daily = model.raw.daily && model.raw.daily.days?.length >= 14 ? model.raw.daily : null;
+  const release = model.raw.meta.matchupWindow?.patch?.releasedUtc;
+  const since = release ? Date.parse(release) / 1000 : null;
+  const TD = daily ? Object.fromEntries(RANKS.map((r) => [r, dayTrends(daily, r, since)])) : null;
+  withDays(rows, TD && TD.ALL);
   const body = rows.map((x, i) => rowHtml(x, i, lite.get(x.id), labels)).join('');
   const days = model.raw.meta.matchupWindow?.effectiveDays ? Math.round(model.raw.meta.matchupWindow.effectiveDays) : 30;
 
@@ -777,6 +894,18 @@ export function renderHeroesIndex(model, lang) {
   const up = withTrend.slice().sort((a, b) => b.trend - a.trend).filter((x) => x.trend >= TREND).slice(0, 6);
   const down = withTrend.slice().sort((a, b) => a.trend - b.trend).filter((x) => x.trend <= -TREND).slice(0, 6);
   const sleepers = rows.filter((x) => x.pick < 4 && x.wr >= 51).slice(0, 6);
+  // half a point is well beyond the noise of a hero with 20 000+ matches; rarer heroes stay out of the lists
+  const weekly = rows.filter((x) => x.week != null && x.g >= 20000);
+  const weekUp = weekly.slice().sort((a, b) => b.week - a.week).filter((x) => x.week >= 0.5).slice(0, 6);
+  const weekDown = weekly.slice().sort((a, b) => a.week - b.week).filter((x) => x.week <= -0.5).slice(0, 6);
+  const weekNote = (x) => `${signed(lang, x.week)} ${lang === 'ru' ? 'п.п. за неделю' : 'pp this week'}`;
+  // the patch's winners and losers: while the patch is young (a month), against the week before it
+  const age = patchAge(model);
+  const shift = daily && daily.patch && daily.patch.name === patch && age != null && age <= 30 ? patchShift(daily, 'ALL') : null;
+  const shifted = shift ? Object.entries(shift).map(([id, v]) => ({ id: Number(id), ...v })).filter((x) => model.byId.has(x.id)) : [];
+  const patchUp = shifted.slice().sort((a, b) => b.delta - a.delta).filter((x) => x.delta >= 1).slice(0, 6);
+  const patchDown = shifted.slice().sort((a, b) => a.delta - b.delta).filter((x) => x.delta <= -1).slice(0, 6);
+  const shiftNote = (x) => `${signed(lang, x.delta)} ${lang === 'ru' ? 'п.п.' : 'pp'}`;
   const pctNote = (x) => `${fmt(lang, x.wr)}%`;
   const trendNote = (x) => `${signed(lang, x.trend)} ${lang === 'ru' ? 'п.п.' : 'pp'}`;
 
@@ -787,7 +916,7 @@ export function renderHeroesIndex(model, lang) {
 </div>`;
   const th = (k, label, cls = '') => `<th${cls ? ` class="${cls}"` : ''}><button type="button" data-sort="${k}">${esc(label)}</button></th>`;
   const table = `<div class="tablewrap"><table class="meta" id="meta">
-<thead><tr><th class="n">#</th>${th('name', t.col.hero, 'hero')}${th('score', t.col.tier).replace('<th>', '<th aria-sort="descending">')}${th('wr', t.col.wr, 'num')}${th('pick', t.col.pick, 'num opt-m')}${th('g', t.col.games, 'num opt')}${th('trend', `${t.col.curve}, ${labels.pp}`, 'curve opt-m')}<th class="opt">${esc(t.col.roles)}</th><th class="exp"><span class="sr">${esc(labels.more)}</span></th></tr></thead>
+<thead><tr><th class="n">#</th>${th('name', t.col.hero, 'hero')}${th('score', t.col.tier).replace('<th>', '<th aria-sort="descending">')}${th('wr', t.col.wr, 'num')}${th('pick', t.col.pick, 'num opt-m')}${th('g', t.col.games, 'num opt')}${th('trend', `${t.col.curve}, ${labels.pp}`, 'curve opt-m')}${daily ? th('week', `${t.col.days}, ${labels.pp}`, 'curve days opt-m') : '<th class="curve days opt-m"></th>'}<th class="opt">${esc(t.col.roles)}</th><th class="exp"><span class="sr">${esc(labels.more)}</span></th></tr></thead>
 <tbody>${body}</tbody></table><p class="empty" hidden>${esc(t.none)}</p></div>
 <p class="tablenote">${esc(c.tableNote)} <a href="${pageUrl('methodology', lang)}#tiers">${esc(lang === 'ru' ? 'Методология' : 'Methodology')} →</a></p>`;
 
@@ -819,6 +948,9 @@ ${table}
 <section><h2>${esc(c.best)}</h2><p>${esc(c.bestLead)}</p>
 <div class="roles5">${perRole.map(({ p, top }) => `<div class="rolecol"><h3><a href="?pos=${p}" data-pos="${p}">${esc(t.pos[p])}</a></h3>${top.map((x) => heroCard(model, lang, x.id, `${tierBadge(x.tier)} ${pctNote(x)}`)).join('')}</div>`).join('')}</div>
 </section>
+${patchUp.length || patchDown.length ? `<section class="patchshift"><h2>${esc(c.patchTitle(patch))}</h2><p>${esc(c.patchLead(patch, daily.patch.preDays.length))}</p>${patchUp.length ? `<h3>${esc(c.patchUp)}</h3><div class="hgrid">${patchUp.map((x) => heroCard(model, lang, x.id, shiftNote(x))).join('')}</div>` : ''}${patchDown.length ? `<h3>${esc(c.patchDown)}</h3><div class="hgrid">${patchDown.map((x) => heroCard(model, lang, x.id, shiftNote(x))).join('')}</div>` : ''}</section>` : ''}
+${section(c.weekUp, c.weekUpLead, weekUp.map((x) => heroCard(model, lang, x.id, weekNote(x))))}
+${section(c.weekDown, c.weekDownLead, weekDown.map((x) => heroCard(model, lang, x.id, weekNote(x))))}
 ${section(c.skill, c.skillLead, up.map((x) => heroCard(model, lang, x.id, trendNote(x))))}
 ${section(c.stomp, c.stompLead, down.map((x) => heroCard(model, lang, x.id, trendNote(x))))}
 ${section(c.sleeper, c.sleeperLead, sleepers.map((x) => heroCard(model, lang, x.id, `${pctNote(x)} · ${lang === 'ru' ? 'пик' : 'pick'} ${fmt(lang, x.pick)}%`)))}
@@ -827,18 +959,21 @@ ${section(c.sleeper, c.sleeperLead, sleepers.map((x) => heroCard(model, lang, x.
 <div class="cta"><p>${esc(c.cta)}</p><a class="btn" href="${esc(appLink('/', lang))}">${esc(c.ctaBtn)}</a></div>
 </main>`;
 
-  const data = { stats: model.raw.roles, ids: model.ids, heroes: [...lite.values()] };
+  const data = { stats: model.raw.roles, ids: model.ids, heroes: [...lite.values()], days: TD };
   const script = `<script type="application/json" id="meta-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>
 <script>
 ${metaRows.toString()}
 ${sparkSvg.toString()}
 ${rowHtml.toString()}
+${withDays.toString()}
+${daySpark.toString()}
 ${myMeta.toString()}
 ${plural.toString()}
 (function () {
   var D = JSON.parse(document.getElementById('meta-data').textContent);
   var L = ${JSON.stringify({ ...labels, spark: undefined })};
-  L.spark = sparkSvg;
+  L.spark = sparkSvg; L.daySpark = daySpark;
+  var TD = D.days;
   var H = {}; D.heroes.forEach(function (h) { H[h.id] = h; });
   var RP = ${JSON.stringify(RANK_PARAM)}; var PR = {}; for (var k in RP) PR[RP[k]] = k;
   var q = new URLSearchParams(location.search);
@@ -847,7 +982,7 @@ ${plural.toString()}
   var ME = null; // the player of "The meta for you": { g: { heroId: { g, w } }, only }
   function norm(s) { return s.toLowerCase().replace(/ё/g, 'е').replace(/['’\\s.-]+/g, ''); }
   function draw() {
-    var rows = metaRows(D.stats, D.ids, st.rank, st.pos);
+    var rows = withDays(metaRows(D.stats, D.ids, st.rank, st.pos), TD && TD[st.rank]);
     var key = st.sort;
     rows.sort(function (a, b) { return key === 'name' ? st.dir * -1 * H[a.id].n.localeCompare(H[b.id].n) : st.dir * ((a[key] == null ? -99 : a[key]) - (b[key] == null ? -99 : b[key])); });
     var t = norm(st.text);

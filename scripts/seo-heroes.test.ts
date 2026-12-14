@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs script
-import { heroSlug, heroSlugs, loadHeroData, metaRows, pairPages, pairPath, pairSlugs, parseRuNames, positionPages, positionSlugs, renderHeroesIndex, renderHeroPage, renderPairPage, renderPositionPage, rowHtml, myMeta } from './seo/heroes.mjs';
+import { heroSlug, heroSlugs, loadHeroData, metaRows, pairPages, pairPath, pairSlugs, parseRuNames, positionPages, positionSlugs, renderHeroesIndex, renderHeroPage, renderPairPage, renderPositionPage, rowHtml, myMeta, dayTrends, patchShift, daySpark } from './seo/heroes.mjs';
 // @ts-expect-error a plain .mjs script
 import { sitemap } from './seo/render.mjs';
 // @ts-expect-error a plain .mjs script
@@ -240,6 +240,56 @@ describe('the public pages header', () => {
       const scripts = [...page.matchAll(/<script(?![^>]*(?:src=|application\/))[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
       expect(scripts.length).toBeGreaterThan(1);
       for (const s of scripts) expect(() => new Function(s)).not.toThrow();
+    }
+  });
+});
+
+describe('win rates by day', () => {
+  const DAY = 86400, D0 = Date.parse('2026-11-01T00:00:00Z') / 1000;
+  // one hero: 1 000 games a day at 50% for 14 days, then 55% for 7 days; a patch on day 7
+  const wins = (i: number) => (i < 14 ? 500 : 550);
+  const days = Array.from({ length: 21 }, (_, i) => D0 + i * DAY);
+  const table = { 1: days.map((_, i) => [1000, wins(i)]) };
+  const daily = {
+    days,
+    brackets: { HERALD_GUARDIAN: table, CRUSADER_ARCHON: table, LEGEND_ANCIENT: table, DIVINE_IMMORTAL: table },
+    patch: { name: '7.99', releasedUtc: new Date((D0 + 6 * DAY + 3600) * 1000).toISOString(), preDays: [], pre: { HERALD_GUARDIAN: { 1: [5000, 2400] }, CRUSADER_ARCHON: { 1: [5000, 2400] }, LEGEND_ANCIENT: { 1: [5000, 2400] }, DIVINE_IMMORTAL: { 1: [5000, 2400] } } },
+  };
+
+  it('the week: the last 7 days against the 7 before, in points ×10; the line over 3 days', () => {
+    const t = dayTrends(daily, 'ALL')[1];
+    expect(t[0]).toBe(50);
+    expect(t.slice(1, 3)).toEqual([null, null]);
+    expect(t[3]).toBe(500);
+    expect(t.at(-1)).toBe(550);
+    expect(dayTrends(daily, 'LEGEND_ANCIENT')[1][0]).toBe(50);
+  });
+
+  it('starts the line after the patch day; under two weeks there is no week', () => {
+    expect(dayTrends(daily, 'ALL', D0 + 6 * DAY + 3600)[1]).toHaveLength(1 + 14);
+    const t = dayTrends(daily, 'ALL', D0 + 8 * DAY + 3600)[1];
+    expect(t).toHaveLength(1 + 12);
+    expect(t[0]).toBeNull();
+  });
+
+  it('the patch shift: the days after the release against the baseline', () => {
+    const s = patchShift(daily, 'ALL');
+    // after: days 7..20 = 7 days at 50% and 7 at 55% → 52.5%; before 48%
+    expect(s[1].delta).toBeCloseTo(4.5, 5);
+    expect(patchShift({ ...daily, patch: null })).toBeNull();
+  });
+
+  it('draws the line and a dash without enough days', () => {
+    expect(daySpark([50, 51, 50.5, 52, 53], 1.2)).toContain('class="spark days up"');
+    expect(daySpark([50, null], null)).toContain('—');
+  });
+
+  it('the meta page has the 30-day column, the week and the patch lists', () => {
+    const ru = renderHeroesIndex(model, 'ru');
+    expect(ru).toContain('data-sort="week"');
+    if (model.raw.daily) {
+      expect(ru).toContain('class="spark days');
+      expect(ru).toContain('"days":{');
     }
   });
 });

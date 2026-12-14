@@ -44,7 +44,7 @@ export const DATASET_FILES = [
  * the OpenDota fallback has no rank split and publishes without them (the UI
  * then hides the rank selector).
  */
-export const OPTIONAL_DATASET_FILES = ['matchups-by-bracket.json', 'synergy.json', 'synergy-by-bracket.json', 'role-stats.json'];
+export const OPTIONAL_DATASET_FILES = ['matchups-by-bracket.json', 'synergy.json', 'synergy-by-bracket.json', 'role-stats.json', 'daily.json'];
 const ALLOWED_FILES = [...DATASET_FILES, ...OPTIONAL_DATASET_FILES];
 
 /**
@@ -176,6 +176,17 @@ export async function verifyStagedDataset(stagedDir, { heroCount, requireComplet
       const tableIds = Object.keys(table ?? {}).map(Number);
       if (tableIds.length !== heroes.length || tableIds.some((id) => !ids.has(id))) {
         throw new Error(`staged role-stats.json ${bracket} does not cover exactly the ${heroes.length} heroes`);
+      }
+    }
+  }
+  // Win rates by day: every rank table covers exactly the roster, one cell per day.
+  if (present.has('daily.json')) {
+    const daily = await readOptional('daily.json');
+    if (!daily || !Array.isArray(daily.days) || !daily.brackets) throw new Error('staged daily.json has no days or rank tables');
+    for (const [bracket, table] of Object.entries(daily.brackets)) {
+      const tableIds = Object.keys(table ?? {}).map(Number);
+      if (tableIds.length !== heroes.length || tableIds.some((id) => !ids.has(id)) || Object.values(table).some((row) => !Array.isArray(row) || row.length !== daily.days.length)) {
+        throw new Error(`staged daily.json ${bracket} does not cover exactly the ${heroes.length} heroes × ${daily.days.length} days`);
       }
     }
   }

@@ -36,6 +36,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getCompleteWeeklyBuckets, getRollingWindow, BUCKET_SEC, ROLLING_DAYS } from './stratz/buckets.mjs';
 import { fetchPositionsFromStratz, validatePositionData } from './stratz/positions.mjs';
 import { fetchRoleStatsFromStratz, finalizeRoleStats, validateRoleStats } from './stratz/role-stats.mjs';
+import { fetchDailyFromStratz, finalizeDaily, validateDaily } from './stratz/daily.mjs';
 import { POSITION_ELIGIBILITY } from './stratz/eligibility.mjs';
 import { fetchOpenDotaMetadata, validateHeroMetadata } from './opendota/metadata.mjs';
 import { publishDatasetAtomically } from './dataset-publish.mjs';
@@ -720,7 +721,7 @@ export function upstreamOutageVerdict(publishedAtIso, now = new Date(), maxAgeDa
 
 export const PUBLISHED_FILES = Object.freeze([
   'heroes.json', 'matchups.json', 'positions.json', 'meta.json', 'matchups-by-bracket.json',
-  'synergy.json', 'synergy-by-bracket.json', 'role-stats.json',
+  'synergy.json', 'synergy-by-bracket.json', 'role-stats.json', 'daily.json',
 ]);
 
 /** Rank brackets offered in the UI, each published as its own matchup table. */
@@ -802,6 +803,10 @@ export async function buildDataset({
   fetchPositions = fetchPositionsFromStratz,
   // Optional layer (per-position win rates by rank); null = skipped.
   fetchRoleStats = null,
+  // Optional layer (hero win rates by day); null = skipped.
+  fetchDaily = null,
+  /** Last published daily.json (keeps the patch baseline while the patch is the same). */
+  loadPreviousDaily = null,
   /** Last published synergy (fallback when STRATZ's same-team data is degraded). */
   loadPreviousSynergy = null,
   now = new Date(),
@@ -952,6 +957,20 @@ export async function buildDataset({
     }
   }
 
+  // Hero win rates by day ("30 days", "this week", the patch's winners). Optional like role stats.
+  let daily = null;
+  if (fetchDaily) {
+    try {
+      const patch = windowInfo.patch?.name ? { name: windowInfo.patch.name, releasedUtc: windowInfo.patch.releasedUtc } : null;
+      daily = finalizeDaily(await fetchDaily(heroIds, { log }), heroes, { now, patch, previous: loadPreviousDaily ? loadPreviousDaily() : null });
+      validateDaily(daily, heroes);
+      log(`    Daily win rates passed (${daily.days.length} days${daily.patch ? `, patch ${daily.patch.name} baseline of ${daily.patch.preDays.length} days` : ''})`);
+    } catch (e) {
+      daily = null;
+      log(`    WARNING: daily win rates skipped: ${e.message}`);
+    }
+  }
+
   const totalPairGames = Object.values(matchups).reduce(
     (s, rows) => s + rows.reduce((x, r) => x + r.games_played, 0),
     0,
@@ -997,6 +1016,14 @@ export async function buildDataset({
           format: '{ ALL | <bracket>: { heroId: [[games, wins] for positions 1..5] } }, ALL = sum of the brackets',
         }
       : null,
+    daily: daily
+      ? {
+          file: 'daily.json',
+          days: daily.days.length,
+          population: daily.population,
+          use: 'changes only (percentage points between periods): its population differs from role-stats.json',
+        }
+      : null,
     brackets: {
       file: 'matchups-by-bracket.json',
       ids: BRACKETS,
@@ -1040,11 +1067,11 @@ export async function buildDataset({
     },
   };
 
-  return { heroes, matchups, matchupsByBracket, synergy, synergyByBracket, roleStats, positions, meta, validationResult, positionInfo };
+  return { heroes, matchups, matchupsByBracket, synergy, synergyByBracket, roleStats, daily, positions, meta, validationResult, positionInfo };
 }
 
 /** The atomic publish payload: exactly PUBLISHED_FILES, nothing else. */
-export function buildPublishPayload({ heroes, matchups, positions, meta, matchupsByBracket, synergy = null, synergyByBracket = null, roleStats = null }) {
+export function buildPublishPayload({ heroes, matchups, positions, meta, matchupsByBracket, synergy = null, synergyByBracket = null, roleStats = null, daily = null }) {
   const payload = {
     'heroes.json': heroes,
     'matchups.json': matchups,
@@ -1058,6 +1085,7 @@ export function buildPublishPayload({ heroes, matchups, positions, meta, matchup
     payload['synergy-by-bracket.json'] = synergyByBracket;
   }
   if (roleStats) payload['role-stats.json'] = roleStats;
+  if (daily) payload['daily.json'] = daily;
   for (const [name, value] of Object.entries(payload)) {
     if (value === undefined || value === null) throw new Error(`Refusing to publish: ${name} is missing`);
   }
@@ -1077,6 +1105,10 @@ async function main() {
       fetchPositionsFromStratz(heroIds, windowInfo, { ...opts, token }),
     fetchRoleStats: (heroIds, windowInfo, opts) =>
       fetchRoleStatsFromStratz(heroIds, windowInfo, { ...opts, token }),
+    fetchDaily: (heroIds, opts) => fetchDailyFromStratz(heroIds, { ...opts, token }),
+    loadPreviousDaily: () => {
+      try { return JSON.parse(readFileSync(path.join(DATA_DIR, 'daily.json'), 'utf8')); } catch { return null; }
+    },
     loadPreviousSynergy: () => {
       try {
         const read = (f) => JSON.parse(readFileSync(path.join(DATA_DIR, f), 'utf8'));
