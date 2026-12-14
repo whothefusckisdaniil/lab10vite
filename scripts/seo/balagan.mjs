@@ -160,13 +160,16 @@ function statsHtml(r, lang) {
   return `<ul class="bz-stats">${r.stats.map((s) => `<li>${esc(s.v)} ${esc(clean(lang === 'ru' ? s.ru : s.en))}</li>`).join('')}</ul>`;
 }
 
+/** "item_pelt_of_the_old_wolf" → "Pelt of the Old Wolf": a recipe part the item list has no name for. */
+const keyName = (k) => k.replace(/^item_/, '').split('_').map((w, i) => (i && /^(of|the|and|a)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+
 function recipeHtml(m, key, lang) {
   const r = m.data.antiques[key];
   if (!r.variants.length) return '';
   const part = (c) => {
     const it = m.data.items[c] ?? m.data.antiques[c];
     const icon = m.data.antiques[c] ? relicIcon(m, c, 24) : itemIcon(it, 24);
-    return `<span class="part">${icon}<span>${esc(it?.name ?? c)}</span></span>`;
+    return `<span class="part">${icon}<span>${esc(/^[a-z0-9_]+$/.test(it?.name ?? '_') ? keyName(c) : it.name)}</span></span>`;
   };
   const fee = r.fee ? `<span class="plus">+</span><span class="fee">${esc(num(r.fee, lang))} ${esc(T[lang].gold)}</span>` : '';
   const or = lang === 'ru' ? 'или' : 'or';
@@ -217,12 +220,11 @@ function augTable(m, a, lang) {
   return `<div class="bz-augwrap"><table class="bz-aug"><caption>${abilIcon(m, a, 24)}${esc(ab.name)}</caption><thead><tr><th scope="col">${lang === 'ru' ? 'Что усиливает' : 'Bonus'}</th>${R.map((r, i) => `<th scope="col" class="r${i}">${esc(r)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(m.label(row, lang))}</td>${row.by.map((v, i) => `<td class="r${i}">${esc(augValue(row, v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-/** The biggest augment rows of an ability, for a build card: extra levels first, then the rest by its legendary bonus. */
-function topAugments(m, a, n = 3) {
-  const rows = [...(m.data.augments[a] ?? [])];
-  const score = (r) => (r.k === 'additional_levels' ? 1e9 : r.k.startsWith('ability') ? -1 : 0);
-  return rows.sort((x, y) => score(y) - score(x)).slice(0, n);
-}
+/** The build switcher: one panel at a time, the choice kept in the URL's #b-<ability>. Without JS every panel shows. */
+const PICK_JS = `<script>(function(){var bs=[].slice.call(document.querySelectorAll('.bz-pick [role=tab]'));if(!bs.length)return;document.documentElement.classList.add('bz-js');
+function show(id,push){var ok=false;bs.forEach(function(b){var on=b.getAttribute('aria-controls')===id;if(on)ok=true;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1;document.getElementById(b.getAttribute('aria-controls')).hidden=!on;});if(ok&&push)history.replaceState(null,'','#'+id);return ok;}
+bs.forEach(function(b,i){b.addEventListener('click',function(){show(b.getAttribute('aria-controls'),true);});b.addEventListener('keydown',function(e){var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();var n=bs[(i+d+bs.length)%bs.length];n.focus();n.click();});});
+var h=location.hash.slice(1);if(!(h&&h.indexOf('b-')===0&&show(h)))show(bs[0].getAttribute('aria-controls'));})();</script>`;
 
 const tabs = (lang, current) => `<nav class="bz-tabs" aria-label="${esc(T[lang].mode)}">${[BALAGAN, ...SUBS].map((s) => { const slug = s === BALAGAN ? BALAGAN : `${BALAGAN}/${s}`; return `<a href="${pageUrl(slug, lang)}"${s === current ? ' aria-current="page"' : ''}>${esc(T[lang].tabs[s])}</a>`; }).join('')}</nav>`;
 
@@ -325,17 +327,32 @@ export function renderBalaganHero(m, key, lang) {
     ? `Что брать за ${h.name} в «Балагане безумия»: сувениры под ${abilNames.slice(0, 3).join(', ')}, ${relics.length} реликвий с рецептами (${relics.slice(0, 3).map((r) => D.antiques[r].name).join(', ')}…), предметы из лавки и примочки. ${h.free ? 'Герой бесплатный.' : `Открывается за ${h.cost} шестерёнок.`}`
     : `What to take on ${h.name} in Midway of Madness: souvenirs for ${abilNames.slice(0, 3).join(', ')}, ${relics.length} antiques with recipes (${relics.slice(0, 3).map((r) => D.antiques[r].name).join(', ')}…), shop items and augments. ${h.free ? 'The hero is free.' : `Unlocked for ${h.cost} Cogs.`}`;
 
-  const builds = withSouv.map((a) => {
+  const R = t.rarity;
+  const step = (n, label) => `<div class="bz-step"><i>${n}</i>${esc(label)}</div>`;
+  const panels = withSouv.map((a) => {
     const ab = D.abilities[a];
-    const souv = h.byAbility[a];
-    const aug = topAugments(m, a);
-    return `<article class="bz-build" id="b-${esc(a)}"><header>${abilIcon(m, a, 48)}<div><small>${esc(ru ? 'Сборка через' : 'Build around')}</small><b>${esc(ab.name)}</b></div></header>
-${souv.map((s) => `<div class="souv"><div class="sn">${souvIcon(m, s, 32)}<div><b>${esc(D.souvenirs[s].name)}</b><small>${esc(ru ? 'сувенир' : 'souvenir')}${D.souvenirs[s].cost ? ` · ${esc(num(D.souvenirs[s].cost, lang))} ${esc(t.gold)}` : ''}</small></div></div><div class="eff">${blocksHtml(m.text(s, lang), lang)}</div></div>`).join('')}
-${aug.length ? `<div><div class="bz-src" style="margin-bottom:4px">${esc(ru ? 'Примочки на способность, легендарная редкость:' : 'Augments for the ability, Legendary:')}</div><ul>${aug.map((r) => `<li><span>${esc(m.label(r, lang))}</span><b>${esc(augValue(r, r.by[3]))}</b></li>`).join('')}</ul></div>` : ''}
-</article>`;
+    const rows = D.augments[a] ?? [];
+    const souv = h.byAbility[a].map((s) => `<div class="bz-souv">${souvIcon(m, s, 48)}<div><b>${esc(D.souvenirs[s].name)}</b>${D.souvenirs[s].cost ? `<small class="gold">${esc(num(D.souvenirs[s].cost, lang))} ${esc(t.gold)}</small>` : ''}${blocksHtml(m.text(s, lang), lang)}</div></div>`).join('');
+    const augs = rows.length
+      ? `<table class="bz-aug mini"><thead><tr><th scope="col">${esc(ru ? 'Что усиливает' : 'Bonus')}</th>${R.map((r, j) => `<th scope="col" class="r${j}">${esc(r)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(m.label(row, lang))}</td>${row.by.map((v, j) => `<td class="r${j}">${esc(augValue(row, v))}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+      : `<p class="dim">${esc(ru ? 'Примочек на эту способность нет.' : 'No augments for this ability.')}</p>`;
+    return `<section class="bz-panel" id="b-${esc(a)}" role="tabpanel" aria-labelledby="t-${esc(a)}">
+<h3 class="bz-ptitle">${abilIcon(m, a, 40)}<span><small>${esc(ru ? 'Сборка через' : 'Build around')}</small>${esc(ab.name)}</span></h3>
+<div class="bz-pgrid">
+<div class="bz-pcol">${step(1, ru ? `Качай первой: ${ab.name}` : `Max first: ${ab.name}`)}${step(2, ru ? 'Бери сувенир под неё' : 'Take its souvenir')}${souv}</div>
+<div class="bz-pcol">${step(3, ru ? 'Ставь примочки на эту способность' : 'Put augments on this ability')}<div class="bz-augwrap">${augs}</div></div>
+</div>
+</section>`;
   }).join('\n');
+  const picker = withSouv.length > 1 ? `<div class="bz-pick" role="tablist" aria-label="${esc(ru ? 'Сборки' : 'Builds')}">${withSouv.map((a, i) => `<button type="button" role="tab" id="t-${esc(a)}" aria-controls="b-${esc(a)}" aria-selected="${i ? 'false' : 'true'}">${abilIcon(m, a, 32)}<span>${esc(D.abilities[a].name)}</span></button>`).join('')}</div>` : '';
 
-  const shop = h.items.map((k) => { const it = D.items[k] ?? D.antiques[k]; return `<div>${D.antiques[k] ? relicIcon(m, k, 32) : itemIcon(it, 32)}<span>${esc(it?.name ?? k)}</span></div>`; }).join('');
+  const shopKeys = [...h.items].sort((x, y) => ((D.items[y] ?? D.antiques[y])?.cost ?? 0) - ((D.items[x] ?? D.antiques[x])?.cost ?? 0));
+  const shop = shopKeys.map((k) => { const it = D.items[k] ?? D.antiques[k]; return `<div class="bz-buy">${D.antiques[k] ? relicIcon(m, k, 40) : itemIcon(it, 40)}<span><b>${esc(it?.name ?? k)}</b>${it?.cost ? `<small class="gold">${esc(num(it.cost, lang))}</small>` : ''}</span></div>`; }).join('');
+  const relicTile = (k) => {
+    const r = D.antiques[k];
+    const tx = m.text(k, lang);
+    return `<article class="bz-relic" id="${esc(k.replace(/^item_(dc_)?/, 'r-'))}"><header>${relicIcon(m, k, 40)}<div><b>${esc(r.name)}</b>${r.cost ? `<small class="gold">${esc(num(r.cost, lang))} ${esc(t.gold)}</small>` : ''}</div></header>${statsHtml(r, lang)}${recipeHtml(m, k, lang)}${tx.blocks.length ? `<details><summary>${esc(ru ? 'Эффект' : 'Effect')}</summary>${blocksHtml(tx, lang)}</details>` : ''}</article>`;
+  };
   const augs = h.abilities.map((a) => augTable(m, a, lang)).filter(Boolean).join('\n');
   const others = m.list.filter((x) => x.key !== h.key).map((x) => `<a href="${heroHref(x, lang)}" title="${esc(heroName(x, lang))}"><img src="/heroes/icons/${esc(x.key)}.png" alt="${esc(heroName(x, lang))}" width="32" height="32" loading="lazy" decoding="async" /></a>`).join('');
   const unlock = h.free ? `<span class="bz-chip free">${esc(t.free)}</span>` : `<span class="bz-chip cogs">${esc(t.cogs(h.cost))}</span>`;
@@ -356,32 +373,35 @@ ${crumbsHtml(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]])}
 <img src="/heroes/${esc(h.key)}.webp" alt="${esc(h.name)}" width="256" height="144" fetchpriority="high" decoding="async" />
 <div>
 <p class="eyebrow">${esc(t.mode)}</p>
-<h1>${esc(ru ? `${heroFull(h, lang)}: что брать в Балагане безумия` : `${h.name}: what to take in Midway of Madness`)}</h1>
+<h1>${esc(ru ? `${heroFull(h, lang)} в Балагане безумия: сборка и что покупать` : `${h.name} in Midway of Madness: build and what to buy`)}</h1>
 <div class="bz-top">${unlock}${h.chapter2 ? `<span class="bz-chip new">${esc(t.ch2)}</span>` : ''}<span class="bz-chip">${esc(h.melee ? t.melee : t.ranged)}</span></div>
-<div class="bz-abils">${withSouv.map((a) => `<a href="#b-${esc(a)}">${abilIcon(m, a, 24)}${esc(D.abilities[a].name)}</a>`).join('')}</div>
+<nav class="bz-jump" aria-label="${esc(ru ? 'На странице' : 'On this page')}"><a href="#build">${esc(ru ? 'Сборка' : 'Build')}</a><a href="#buy">${esc(ru ? 'Что покупать' : 'What to buy')}</a><a href="#relics">${esc(ru ? 'Реликвии' : 'Antiques')}</a>${augs ? `<a href="#augments">${esc(ru ? 'Примочки' : 'Augments')}</a>` : ''}<a href="#souvenirs">${esc(ru ? 'Сувениры' : 'Souvenirs')}</a></nav>
 </div>
 </div>
 ${tabs(lang, BALAGAN)}
-<section>
-<h2>${esc(ru ? 'Сборки: сувенир под каждую способность' : 'Builds: a souvenir for each ability')}</h2>
-<p class="dim">${esc(ru ? 'Выбери способность, которую качаешь первой, и бери сувенир под неё — его предлагает Помятыш до начала забега и после боссов. Примочки на эту же способность усиливают сборку.' : 'Pick the ability you level first and take its souvenir — Crumpy offers souvenirs before the run and after the bosses. Augments for the same ability make the build.')}</p>
-<div class="bz-builds">${builds}</div>
+<section id="build" class="bz-buildsec">
+<h2>${esc(ru ? 'Сборка' : 'Build')}</h2>
+<p class="dim">${esc(withSouv.length > 1 ? (ru ? `У ${h.name} ${withSouv.length} ${withSouv.length < 5 ? 'сборки' : 'сборок'} — по способности, которую качают первой. Выбери свою:` : `${h.name} has ${withSouv.length} builds, one per ability you max first. Pick yours:`) : (ru ? 'Способность, которую качают первой, её сувенир и примочки:' : 'The ability to max first, its souvenir and augments:'))}</p>
+${picker}
+${panels}
 </section>
-<section>
-<h2>${esc(ru ? `Реликвии героя (${relics.length})` : `Antiques (${relics.length})`)}</h2>
-<p class="dim">${esc(ru ? 'Лавка предлагает только реликвии из набора героя. Их можно купить готовыми или собрать из обычных предметов по рецепту.' : 'The shop only offers antiques from the hero\'s set: buy one ready or build it from regular items.')}</p>
-<div class="bz-list">${relics.map((r) => relicCard(m, r, lang)).join('')}</div>
-</section>
-<section>
-<h2>${esc(ru ? `Другие сувениры ${h.name} (${ownOther.length})` : `Other ${h.name} souvenirs (${ownOther.length})`)}</h2>
-<div class="bz-list">${ownOther.map((s) => souvenirCard(m, s, lang)).join('')}</div>
-<details class="bz-more"><summary>${esc(ru ? `Общие сувениры (${h.flex.length})` : `Shared souvenirs (${h.flex.length})`)}</summary><div class="bz-list">${h.flex.map((s) => souvenirCard(m, s, lang)).join('')}</div></details>
-</section>
-<section>
-<h2>${esc(ru ? 'Предметы в лавке героя' : 'Items in the hero\'s shop')}</h2>
+<section id="buy">
+<h2>${esc(ru ? 'Что покупать' : 'What to buy')}</h2>
+<p class="dim">${esc(ru ? `Предметы, которые лавка предлагает ${h.name} в забеге, от дорогих к дешёвым. Цены — в золоте.` : `The items the shop offers ${h.name} during a run, most expensive first. Prices in gold.`)}</p>
 <div class="bz-shop">${shop}</div>
 </section>
-${augs ? `<section><h2>${esc(ru ? 'Примочки по способностям' : 'Augments by ability')}</h2><p class="dim">${esc(ru ? 'Сколько добавляет примочка каждой редкости. Чем выше редкость, тем реже она выпадает.' : 'What an augment of each rarity adds. The higher the rarity, the rarer it is.')}</p>${augs}</section>` : ''}
+<section id="relics">
+<h2>${esc(ru ? `Реликвии героя (${relics.length})` : `Antiques (${relics.length})`)}</h2>
+<p class="dim">${esc(ru ? 'Лавка предлагает только реликвии из набора героя: купи готовую или собери из предметов по рецепту — рецепт под каждой.' : 'The shop only offers antiques from the hero\'s set: buy one ready or build it from items — the recipe is under each.')}</p>
+<div class="bz-relics">${relics.map(relicTile).join('')}</div>
+</section>
+${augs ? `<section id="augments"><h2>${esc(ru ? 'Все примочки по способностям' : 'All augments by ability')}</h2><p class="dim">${esc(ru ? 'Сколько добавляет примочка каждой редкости. Чем выше редкость, тем реже она выпадает.' : 'What an augment of each rarity adds. The higher the rarity, the rarer it is.')}</p><details class="bz-more"><summary>${esc(ru ? 'Показать таблицы' : 'Show the tables')}</summary>${augs}</details></section>` : ''}
+<section id="souvenirs">
+<h2>${esc(ru ? `Другие сувениры ${h.name} (${ownOther.length})` : `Other ${h.name} souvenirs (${ownOther.length})`)}</h2>
+<p class="dim">${esc(ru ? 'Не привязаны к способности: их тоже предлагают в забеге.' : 'Not tied to an ability; they come up in a run too.')}</p>
+<details class="bz-more"><summary>${esc(ru ? 'Показать сувениры героя' : 'Show the hero\'s souvenirs')}</summary><div class="bz-list">${ownOther.map((s) => souvenirCard(m, s, lang)).join('')}</div></details>
+<details class="bz-more"><summary>${esc(ru ? `Общие сувениры (${h.flex.length})` : `Shared souvenirs (${h.flex.length})`)}</summary><div class="bz-list">${h.flex.map((s) => souvenirCard(m, s, lang)).join('')}</div></details>
+</section>
 <section>
 <h2>${esc(ru ? 'Прокачка перед матчем' : 'Before the match')}</h2>
 <p>${esc(ru ? '«Странный обмен» — общее для всех героев дерево улучшений за шестерёнки: 8 веток, 64 узла. Спланируй его в планировщике и сохрани ссылку.' : 'The Strange Exchange is one upgrade tree for every hero, bought with Cogs: 8 branches, 64 nodes. Plan it and keep the link.')}</p>
@@ -391,7 +411,7 @@ ${faqHtml(lang, faq)}
 <section><h2>${esc(ru ? 'Другие герои' : 'Other heroes')}</h2><div class="bz-others">${others}</div></section>
 <p class="bz-src">${esc(t.src(m.build))}</p>
 </main>`;
-  return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, image: `${SITE}/heroes/${h.key}.webp`, imageAlt: h.name, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]]), faqLd(faq)] });
+  return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script: PICK_JS, image: `${SITE}/heroes/${h.key}.webp`, imageAlt: h.name, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]]), faqLd(faq)] });
 }
 
 /* ------------------------------------------------------------------ */

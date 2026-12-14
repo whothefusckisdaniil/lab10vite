@@ -85,6 +85,13 @@ describe('the Midway of Madness pages', () => {
     expect(html).toContain('"@type":"FAQPage"');
     expect(html).toContain('<link rel="canonical" href="https://lastpick.pro/ru/balagan/legion-commander" />');
     expect(html).not.toMatch(/%[a-z_]+%|\{s:[a-z_]+\}|<font/i);
+    // one panel per build, switched by tabs; the shop's items under "what to buy"
+    expect(html.match(/role="tabpanel"/g)).toHaveLength(4);
+    expect(html.match(/role="tab"/g)).toHaveLength(4);
+    expect(html).toContain('id="buy"');
+    expect(html.match(/class="bz-buy"/g)).toHaveLength(13);
+    expect(html).toContain('Pelt of the Old Wolf');
+    expect(html).not.toMatch(/<span>[a-z0-9]+_[a-z0-9_]+<\/span>/);
   });
 
   it('render the planner, the catalogs and the guide', () => {
