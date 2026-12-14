@@ -110,6 +110,36 @@
       "statusCode": 301
     },
     {
+      "source": "/balagan/",
+      "destination": "/balagan",
+      "statusCode": 301
+    },
+    {
+      "source": "/ru/balagan/",
+      "destination": "/ru/balagan",
+      "statusCode": 301
+    },
+    {
+      "source": "/balagan/:slug/",
+      "destination": "/balagan/:slug",
+      "statusCode": 301
+    },
+    {
+      "source": "/ru/balagan/:slug/",
+      "destination": "/ru/balagan/:slug",
+      "statusCode": 301
+    },
+    {
+      "source": "/(midway-of-madness|dark-carnival)",
+      "destination": "/balagan",
+      "statusCode": 301
+    },
+    {
+      "source": "/ru/(midway-of-madness|dark-carnival|balagan-bezumiya)",
+      "destination": "/ru/balagan",
+      "statusCode": 301
+    },
+    {
       "source": "/(meta|tier-list|tierlist)",
       "destination": "/heroes",
       "statusCode": 301
@@ -196,6 +226,22 @@
     {
       "source": "/heroes",
       "destination": "/pages/en/heroes.html"
+    },
+    {
+      "source": "/ru/balagan",
+      "destination": "/pages/ru/balagan.html"
+    },
+    {
+      "source": "/balagan",
+      "destination": "/pages/en/balagan.html"
+    },
+    {
+      "source": "/ru/balagan/:slug",
+      "destination": "/pages/ru/balagan/:slug.html"
+    },
+    {
+      "source": "/balagan/:slug",
+      "destination": "/pages/en/balagan/:slug.html"
     },
     {
       "source": "/ru/heroes/:slug",

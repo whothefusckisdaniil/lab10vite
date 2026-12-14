@@ -10,9 +10,9 @@ export const SLUGS = ['features', 'counter-picks', 'match-analysis', 'player-com
 
 export const UI = {
   en: {
-    nav: { home: 'Home', methodology: 'Methodology', heroes: 'Dota 2 meta heroes', features: 'Features', 'counter-picks': 'Counter picks', 'match-analysis': 'Match analysis', 'player-comparison': 'Match player comparison', 'player-stats': 'Player stats' },
+    nav: { home: 'Home', methodology: 'Methodology', heroes: 'Dota 2 meta heroes', balagan: 'Midway of Madness guide', features: 'Features', 'counter-picks': 'Counter picks', 'match-analysis': 'Match analysis', 'player-comparison': 'Match player comparison', 'player-stats': 'Player stats' },
     /** The header's short labels (the full ones are in the text and the footer). */
-    short: { heroes: 'Heroes', features: 'Features', 'counter-picks': 'Counter picks', 'match-analysis': 'Match analysis', 'player-comparison': 'Players in a match', 'player-stats': 'Player stats' },
+    short: { heroes: 'Heroes', balagan: 'Midway of Madness', features: 'Features', 'counter-picks': 'Counter picks', 'match-analysis': 'Match analysis', 'player-comparison': 'Players in a match', 'player-stats': 'Player stats' },
     open: 'Open LastPick',
     openShort: 'Open',
     langSwitch: 'Русский',
@@ -25,8 +25,8 @@ export const UI = {
     about: 'About',
   },
   ru: {
-    nav: { home: 'Главная', methodology: 'Методология', heroes: 'Мета-герои Dota 2', features: 'Возможности', 'counter-picks': 'Контрпики', 'match-analysis': 'Анализ матча', 'player-comparison': 'Сравнение игроков матча', 'player-stats': 'Статистика игрока' },
-    short: { heroes: 'Герои', features: 'Возможности', 'counter-picks': 'Контрпики', 'match-analysis': 'Анализ матча', 'player-comparison': 'Игроки матча', 'player-stats': 'Статистика' },
+    nav: { home: 'Главная', methodology: 'Методология', heroes: 'Мета-герои Dota 2', balagan: 'Гайд: Балаган безумия', features: 'Возможности', 'counter-picks': 'Контрпики', 'match-analysis': 'Анализ матча', 'player-comparison': 'Сравнение игроков матча', 'player-stats': 'Статистика игрока' },
+    short: { heroes: 'Герои', balagan: 'Балаган безумия', features: 'Возможности', 'counter-picks': 'Контрпики', 'match-analysis': 'Анализ матча', 'player-comparison': 'Игроки матча', 'player-stats': 'Статистика' },
     open: 'Открыть LastPick',
     openShort: 'Открыть',
     langSwitch: 'English',

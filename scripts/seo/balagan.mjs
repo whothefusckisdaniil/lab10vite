@@ -1,0 +1,577 @@
+/**
+ * The Midway of Madness guide («Балаган безумия», Dota 2's Dark Carnival
+ * co-op mode): static pages from scripts/balagan/data.json (the game's own
+ * files, see scripts/balagan/import.mjs) and scripts/balagan/ru.json (our
+ * Russian text of souvenirs and relics; the game's English when a text has
+ * changed since it was translated).
+ *
+ *   /balagan               the heroes, what the mode is, where to start
+ *   /balagan/<hero>        what to take: souvenirs by ability, relics with
+ *                          recipes, shop items, augments
+ *   /balagan/upgrades      the «Странный обмен» tree, planned by tapping
+ *   /balagan/souvenirs     every souvenir, searchable, by hero
+ *   /balagan/relics        every hero relic (antique) and its recipes
+ *   /balagan/guide         the run, difficulties, terms
+ *
+ * No statistics: every number is the game's. The pages say so.
+ */
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { absUrl, esc, frame, pageUrl, SITE } from './render.mjs';
+import { heroSlug, parseRuNames } from './heroes.mjs';
+
+const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react';
+const CSS_HREF = (() => { try { return `/pages/balagan.css?v=${createHash('sha256').update(readFileSync(new URL('../../public/pages/balagan.css', import.meta.url))).digest('hex').slice(0, 10)}`; } catch { return '/pages/balagan.css'; } })();
+const HEAD = `<link rel="stylesheet" href="${CSS_HREF}" />`;
+export const BALAGAN = 'balagan';
+const SUBS = ['upgrades', 'souvenirs', 'relics', 'guide'];
+
+const T = {
+  ru: {
+    mode: 'Балаган безумия', event: 'Тёмный карнавал', act: 'Тёмный карнавал · Акт II «Вселенский хаос»',
+    tabs: { [BALAGAN]: 'Герои', upgrades: 'Прокачка', souvenirs: 'Сувениры', relics: 'Реликвии', guide: 'Как играть' },
+    free: 'Бесплатно', cogs: (n) => `${n} шестерёнок`, ch2: 'с главы 2',
+    melee: 'Ближний бой', ranged: 'Дальний бой', gold: 'золота',
+    rarity: ['Обычная', 'Необычная', 'Редкая', 'Легендарная'],
+    src: (b) => `Все названия, числа и рецепты — из файлов игры (версия клиента ${b}). Названия предметов и способностей — как в русском клиенте Dota 2, по-английски.`,
+    srcShort: (b) => `По файлам игры, версия клиента ${b}`,
+    untranslated: 'Текст игры (перевод обновляется)',
+    crumbs: 'LastPick',
+  },
+  en: {
+    mode: 'Midway of Madness', event: 'The Dark Carnival', act: 'The Dark Carnival · Act II “Cosmic Chaos”',
+    tabs: { [BALAGAN]: 'Heroes', upgrades: 'Upgrades', souvenirs: 'Souvenirs', relics: 'Antiques', guide: 'How to play' },
+    free: 'Free', cogs: (n) => `${n} Cogs`, ch2: 'from chapter 2',
+    melee: 'Melee', ranged: 'Ranged', gold: 'gold',
+    rarity: ['Common', 'Uncommon', 'Rare', 'Legendary'],
+    src: (b) => `Every name, number and recipe comes from the game files (client version ${b}).`,
+    srcShort: (b) => `From the game files, client version ${b}`,
+    untranslated: '',
+    crumbs: 'LastPick',
+  },
+};
+
+/* ------------------------------------------------------------------ */
+/* the model                                                          */
+/* ------------------------------------------------------------------ */
+
+export function loadBalagan(root) {
+  const read = (p) => readFileSync(path.join(root, p), 'utf8');
+  return makeBalagan({
+    data: JSON.parse(read('scripts/balagan/data.json')),
+    ru: JSON.parse(read('scripts/balagan/ru.json')),
+    heroes: JSON.parse(read('public/data/heroes.json')),
+    ruNames: parseRuNames(read('src/i18n/heroNamesRu.ts')),
+  });
+}
+
+export function makeBalagan({ data, ru, heroes, ruNames }) {
+  const byKey = new Map(heroes.map((h) => [h.key.replace(/^npc_dota_hero_/, ''), h]));
+  const list = data.heroes.map((h) => {
+    const base = byKey.get(h.key);
+    const name = base?.name ?? h.key;
+    return { ...h, name, ru: ruNames[h.key]?.ru ?? name, slug: heroSlug(name), melee: base?.attackType === 'Melee', attr: base?.primaryAttr ?? null };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+  const hero = new Map(list.map((h) => [h.key, h]));
+  // which heroes can be offered each souvenir and relic
+  const souvOf = {}, relicOf = {}, abilOf = {};
+  for (const h of list) {
+    for (const s of [...h.souvenirs, ...h.flex]) (souvOf[s] ??= new Set()).add(h.key);
+    for (const r of h.antiques) (relicOf[r] ??= new Set()).add(h.key);
+    for (const [a, ss] of Object.entries(h.byAbility)) for (const s of ss) abilOf[s] = { hero: h.key, ability: a };
+  }
+  /** A souvenir's or relic's text in a language: [{ h?, t }] and whether it is the game's English. */
+  const text = (key, lang) => {
+    const src = data.souvenirs[key] ?? data.antiques[key];
+    if (!src) return { blocks: [], en: false };
+    if (lang === 'en') return { blocks: src.en, en: false };
+    const t = ru.texts?.[key];
+    return t && t.src === src.src ? { blocks: t.ru, en: false } : { blocks: src.en, en: true };
+  };
+  const label = (row, lang) => {
+    if (lang === 'en') return cap(row.en);
+    return cap(row.ru ?? ru.labels?.[row.en] ?? row.en);
+  };
+  return { data, list, hero, souvOf, relicOf, abilOf, text, label, build: data.source.build };
+}
+
+/** "BONUS ATTACK SPEED" → "Bonus attack speed"; sentence case kept. */
+function cap(s) {
+  const x = String(s).trim();
+  if (x !== x.toUpperCase()) return x;
+  const low = x.toLowerCase();
+  return low.charAt(0).toUpperCase() + low.slice(1);
+}
+
+export const balaganSlugs = (m) => [BALAGAN, ...SUBS.map((s) => `${BALAGAN}/${s}`), ...m.list.map((h) => `${BALAGAN}/${h.slug}`)];
+
+/* ------------------------------------------------------------------ */
+/* pieces                                                             */
+/* ------------------------------------------------------------------ */
+
+const initials = (name) => name.replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const cdnImg = (p, w, h) => `<img src="${CDN}/${esc(p)}" alt="" width="${w}" height="${h}" loading="lazy" decoding="async" />`;
+const itemIcon = (it, size = 32) => (it?.icon ? `<span class="ic item s${size}">${cdnImg(it.icon, Math.round(size * 1.375), size)}</span>` : `<span class="ic item s${size}" aria-hidden="true">${esc(initials(it?.name ?? '?'))}</span>`);
+const abilIcon = (m, a, size = 32) => {
+  const ab = m.data.abilities[a];
+  return ab?.icon ? `<span class="ic s${size}">${cdnImg(ab.icon, size, size)}</span>` : `<span class="ic s${size}" aria-hidden="true">${esc(initials(ab?.name ?? '?'))}</span>`;
+};
+/** A souvenir's picture: the ability it works on, or its initials on the carnival's purple. */
+const souvIcon = (m, key, size = 40) => {
+  const on = m.abilOf[key];
+  const ab = on && m.data.abilities[on.ability];
+  if (ab?.icon) return `<span class="ic souv abil s${size}">${cdnImg(ab.icon, size, size)}</span>`;
+  return `<span class="ic souv s${size}" aria-hidden="true">${esc(initials(m.data.souvenirs[key]?.name ?? '?'))}</span>`;
+};
+const relicIcon = (m, key, size = 40) => {
+  const r = m.data.antiques[key];
+  return r?.icon ? `<span class="ic item s${size}">${cdnImg(r.icon, Math.round(size * 1.375), size)}</span>` : `<span class="ic relic s${size}" aria-hidden="true">${esc(initials(r?.name ?? '?'))}</span>`;
+};
+const heroPix = (h, lang) => `<img src="/heroes/icons/${esc(h.key)}.png" alt="${esc(heroName(h, lang))}" title="${esc(heroName(h, lang))}" width="24" height="24" loading="lazy" decoding="async" />`;
+const heroName = (h, lang) => (lang === 'ru' ? h.ru : h.name);
+/** "Legion Commander" or, in Russian, "Легион Коммандер (Legion Commander)" where they differ. */
+const heroFull = (h, lang) => (lang === 'ru' && h.ru !== h.name ? `${h.name} (${h.ru})` : h.name);
+const heroHref = (h, lang) => pageUrl(`${BALAGAN}/${h.slug}`, lang);
+const num = (n, lang) => Number(n).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US');
+
+function blocksHtml(t, lang) {
+  const attr = t.en && lang === 'ru' ? ' lang="en"' : '';
+  return `<div class="bz-text"${attr}>${t.blocks.map((b) => `${b.h ? `<span class="h">${esc(b.h)}</span>` : ''}${b.t.split('\n').map((p) => p.trim()).filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join('')}`).join('')}</div>`;
+}
+const plain = (t) => t.blocks.map((b) => `${b.h ? `${b.h}. ` : ''}${b.t.replace(/\s+/g, ' ')}`).join(' ').trim();
+
+function statsHtml(r, lang) {
+  if (!r.stats?.length) return '';
+  const clean = (x) => String(x).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  return `<ul class="bz-stats">${r.stats.map((s) => `<li>${esc(s.v)} ${esc(clean(lang === 'ru' ? s.ru : s.en))}</li>`).join('')}</ul>`;
+}
+
+function recipeHtml(m, key, lang) {
+  const r = m.data.antiques[key];
+  if (!r.variants.length) return '';
+  const part = (c) => {
+    const it = m.data.items[c] ?? m.data.antiques[c];
+    const icon = m.data.antiques[c] ? relicIcon(m, c, 24) : itemIcon(it, 24);
+    return `<span class="part">${icon}<span>${esc(it?.name ?? c)}</span></span>`;
+  };
+  const fee = r.fee ? `<span class="plus">+</span><span class="fee">${esc(num(r.fee, lang))} ${esc(T[lang].gold)}</span>` : '';
+  const or = lang === 'ru' ? 'или' : 'or';
+  return `<div class="bz-recipe">${r.variants.map((v, i) => `${i ? `<span class="or">${or}</span>` : ''}<div class="row">${v.map(part).join('<span class="plus">+</span>')}${fee}</div>`).join('')}</div>`;
+}
+
+function whoHtml(m, set, lang, all = false) {
+  const keys = [...(set ?? [])].map((k) => m.hero.get(k)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+  if (!keys.length) return '';
+  if (all && keys.length === m.list.length) return `<div class="bz-who"><span class="lbl">${lang === 'ru' ? 'Выпадает всем героям' : 'Offered to every hero'}</span></div>`;
+  return `<div class="bz-who"><span class="lbl">${lang === 'ru' ? 'Кому:' : 'Heroes:'}</span>${keys.map((h) => `<a href="${heroHref(h, lang)}">${heroPix(h, lang)}</a>`).join('')}</div>`;
+}
+
+function souvenirCard(m, key, lang, { who = false, link = true } = {}) {
+  const s = m.data.souvenirs[key];
+  if (!s) return '';
+  const t = m.text(key, lang);
+  const on = m.abilOf[key];
+  const tags = [
+    s.cost ? `<span class="gold">${esc(num(s.cost, lang))} ${esc(T[lang].gold)}</span>` : '',
+    on ? `<span class="tag">${esc(m.data.abilities[on.ability].name)}</span>` : '',
+    s.melee === true ? `<span class="tag melee">${esc(T[lang].melee)}</span>` : s.melee === false ? `<span class="tag ranged">${esc(T[lang].ranged)}</span>` : '',
+  ].filter(Boolean).join('');
+  const search = [s.name, plain(t), on ? m.data.abilities[on.ability].name : ''].join(' ').toLowerCase();
+  const heroes = [...(m.souvOf[key] ?? [])].join(' ');
+  return `<article class="bz-item" id="${esc(key.replace(/^item_dark_carnival_relic_/, 's-'))}" data-s="${esc(search)}" data-h="${esc(heroes)}"${on ? ' data-a="1"' : ''}>${souvIcon(m, key, 40)}<div class="body"><h3>${esc(s.name)}</h3><div class="meta-line">${tags}</div>${blocksHtml(t, lang)}${who ? whoHtml(m, m.souvOf[key], lang, true) : ''}</div></article>`;
+}
+
+function relicCard(m, key, lang, { who = false } = {}) {
+  const r = m.data.antiques[key];
+  if (!r) return '';
+  const t = m.text(key, lang);
+  const search = [r.name, plain(t)].join(' ').toLowerCase();
+  return `<article class="bz-item" id="${esc(key.replace(/^item_(dc_)?/, 'r-'))}" data-s="${esc(search)}" data-h="${esc([...(m.relicOf[key] ?? [])].join(' '))}">${relicIcon(m, key, 40)}<div class="body"><h3>${esc(r.name)}</h3><div class="meta-line">${r.cost ? `<span class="gold">${esc(num(r.cost, lang))} ${esc(T[lang].gold)}</span>` : ''}</div>${statsHtml(r, lang)}${t.blocks.length ? blocksHtml(t, lang) : ''}${recipeHtml(m, key, lang)}${who ? whoHtml(m, m.relicOf[key], lang) : ''}</div></article>`;
+}
+
+function augValue(row, v) {
+  if (v === '0') return '—';
+  const neg = String(v).startsWith('-');
+  return `${neg ? '−' : row.pct ? '' : '+'}${String(v).replace(/^-/, '')}${row.pct ? '%' : ''}`;
+}
+
+function augTable(m, a, lang) {
+  const rows = m.data.augments[a];
+  if (!rows?.length) return '';
+  const ab = m.data.abilities[a];
+  const R = T[lang].rarity;
+  return `<div class="bz-augwrap"><table class="bz-aug"><caption>${abilIcon(m, a, 24)}${esc(ab.name)}</caption><thead><tr><th scope="col">${lang === 'ru' ? 'Что усиливает' : 'Bonus'}</th>${R.map((r, i) => `<th scope="col" class="r${i}">${esc(r)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(m.label(row, lang))}</td>${row.by.map((v, i) => `<td class="r${i}">${esc(augValue(row, v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+/** The biggest augment rows of an ability, for a build card: extra levels first, then the rest by its legendary bonus. */
+function topAugments(m, a, n = 3) {
+  const rows = [...(m.data.augments[a] ?? [])];
+  const score = (r) => (r.k === 'additional_levels' ? 1e9 : r.k.startsWith('ability') ? -1 : 0);
+  return rows.sort((x, y) => score(y) - score(x)).slice(0, n);
+}
+
+const tabs = (lang, current) => `<nav class="bz-tabs" aria-label="${esc(T[lang].mode)}">${[BALAGAN, ...SUBS].map((s) => { const slug = s === BALAGAN ? BALAGAN : `${BALAGAN}/${s}`; return `<a href="${pageUrl(slug, lang)}"${s === current ? ' aria-current="page"' : ''}>${esc(T[lang].tabs[s])}</a>`; }).join('')}</nav>`;
+
+function crumbsLd(lang, trail) {
+  return { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'LastPick', item: `${SITE}${pageUrl(null, lang)}` }, ...trail.map(([name, slug], i) => ({ '@type': 'ListItem', position: i + 2, name, item: absUrl(slug, lang) }))] };
+}
+const crumbsHtml = (lang, trail) => `<nav class="crumbs" aria-label="${lang === 'ru' ? 'Навигация' : 'Breadcrumbs'}"><a href="${pageUrl(null, lang)}">LastPick</a>${trail.map(([name, slug], i) => (i === trail.length - 1 ? ` / <span>${esc(name)}</span>` : ` / <a href="${pageUrl(slug, lang)}">${esc(name)}</a>`)).join('')}</nav>`;
+const faqLd = (faq) => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
+const faqHtml = (lang, faq) => `<section><h2>${lang === 'ru' ? 'Частые вопросы' : 'Questions'}</h2><dl class="faq">${faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl></section>`;
+const pageLd = (lang, slug, title, description) => ({ '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url: absUrl(slug, lang), inLanguage: lang, isPartOf: { '@type': 'WebSite', name: 'LastPick', url: `${SITE}/` } });
+
+/** A list filter: search text, a hero, a flag; items carry data-s (text), data-h (heroes), data-a (flag). */
+const FILTER_JS = `<script>(function(){var f=document.querySelector('.bz-find');if(!f)return;var q=f.querySelector('input[type=search]'),h=f.querySelector('select'),a=f.querySelector('input[type=checkbox]'),items=[].slice.call(document.querySelectorAll('[data-s]')),n=document.querySelector('.bz-count b');
+var p=new URLSearchParams(location.search);if(h&&p.get('hero'))h.value=p.get('hero');
+function run(){var t=(q.value||'').trim().toLowerCase(),hv=h?h.value:'',av=a&&a.checked,c=0;items.forEach(function(el){var ok=(!t||el.getAttribute('data-s').indexOf(t)>=0||(el.getAttribute('data-n')||'').indexOf(t)>=0)&&(!hv||(' '+el.getAttribute('data-h')+' ').indexOf(' '+hv+' ')>=0)&&(!av||el.hasAttribute('data-a'));el.hidden=!ok;if(ok)c++;});if(n)n.textContent=c;}
+q.addEventListener('input',run);if(h)h.addEventListener('change',function(){var u=new URL(location.href);if(h.value)u.searchParams.set('hero',h.value);else u.searchParams.delete('hero');history.replaceState(null,'',u);run();});if(a)a.addEventListener('change',run);run();})();</script>`;
+
+const heroSelect = (m, lang) => `<select aria-label="${lang === 'ru' ? 'Герой' : 'Hero'}"><option value="">${lang === 'ru' ? 'Все герои' : 'All heroes'}</option>${m.list.map((h) => `<option value="${esc(h.key)}">${esc(heroName(h, lang))}</option>`).join('')}</select>`;
+
+/* ------------------------------------------------------------------ */
+/* /balagan                                                           */
+/* ------------------------------------------------------------------ */
+
+export function renderBalaganHub(m, lang) {
+  const t = T[lang];
+  const ru = lang === 'ru';
+  const free = m.list.filter((h) => h.free);
+  const title = ru ? 'Балаган безумия Dota 2 — гайд: сборки, сувениры, реликвии, прокачка' : 'Midway of Madness (Dota 2) guide — builds, souvenirs, antiques, upgrades';
+  const description = ru
+    ? `Гайд по «Балагану безумия» (Тёмный карнавал): что брать за каждого из ${m.list.length} героев — сувениры под способности, реликвии с рецептами, примочки — и планировщик прокачки «Странного обмена». По файлам игры.`
+    : `A Midway of Madness guide (The Dark Carnival): what to take on each of the ${m.list.length} heroes — souvenirs by ability, antiques with recipes, augments — and a planner for the Strange Exchange upgrades. From the game files.`;
+  const facts = [
+    [m.list.length, ru ? 'героев' : 'heroes'],
+    [free.length, ru ? 'бесплатных' : 'free'],
+    [Object.keys(m.data.souvenirs).length, ru ? 'сувениров' : 'souvenirs'],
+    [Object.keys(m.data.antiques).length, ru ? 'реликвий' : 'antiques'],
+    [m.data.tree.nodes.length, ru ? 'улучшений' : 'upgrades'],
+    [m.data.rounds.length, ru ? 'раундов' : 'rounds'],
+  ];
+  const cards = [
+    ['upgrades', ru ? 'Планировщик «Странного обмена»' : 'Strange Exchange planner', ru ? 'Распредели очки по 8 веткам до матча и поделись ссылкой' : 'Spend your points across the 8 branches and share the link'],
+    ['souvenirs', ru ? `Все сувениры (${Object.keys(m.data.souvenirs).length})` : `Every souvenir (${Object.keys(m.data.souvenirs).length})`, ru ? 'Поиск по эффекту, фильтр по герою и способности' : 'Search by effect, filter by hero and ability'],
+    ['relics', ru ? `Реликвии героя (${Object.keys(m.data.antiques).length})` : `Antiques (${Object.keys(m.data.antiques).length})`, ru ? 'Рецепты, характеристики и у кого они в наборе' : 'Recipes, stats and which heroes get them'],
+    ['guide', ru ? 'Как играть' : 'How to play', ru ? 'Раунды, сложности, лавка и термины режима за 2 минуты' : 'Rounds, difficulties, the shop and the terms in 2 minutes'],
+  ];
+  const faq = ru ? [
+    ['Что такое «Балаган безумия»?', `Кооперативный roguelike-режим Dota 2 для 4 игроков из события «Тёмный карнавал»: команда проходит ${m.data.rounds.length} раундов с боссами и в финале сражается с Кольяччи.`],
+    ['Какие герои бесплатные?', `${free.map((h) => h.name).join(', ')}. Остальные открываются за шестерёнки — по 100 за героя.`],
+    ['Что брать в «Балагане безумия»?', 'Сувенир под способность, которую качаешь первой, реликвии героя из его набора и примочки на эту же способность. На странице каждого героя это собрано на одном экране.'],
+    ['Откуда данные?', t.src(m.build)],
+  ] : [
+    ['What is Midway of Madness?', `A four-player co-op roguelike mode of Dota 2's Dark Carnival event: the team goes through ${m.data.rounds.length} rounds with bosses and faces Cogliacci in the finale.`],
+    ['Which heroes are free?', `${free.map((h) => h.name).join(', ')}. The others are unlocked with Cogs, 100 per hero.`],
+    ['What should I take?', 'The souvenir for the ability you level first, your hero\'s antiques and augments for that ability. Each hero page puts it on one screen.'],
+    ['Where does the data come from?', t.src(m.build)],
+  ];
+  const heroes = [...m.list].sort((a, b) => heroName(a, lang).localeCompare(heroName(b, lang), lang)).map((h) => `<a class="bz-hero" href="${heroHref(h, lang)}" data-n="${esc(`${h.name} ${h.ru}`.toLowerCase())}"><img src="/heroes/${esc(h.key)}.webp" alt="" width="256" height="144" loading="lazy" decoding="async" /><span class="nm">${esc(heroName(h, lang))}</span><span class="sub${h.free ? ' free' : ''}">${esc(h.free ? t.free : t.cogs(h.cost))}${h.chapter2 ? ` · ${esc(t.ch2)}` : ''}</span></a>`).join('');
+  const body = `<main class="wrap wide">
+${crumbsHtml(lang, [[t.mode, BALAGAN]])}
+<div class="hero">
+<p class="eyebrow">${esc(t.act)}</p>
+<h1>${esc(ru ? 'Балаган безумия: гайд по героям, сувенирам и прокачке' : 'Midway of Madness: heroes, souvenirs and upgrades')}</h1>
+<p class="lead">${esc(ru ? 'Выбери героя — и на одном экране увидишь, какие сувениры брать под каждую способность, какие реликвии собирать и из чего, и какие примочки сильнее всего. Плюс планировщик прокачки перед матчем.' : 'Pick a hero to see, on one screen, which souvenir to take for each ability, which antiques to build and from what, and which augments matter most. Plus a planner for the pre-match upgrades.')}</p>
+<div class="bz-facts">${facts.map(([n, l]) => `<div><b>${esc(String(n))}</b><span>${esc(l)}</span></div>`).join('')}</div>
+</div>
+${tabs(lang, BALAGAN)}
+<section>
+<h2>${esc(ru ? 'Кем играешь?' : 'Who are you playing?')}</h2>
+<div class="bz-find" data-only="heroes"><input type="search" placeholder="${esc(ru ? 'Найти героя' : 'Find a hero')}" aria-label="${esc(ru ? 'Найти героя' : 'Find a hero')}" autocomplete="off" /></div>
+<div class="bz-heroes">${heroes}</div>
+</section>
+<section>
+<h2>${esc(ru ? 'Ещё в гайде' : 'More in the guide')}</h2>
+<div class="bz-cards">${cards.map(([s, b, d]) => `<a href="${pageUrl(`${BALAGAN}/${s}`, lang)}"><b>${esc(b)}</b><span>${esc(d)}</span></a>`).join('')}</div>
+</section>
+${faqHtml(lang, faq)}
+<p class="bz-src">${esc(t.src(m.build))}</p>
+</main>`;
+  // the hero search: by English and Russian name
+  const script = `<script>(function(){var q=document.querySelector('.bz-find input'),c=[].slice.call(document.querySelectorAll('.bz-hero'));q.addEventListener('input',function(){var t=q.value.trim().toLowerCase();c.forEach(function(a){a.hidden=!!t&&a.getAttribute('data-n').indexOf(t)<0;});});})();</script>`;
+  return frame({ lang, slug: BALAGAN, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script, ld: [pageLd(lang, BALAGAN, title, description), crumbsLd(lang, [[t.mode, BALAGAN]]), faqLd(faq)] });
+}
+
+/* ------------------------------------------------------------------ */
+/* /balagan/<hero>                                                    */
+/* ------------------------------------------------------------------ */
+
+export function renderBalaganHero(m, key, lang) {
+  const h = m.hero.get(key);
+  const t = T[lang];
+  const ru = lang === 'ru';
+  const slug = `${BALAGAN}/${h.slug}`;
+  const D = m.data;
+  const withSouv = h.abilities.filter((a) => h.byAbility[a]?.length);
+  const ownOther = h.souvenirs.filter((s) => !m.abilOf[s] || m.abilOf[s].hero !== h.key);
+  const relics = [...h.antiques].sort((a, b) => (D.antiques[b].cost ?? 0) - (D.antiques[a].cost ?? 0));
+  const abilNames = withSouv.map((a) => D.abilities[a].name);
+  const title = ru ? `${heroFull(h, lang)} в Балагане безумия — сборка, сувениры, реликвии` : `${h.name} in Midway of Madness — build, souvenirs, antiques`;
+  const description = ru
+    ? `Что брать за ${h.name} в «Балагане безумия»: сувениры под ${abilNames.slice(0, 3).join(', ')}, ${relics.length} реликвий с рецептами (${relics.slice(0, 3).map((r) => D.antiques[r].name).join(', ')}…), предметы из лавки и примочки. ${h.free ? 'Герой бесплатный.' : `Открывается за ${h.cost} шестерёнок.`}`
+    : `What to take on ${h.name} in Midway of Madness: souvenirs for ${abilNames.slice(0, 3).join(', ')}, ${relics.length} antiques with recipes (${relics.slice(0, 3).map((r) => D.antiques[r].name).join(', ')}…), shop items and augments. ${h.free ? 'The hero is free.' : `Unlocked for ${h.cost} Cogs.`}`;
+
+  const builds = withSouv.map((a) => {
+    const ab = D.abilities[a];
+    const souv = h.byAbility[a];
+    const aug = topAugments(m, a);
+    return `<article class="bz-build" id="b-${esc(a)}"><header>${abilIcon(m, a, 48)}<div><small>${esc(ru ? 'Сборка через' : 'Build around')}</small><b>${esc(ab.name)}</b></div></header>
+${souv.map((s) => `<div class="souv"><div class="sn">${souvIcon(m, s, 32)}<div><b>${esc(D.souvenirs[s].name)}</b><small>${esc(ru ? 'сувенир' : 'souvenir')}${D.souvenirs[s].cost ? ` · ${esc(num(D.souvenirs[s].cost, lang))} ${esc(t.gold)}` : ''}</small></div></div><div class="eff">${blocksHtml(m.text(s, lang), lang)}</div></div>`).join('')}
+${aug.length ? `<div><div class="bz-src" style="margin-bottom:4px">${esc(ru ? 'Примочки на способность, легендарная редкость:' : 'Augments for the ability, Legendary:')}</div><ul>${aug.map((r) => `<li><span>${esc(m.label(r, lang))}</span><b>${esc(augValue(r, r.by[3]))}</b></li>`).join('')}</ul></div>` : ''}
+</article>`;
+  }).join('\n');
+
+  const shop = h.items.map((k) => { const it = D.items[k] ?? D.antiques[k]; return `<div>${D.antiques[k] ? relicIcon(m, k, 32) : itemIcon(it, 32)}<span>${esc(it?.name ?? k)}</span></div>`; }).join('');
+  const augs = h.abilities.map((a) => augTable(m, a, lang)).filter(Boolean).join('\n');
+  const others = m.list.filter((x) => x.key !== h.key).map((x) => `<a href="${heroHref(x, lang)}" title="${esc(heroName(x, lang))}"><img src="/heroes/icons/${esc(x.key)}.png" alt="${esc(heroName(x, lang))}" width="32" height="32" loading="lazy" decoding="async" /></a>`).join('');
+  const unlock = h.free ? `<span class="bz-chip free">${esc(t.free)}</span>` : `<span class="bz-chip cogs">${esc(t.cogs(h.cost))}</span>`;
+
+  const faq = ru ? [
+    [`Какие сувениры брать за ${h.name}?`, withSouv.map((a) => `под ${D.abilities[a].name} — ${h.byAbility[a].map((s) => D.souvenirs[s].name).join(', ')}`).join('; ') + '.'],
+    [`Какие реликвии может собрать ${h.name}?`, `${relics.map((r) => D.antiques[r].name).join(', ')}. Лавка предлагает только реликвии из набора героя.`],
+    [`Как открыть ${h.name} в «Балагане безумия»?`, h.free ? 'Герой доступен бесплатно.' : `За ${h.cost} шестерёнок — их дают за звёзды раундов и победы над Кольяччи.${h.chapter2 ? ' Герой появился со второй главой второго акта.' : ''}`],
+  ] : [
+    [`Which souvenirs should ${h.name} take?`, withSouv.map((a) => `for ${D.abilities[a].name}: ${h.byAbility[a].map((s) => D.souvenirs[s].name).join(', ')}`).join('; ') + '.'],
+    [`Which antiques can ${h.name} build?`, `${relics.map((r) => D.antiques[r].name).join(', ')}. The shop only offers antiques from the hero's set.`],
+    [`How do I unlock ${h.name}?`, h.free ? 'The hero is free.' : `For ${h.cost} Cogs, earned with round stars and wins over Cogliacci.${h.chapter2 ? ' The hero arrived with chapter 2 of Act II.' : ''}`],
+  ];
+
+  const body = `<main class="wrap wide">
+${crumbsHtml(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]])}
+<div class="hero bz-head">
+<img src="/heroes/${esc(h.key)}.webp" alt="${esc(h.name)}" width="256" height="144" fetchpriority="high" decoding="async" />
+<div>
+<p class="eyebrow">${esc(t.mode)}</p>
+<h1>${esc(ru ? `${heroFull(h, lang)}: что брать в Балагане безумия` : `${h.name}: what to take in Midway of Madness`)}</h1>
+<div class="bz-top">${unlock}${h.chapter2 ? `<span class="bz-chip new">${esc(t.ch2)}</span>` : ''}<span class="bz-chip">${esc(h.melee ? t.melee : t.ranged)}</span></div>
+<div class="bz-abils">${withSouv.map((a) => `<a href="#b-${esc(a)}">${abilIcon(m, a, 24)}${esc(D.abilities[a].name)}</a>`).join('')}</div>
+</div>
+</div>
+${tabs(lang, BALAGAN)}
+<section>
+<h2>${esc(ru ? 'Сборки: сувенир под каждую способность' : 'Builds: a souvenir for each ability')}</h2>
+<p class="dim">${esc(ru ? 'Выбери способность, которую качаешь первой, и бери сувенир под неё — его предлагает Помятыш до начала забега и после боссов. Примочки на эту же способность усиливают сборку.' : 'Pick the ability you level first and take its souvenir — Crumpy offers souvenirs before the run and after the bosses. Augments for the same ability make the build.')}</p>
+<div class="bz-builds">${builds}</div>
+</section>
+<section>
+<h2>${esc(ru ? `Реликвии героя (${relics.length})` : `Antiques (${relics.length})`)}</h2>
+<p class="dim">${esc(ru ? 'Лавка предлагает только реликвии из набора героя. Их можно купить готовыми или собрать из обычных предметов по рецепту.' : 'The shop only offers antiques from the hero\'s set: buy one ready or build it from regular items.')}</p>
+<div class="bz-list">${relics.map((r) => relicCard(m, r, lang)).join('')}</div>
+</section>
+<section>
+<h2>${esc(ru ? `Другие сувениры ${h.name} (${ownOther.length})` : `Other ${h.name} souvenirs (${ownOther.length})`)}</h2>
+<div class="bz-list">${ownOther.map((s) => souvenirCard(m, s, lang)).join('')}</div>
+<details class="bz-more"><summary>${esc(ru ? `Общие сувениры (${h.flex.length})` : `Shared souvenirs (${h.flex.length})`)}</summary><div class="bz-list">${h.flex.map((s) => souvenirCard(m, s, lang)).join('')}</div></details>
+</section>
+<section>
+<h2>${esc(ru ? 'Предметы в лавке героя' : 'Items in the hero\'s shop')}</h2>
+<div class="bz-shop">${shop}</div>
+</section>
+${augs ? `<section><h2>${esc(ru ? 'Примочки по способностям' : 'Augments by ability')}</h2><p class="dim">${esc(ru ? 'Сколько добавляет примочка каждой редкости. Чем выше редкость, тем реже она выпадает.' : 'What an augment of each rarity adds. The higher the rarity, the rarer it is.')}</p>${augs}</section>` : ''}
+<section>
+<h2>${esc(ru ? 'Прокачка перед матчем' : 'Before the match')}</h2>
+<p>${esc(ru ? '«Странный обмен» — общее для всех героев дерево улучшений за шестерёнки: 8 веток, 64 узла. Спланируй его в планировщике и сохрани ссылку.' : 'The Strange Exchange is one upgrade tree for every hero, bought with Cogs: 8 branches, 64 nodes. Plan it and keep the link.')}</p>
+<p><a class="btn" href="${pageUrl(`${BALAGAN}/upgrades`, lang)}">${esc(ru ? 'Открыть планировщик' : 'Open the planner')}</a></p>
+</section>
+${faqHtml(lang, faq)}
+<section><h2>${esc(ru ? 'Другие герои' : 'Other heroes')}</h2><div class="bz-others">${others}</div></section>
+<p class="bz-src">${esc(t.src(m.build))}</p>
+</main>`;
+  return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, image: `${SITE}/heroes/${h.key}.webp`, imageAlt: h.name, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]]), faqLd(faq)] });
+}
+
+/* ------------------------------------------------------------------ */
+/* /balagan/souvenirs, /balagan/relics                                */
+/* ------------------------------------------------------------------ */
+
+export function renderBalaganSouvenirs(m, lang) {
+  const t = T[lang];
+  const ru = lang === 'ru';
+  const slug = `${BALAGAN}/souvenirs`;
+  const keys = Object.keys(m.data.souvenirs).sort((a, b) => m.data.souvenirs[a].name.localeCompare(m.data.souvenirs[b].name));
+  const n = keys.length;
+  const title = ru ? `Все сувениры Балагана безумия (${n}) — эффекты и герои` : `Every Midway of Madness souvenir (${n}) — effects and heroes`;
+  const description = ru ? `Все ${n} сувениров «Балагана безумия» с эффектами и числами из игры: какие усиливают способности героев, какие выпадают всем. Поиск по эффекту и фильтр по герою.` : `All ${n} Midway of Madness souvenirs with their effects and numbers from the game: which ones work on a hero's ability and which anyone can get. Search and filter by hero.`;
+  const body = `<main class="wrap wide">
+${crumbsHtml(lang, [[t.mode, BALAGAN], [t.tabs.souvenirs, slug]])}
+<div class="hero"><p class="eyebrow">${esc(t.mode)}</p><h1>${esc(ru ? `Сувениры (${n})` : `Souvenirs (${n})`)}</h1>
+<p class="lead">${esc(ru ? 'Сувенир действует до конца забега. Первый — бесплатный, на выбор из трёх, до начала забега; ещё — после боссов и в ограниченных предложениях лавки. У каждого героя свой набор: по сувениру на способность, свои и общие.' : 'A souvenir lasts for the whole run. The first one is free, a pick of three before the run; more come after the bosses and as limited offers in the shop. Each hero has a set: one for each ability, their own and shared ones.')}</p></div>
+${tabs(lang, 'souvenirs')}
+<div class="bz-find"><input type="search" placeholder="${esc(ru ? 'Поиск: название или эффект (вампиризм, барьер, крит…)' : 'Search: a name or an effect (lifesteal, barrier, crit…)')}" aria-label="${esc(ru ? 'Поиск сувенира' : 'Search souvenirs')}" autocomplete="off" />${heroSelect(m, lang)}<label class="bz-check"><input type="checkbox" /> ${esc(ru ? 'Только под способности' : 'Ability souvenirs only')}</label></div>
+<p class="bz-count">${esc(ru ? 'Найдено:' : 'Found:')} <b>${n}</b></p>
+<div class="bz-list">${keys.map((k) => souvenirCard(m, k, lang, { who: true })).join('')}</div>
+<p class="bz-src">${esc(t.src(m.build))}</p>
+</main>`;
+  return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script: FILTER_JS, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [t.tabs.souvenirs, slug]])] });
+}
+
+export function renderBalaganRelics(m, lang) {
+  const t = T[lang];
+  const ru = lang === 'ru';
+  const slug = `${BALAGAN}/relics`;
+  const keys = Object.keys(m.data.antiques).sort((a, b) => (m.data.antiques[a].cost ?? 0) - (m.data.antiques[b].cost ?? 0));
+  const n = keys.length;
+  const title = ru ? `Реликвии героя в Балагане безумия (${n}) — рецепты и эффекты` : `Midway of Madness antiques (${n}) — recipes and effects`;
+  const description = ru ? `Все ${n} реликвий «Балагана безумия»: из каких предметов собирать, сколько стоит рецепт, что дают и у каких героев они в наборе. Фильтр по герою.` : `All ${n} Midway of Madness antiques: what to build them from, the recipe cost, what they give and which heroes get them. Filter by hero.`;
+  const body = `<main class="wrap wide">
+${crumbsHtml(lang, [[t.mode, BALAGAN], [t.tabs.relics, slug]])}
+<div class="hero"><p class="eyebrow">${esc(t.mode)}</p><h1>${esc(ru ? `Реликвии героя (${n})` : `Antiques (${n})`)}</h1>
+<p class="lead">${esc(ru ? 'Реликвии — предметы события из набора героя: лавка предлагает только их. Покупай готовой или собирай по рецепту из обычных предметов и доплаты. У части реликвий несколько рецептов на выбор.' : 'Antiques are the event\'s items from a hero\'s set: the shop only offers those. Buy one ready or build it from regular items plus a fee; some have several recipes to choose from.')}</p></div>
+${tabs(lang, 'relics')}
+<div class="bz-find"><input type="search" placeholder="${esc(ru ? 'Поиск по названию или эффекту' : 'Search by name or effect')}" aria-label="${esc(ru ? 'Поиск реликвии' : 'Search antiques')}" autocomplete="off" />${heroSelect(m, lang)}</div>
+<p class="bz-count">${esc(ru ? 'Найдено:' : 'Found:')} <b>${n}</b></p>
+<div class="bz-list">${keys.map((k) => relicCard(m, k, lang, { who: true })).join('')}</div>
+<p class="bz-src">${esc(t.src(m.build))}</p>
+</main>`;
+  return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script: FILTER_JS, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [t.tabs.relics, slug]])] });
+}
+
+/* ------------------------------------------------------------------ */
+/* /balagan/upgrades                                                  */
+/* ------------------------------------------------------------------ */
+
+export function renderBalaganUpgrades(m, lang) {
+  const t = T[lang];
+  const ru = lang === 'ru';
+  const slug = `${BALAGAN}/upgrades`;
+  const tr = m.data.tree;
+  const N = new Map(tr.nodes.map((n) => [n.key, n]));
+  const total = tr.nodes.reduce((a, n) => a + n.cost, 0);
+  // the rows as in the game: from the top of the tree down
+  const branches = [...tr.branches].sort((a, b) => N.get(b.start).y - N.get(a.start).y);
+  const title = ru ? 'Странный обмен — планировщик прокачки Балагана безумия' : 'Strange Exchange — Midway of Madness upgrade planner';
+  const description = ru ? `Спланируй «Странный обмен» перед матчем: ${tr.nodes.length} улучшений в 8 ветках (Лавка, Ресурсы, Мощь, Скидки, Везение, Выживание, Атака, Заклинания), итоговые бонусы и ссылка на свой план.` : `Plan the Strange Exchange before a match: ${tr.nodes.length} upgrades in 8 branches, the total bonuses and a link to your plan.`;
+  const rows = branches.map((b) => `<div class="bz-branch" style="--c:${esc(b.color)}"><h3><i></i>${esc(ru ? b.ru : b.en)} <small>${esc(String(b.nodes.reduce((a, k) => a + N.get(k).cost, 0)))} ${esc(ru ? 'очк.' : 'pts')}</small></h3><div class="bz-nodes">${b.nodes.map((k) => {
+    const n = N.get(k);
+    const ty = tr.types[n.type][lang];
+    return `<button type="button" class="bz-node${n.size > 5 ? ' big' : ''}" data-k="${esc(k)}" aria-pressed="false" aria-label="${esc(`${ty.name}: ${n[lang]} (${n.cost})`)}"><span class="dot">${n.cost}</span><span class="nm">${esc(ty.name)}</span></button>`;
+  }).join('')}</div></div>`).join('\n');
+  // the planner's data: node order, branch, cost, text; type templates for the totals
+  const order = branches.flatMap((b) => b.nodes);
+  const js = {
+    order,
+    nodes: Object.fromEntries(order.map((k) => { const n = N.get(k); return [k, { c: n.cost, v: n.value, t: n.type, x: n[lang] }]; })),
+    branch: Object.fromEntries(branches.flatMap((b) => b.nodes.map((k, i) => [k, { b: b.start, i }]))),
+    seq: Object.fromEntries(branches.map((b) => [b.start, b.nodes])),
+    color: Object.fromEntries(branches.map((b) => [b.start, b.color])),
+    types: Object.fromEntries(Object.entries(tr.types).map(([k, v]) => [k, { n: v[lang].name, d: v[lang].desc }])),
+    lang,
+    text: ru
+      ? { pick: 'Нажми на узел, чтобы купить его. Узлы покупаются по порядку слева направо; повторное нажатие отменяет узел и всё, что после него.', none: 'Пока ничего не выбрано', copied: 'Ссылка скопирована', of: 'из', over: 'Не хватает очков: ' }
+      : { pick: 'Tap a node to buy it. Nodes are bought left to right; tapping again removes it and everything after it.', none: 'Nothing picked yet', copied: 'Link copied', of: 'of', over: 'Not enough points: ' },
+  };
+  const presets = ru
+    ? [['eco', 'Экономика', ['Лавка', 'Скидки', 'Везение', 'Ресурсы']], ['fight', 'Урон', ['Атака', 'Заклинания', 'Мощь']], ['tank', 'Выживание', ['Выживание', 'Мощь', 'Ресурсы']]]
+    : [['eco', 'Economy', ['Shop', 'Discounts', 'Fortune', 'Resources']], ['fight', 'Damage', ['Attack', 'Spells', 'Power']], ['tank', 'Survival', ['Survival', 'Power', 'Resources']]];
+  const byName = Object.fromEntries(branches.map((b) => [ru ? b.ru : b.en, b.start]));
+  js.presets = Object.fromEntries(presets.map(([k, , names]) => [k, names.map((x) => byName[x]).filter(Boolean)]));
+  const body = `<main class="wrap wide">
+${crumbsHtml(lang, [[t.mode, BALAGAN], [t.tabs.upgrades, slug]])}
+<div class="hero"><p class="eyebrow">${esc(t.mode)}</p><h1>${esc(ru ? 'Странный обмен: планировщик прокачки' : 'Strange Exchange: upgrade planner')}</h1>
+<p class="lead">${esc(ru ? `Улучшения покупаются до матча за очки и действуют во всех забегах, на любом герое. Всего ${tr.nodes.length} узлов на ${total} очков — на всё не хватит, поэтому важно выбрать ветки. Очки покупаются за шестерёнки; каждое следующее дороже.` : `Upgrades are bought before a match with points and work in every run, on any hero. ${tr.nodes.length} nodes cost ${total} points in all — more than you will have, so pick your branches. Points are bought with Cogs, each one dearer than the last.`)}</p></div>
+${tabs(lang, 'upgrades')}
+<div class="bz-plan">
+<div class="bz-plan-bar"><span class="pts"><b class="spent">0</b> / <span class="cap">${total}</span></span><label>${esc(ru ? 'Мои очки' : 'My points')} <input type="number" class="have" min="0" max="${total}" inputmode="numeric" placeholder="${total}" /></label><span class="sp"></span><button type="button" class="reset">${esc(ru ? 'Сбросить' : 'Reset')}</button><button type="button" class="primary share">${esc(ru ? 'Ссылка на план' : 'Link to the plan')}</button></div>
+<div class="bz-presets"><span>${esc(ru ? 'Начать с:' : 'Start from:')}</span>${presets.map(([k, l]) => `<button type="button" data-p="${k}">${esc(l)}</button>`).join('')}</div>
+<div class="bz-info" aria-live="polite">${esc(js.text.pick)}</div>
+${rows}
+<section><h2>${esc(ru ? 'Что даёт план' : 'What the plan gives')}</h2><ul class="bz-sum"><li class="empty">${esc(js.text.none)}</li></ul></section>
+</div>
+<section><h2>${esc(ru ? 'Ветки' : 'Branches')}</h2><dl class="bz-terms">${branches.map((b) => `<div><dt>${esc(ru ? b.ru : b.en)}</dt><dd>${esc([...new Set(b.nodes.map((k) => tr.types[N.get(k).type][lang].name))].join(', '))}</dd></div>`).join('')}</dl></section>
+<p class="bz-src">${esc(t.src(m.build))}</p>
+</main>`;
+  const script = `<script>window.__BZ=${JSON.stringify(js).replace(/</g, '\\u003c')};</script><script>${PLANNER_JS}</script>`;
+  return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [t.tabs.upgrades, slug]])] });
+}
+
+/**
+ * The planner: a node is bought when every node before it in its branch is;
+ * removing one removes the rest of its branch. The plan is the address
+ * (?u=<bits of the nodes in page order, base64url>), so a link restores it.
+ */
+const PLANNER_JS = `(function(){var D=window.__BZ,sel=null,on={};
+function pl(t,n){return t.replace(/\\{([a-z_]+), plural, ((?:[^{}]*\\{[^{}]*\\})+)\\}/g,function(m,k,f){var o={},r=/(=?\\w+)\\{([^{}]*)\\}/g,x;while((x=r.exec(f)))o[x[1]]=x[2];if(o['='+n]!==undefined)return o['='+n];var c=new Intl.PluralRules(D.lang).select(n);return o[c]!==undefined?o[c]:(o.other||'');}).replace(/\\{s:instance_amount\\}/g,String(Math.round(n*100)/100)).replace(/\\{[a-z]:[a-z_]+\\}/g,'').trim();}
+function enc(){var b=[],i;for(i=0;i<D.order.length;i+=6){var v=0,j;for(j=0;j<6;j++)if(on[D.order[i+j]])v|=1<<j;b.push('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[v]);}return b.join('').replace(/A+$/,'');}
+function dec(s){var a='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';on={};for(var i=0;i<s.length;i++){var v=a.indexOf(s[i]);if(v<0)return;for(var j=0;j<6;j++)if(v&(1<<j)&&D.order[i*6+j])on[D.order[i*6+j]]=1;}
+// keep only what can be bought: a prefix of each branch
+Object.keys(D.seq).forEach(function(b){var ok=true;D.seq[b].forEach(function(k){if(!on[k])ok=false;else if(!ok)delete on[k];});});}
+var have=document.querySelector('.have'),info=document.querySelector('.bz-info'),sum=document.querySelector('.bz-sum');
+function spent(){var s=0;for(var k in on)s+=D.nodes[k].c;return s;}
+function draw(){var s=spent(),cap=parseInt(have.value,10);document.querySelector('.spent').textContent=s;var pts=document.querySelector('.pts');pts.classList.toggle('over',cap>=0&&s>cap);
+[].forEach.call(document.querySelectorAll('.bz-node'),function(el){var k=el.getAttribute('data-k'),b=D.branch[k],prev=b.i?D.seq[b.b][b.i-1]:null;el.classList.toggle('on',!!on[k]);el.classList.toggle('can',!on[k]&&(!prev||!!on[prev]));el.classList.toggle('sel',sel===k);el.setAttribute('aria-pressed',on[k]?'true':'false');});
+var tot={},ord=[];D.order.forEach(function(k){if(!on[k])return;var n=D.nodes[k];if(!tot[n.t]){tot[n.t]={v:0,c:0,b:D.branch[k].b};ord.push(n.t);}tot[n.t].v+=n.v;tot[n.t].c+=n.c;});
+sum.innerHTML=ord.length?ord.map(function(t){var x=D.types[t];return '<li style="--c:'+D.color[tot[t].b]+'"><i></i><span><b>'+esc(x.n)+'</b> — '+esc(pl(x.d,tot[t].v))+'</span></li>';}).join(''):'<li class="empty">'+esc(D.text.none)+'</li>';
+var u=new URL(location.href),e=enc();if(e)u.searchParams.set('u',e);else u.searchParams.delete('u');history.replaceState(null,'',u);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+document.addEventListener('click',function(ev){var el=ev.target.closest&&ev.target.closest('.bz-node');if(!el)return;var k=el.getAttribute('data-k'),b=D.branch[k],seq=D.seq[b.b];sel=k;
+if(on[k]){for(var i=b.i;i<seq.length;i++)delete on[seq[i]];}else{for(var j=0;j<=b.i;j++)on[seq[j]]=1;}
+var n=D.nodes[k];info.innerHTML='<b>'+esc(D.types[n.t].n)+'</b> — '+esc(n.x)+' <span style="opacity:.7">('+n.c+')</span>';draw();});
+document.querySelector('.reset').addEventListener('click',function(){on={};sel=null;info.textContent=D.text.pick;draw();});
+[].forEach.call(document.querySelectorAll('[data-p]'),function(btn){btn.addEventListener('click',function(){on={};var cap=parseInt(have.value,10),left=cap>=0?cap:1e9,bs=D.presets[btn.getAttribute('data-p')];
+// fill the branches in turn, node by node, while the points last
+var idx={},more=true;bs.forEach(function(b){idx[b]=0;});while(more){more=false;bs.forEach(function(b){var k=D.seq[b][idx[b]];if(k&&D.nodes[k].c<=left){on[k]=1;left-=D.nodes[k].c;idx[b]++;more=true;}});}
+draw();});});
+have.addEventListener('input',function(){try{localStorage.setItem('lp.bz.have',have.value);}catch(e){}draw();});
+try{var hv=localStorage.getItem('lp.bz.have');if(hv)have.value=hv;}catch(e){}
+document.querySelector('.share').addEventListener('click',function(){var l=location.href;if(navigator.clipboard)navigator.clipboard.writeText(l).then(function(){info.textContent=D.text.copied;},function(){window.prompt('',l);});else window.prompt('',l);});
+var q=new URLSearchParams(location.search).get('u');if(q)dec(q);draw();})();`;
+
+/* ------------------------------------------------------------------ */
+/* /balagan/guide                                                     */
+/* ------------------------------------------------------------------ */
+
+export function renderBalaganGuide(m, lang) {
+  const t = T[lang];
+  const ru = lang === 'ru';
+  const slug = `${BALAGAN}/guide`;
+  const D = m.data;
+  const title = ru ? 'Как играть в Балаган безумия: раунды, сложности, лавка, термины' : 'How to play Midway of Madness: rounds, difficulties, shop, terms';
+  const description = ru ? `Правила «Балагана безумия» коротко: ${D.rounds.length} раундов в 3 этапах, 6 сложностей от «Клоуна» до «Безумия», сувениры, реликвии, примочки и шестерёнки — что есть что.` : `Midway of Madness in short: ${D.rounds.length} rounds in 3 stages, 6 difficulties from Clown to Insanity, and what souvenirs, antiques, augments and Cogs are.`;
+  // the rounds in three stages (each ends with its finale or the encore)
+  const stages = [];
+  let cur = [];
+  for (const r of D.rounds) { cur.push(r); if (/sideshow|encore/.test(r.key)) { stages.push(cur); cur = []; } }
+  if (cur.length) stages.push(cur);
+  const boss = (r) => /finale|grandfinale|encore/.test(r.key);
+  const diffs = D.difficulties.map((d, i) => `<div><b class="n">${d.key === 'infinite_nolevel' ? '∞' : i}</b><b>${esc(ru ? d.ru : d.en)}</b><span>${esc(ru ? d.modRu : d.modEn)}</span></div>`).join('');
+  const terms = ru ? [
+    ['Сувенир', 'Эффект на весь забег. Первый — бесплатный, на выбор из трёх, ещё — после боссов и в лавке. Сильнейшие — те, что усиливают способность героя.', 'souvenirs'],
+    ['Реликвия', 'Предмет события из набора героя. Покупается готовой или собирается по рецепту из обычных предметов.', 'relics'],
+    ['Примочка', 'Улучшение способности, предмета или сувенира: обычная, необычная, редкая, легендарная и выше. Вставляется в ячейку предмета.', null],
+    ['Шестерёнки', 'Валюта режима: открывают героев (по 100) и покупают очки «Странного обмена». Даются за звёзды раундов и победы над Кольяччи, больше — на высоких сложностях.', 'upgrades'],
+    ['Странный обмен', `Дерево из ${D.tree.nodes.length} улучшений в 8 ветках, общее для всех героев. Действует во всех следующих забегах.`, 'upgrades'],
+    ['Жуткие враги и примочки', 'Со сложности «Шут» появляются жуткие примочки и сувениры с негативными эффектами, а враги получают опасные свойства.', null],
+  ] : [
+    ['Souvenir', 'An effect for the whole run. The first one is free, a pick of three; more come after the bosses and in the shop. The strongest work on one of the hero\'s abilities.', 'souvenirs'],
+    ['Antique', 'An event item from the hero\'s set. Bought ready or built from regular items by a recipe.', 'relics'],
+    ['Augment', 'An upgrade for an ability, an item or a souvenir: Common, Uncommon, Rare, Legendary and up. It goes into an item\'s socket.', null],
+    ['Cogs', 'The mode\'s currency: unlocks heroes (100 each) and buys Strange Exchange points. Earned with round stars and wins over Cogliacci, more on higher difficulties.', 'upgrades'],
+    ['Strange Exchange', `A tree of ${D.tree.nodes.length} upgrades in 8 branches, shared by every hero. It works in every later run.`, 'upgrades'],
+    ['Eldritch enemies and augments', 'From Jester difficulty on, Eldritch augments and souvenirs with downsides appear, and enemies get dangerous modifiers.', null],
+  ];
+  const faq = ru ? [
+    ['Сколько игроков в «Балагане безумия»?', 'Четыре, кооператив. Можно искать игру одному — подбор соберёт команду — или с друзьями.'],
+    ['Сколько раундов в забеге?', `${D.rounds.length}: три этапа с боссом в конце каждого и сайдшоу между ними, финал шоу с Кольяччи и выход на бис.`],
+    ['Как открыть следующую сложность?', 'Одолеть Кольяччи на текущей. Последняя — «Безумие»: с каждой победой она растёт бесконечно.'],
+  ] : [
+    ['How many players?', 'Four, co-op. Queue alone and matchmaking fills the team, or with friends.'],
+    ['How many rounds?', `${D.rounds.length}: three stages with a boss at the end of each and a sideshow between them, the grand finale with Cogliacci and the encore.`],
+    ['How do I unlock the next difficulty?', 'Beat Cogliacci on the current one. The last, Insanity, grows endlessly with each win.'],
+  ];
+  const body = `<main class="wrap wide">
+${crumbsHtml(lang, [[t.mode, BALAGAN], [t.tabs.guide, slug]])}
+<div class="hero"><p class="eyebrow">${esc(t.act)}</p><h1>${esc(ru ? 'Как играть в «Балаган безумия»' : 'How to play Midway of Madness')}</h1>
+<p class="lead">${esc(ru ? 'Кооперативный roguelike для 4 игроков: команда проходит раунды с врагами и боссами, между раундами закупается в лавке за кулисами и собирает сувениры, реликвии и примочки. Цель — одолеть Кольяччи, Короля кукол.' : 'A four-player co-op roguelike: the team fights through rounds of enemies and bosses, shops backstage between rounds and collects souvenirs, antiques and augments. The goal: defeat Cogliacci, the Puppet King.')}</p></div>
+${tabs(lang, 'guide')}
+<section><h2>${esc(ru ? `Забег: ${D.rounds.length} раундов` : `The run: ${D.rounds.length} rounds`)}</h2>
+<div class="bz-rounds">${stages.map((s) => `<ol>${s.map((r) => `<li${boss(r) ? ' class="boss"' : ''}>${esc(ru ? r.ru : r.en)}</li>`).join('')}</ol>`).join('')}</div>
+<p class="dim">${esc(ru ? 'Финалы этапов — бои с боссами. Смерти в сайдшоу не отнимают жизни.' : 'Each stage ends with a boss. Deaths in a sideshow do not cost lives.')}</p></section>
+<section><h2>${esc(ru ? 'Сложности' : 'Difficulties')}</h2><p class="dim">${esc(ru ? 'Каждая открывается победой над Кольяччи на предыдущей; изменения каждой сложности переходят на следующие.' : 'Each one unlocks with a win over Cogliacci on the one before; every difficulty keeps the changes of the earlier ones.')}</p><div class="bz-diff">${diffs}</div></section>
+<section><h2>${esc(ru ? 'Термины режима' : 'Terms')}</h2><dl class="bz-terms">${terms.map(([a, b, l]) => `<div><dt>${l ? `<a href="${pageUrl(`${BALAGAN}/${l}`, lang)}">${esc(a)}</a>` : esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
+<section><h2>${esc(ru ? 'С чего начать' : 'Where to start')}</h2><ol><li>${esc(ru ? `Возьми бесплатного героя: ${m.list.filter((h) => h.free).map((h) => h.name).join(', ')}.` : `Take a free hero: ${m.list.filter((h) => h.free).map((h) => h.name).join(', ')}.`)}</li><li>${esc(ru ? 'Открой его страницу в гайде и выбери сборку через способность — под неё бери сувенир у Помятыша.' : 'Open the hero\'s page here and pick a build around one ability — take its souvenir from Crumpy.')}</li><li>${esc(ru ? 'Шестерёнки за первые забеги вложи в «Странный обмен» — начни с экономики.' : 'Spend the first Cogs on the Strange Exchange — economy first.')}</li></ol><p><a class="btn" href="${pageUrl(BALAGAN, lang)}">${esc(ru ? 'Выбрать героя' : 'Pick a hero')}</a></p></section>
+${faqHtml(lang, faq)}
+<p class="bz-src">${esc(t.src(m.build))}</p>
+</main>`;
+  return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [t.tabs.guide, slug]]), faqLd(faq)] });
+}

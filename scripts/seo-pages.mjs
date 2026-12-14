@@ -16,6 +16,7 @@ import { LEGAL_SLUGS } from './seo/legal.mjs';
 import { SLUGS } from './seo/content.mjs';
 import { heroSlugs, loadHeroData, pairPages, pairSlugs, positionPages, positionSlugs, renderHeroesIndex, renderHeroPage, renderPairPage, renderPositionPage } from './seo/heroes.mjs';
 import { renderMethodology } from './seo/methodology.mjs';
+import { balaganSlugs, loadBalagan, renderBalaganGuide, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades } from './seo/balagan.mjs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -143,9 +144,20 @@ async function main() {
     for (const [id, p] of positionPages(model)) await writeFile(path.join(dist, 'pages', lang, 'heroes', `${model.byId.get(id).slug}-pos-${p}.html`), renderPositionPage(model, id, p, lang));
     await writeFile(path.join(dist, 'pages', lang, 'methodology.html'), renderMethodology(lang, { matches: model.matches.ALL, patch: model.patch, generatedAt: model.generatedAt }));
   }
-  await writeFile(path.join(dist, 'sitemap.xml'), sitemap(['heroes', 'methodology', ...heroSlugs(model), ...positionSlugs(model), ...pairSlugs(model)], String(model.generatedAt).slice(0, 10)));
+  // the Midway of Madness guide, from the game's files (scripts/balagan)
+  const bz = loadBalagan(path.resolve(dist, '..'));
+  for (const lang of ['en', 'ru']) {
+    await mkdir(path.join(dist, 'pages', lang, 'balagan'), { recursive: true });
+    await writeFile(path.join(dist, 'pages', lang, 'balagan.html'), renderBalaganHub(bz, lang));
+    await writeFile(path.join(dist, 'pages', lang, 'balagan', 'upgrades.html'), renderBalaganUpgrades(bz, lang));
+    await writeFile(path.join(dist, 'pages', lang, 'balagan', 'souvenirs.html'), renderBalaganSouvenirs(bz, lang));
+    await writeFile(path.join(dist, 'pages', lang, 'balagan', 'relics.html'), renderBalaganRelics(bz, lang));
+    await writeFile(path.join(dist, 'pages', lang, 'balagan', 'guide.html'), renderBalaganGuide(bz, lang));
+    for (const h of bz.list) await writeFile(path.join(dist, 'pages', lang, 'balagan', `${h.slug}.html`), renderBalaganHero(bz, h.key, lang));
+  }
+  await writeFile(path.join(dist, 'sitemap.xml'), sitemap(['heroes', 'methodology', ...heroSlugs(model), ...positionSlugs(model), ...pairSlugs(model)], String(model.generatedAt).slice(0, 10), balaganSlugs(bz)));
   await writeFile(path.join(dist, '404.html'), notFoundPage());
-  console.log(`seo pages: dist/en.html, dist/ru.html, ${(SLUGS.length + LEGAL_SLUGS.length) * 2} public pages, ${(model.heroes.length + 1) * 2} hero pages, ${positionPages(model).length * 2} position pages, ${pairPages(model).size * 2} matchup pages, sitemap.xml`);
+  console.log(`seo pages: dist/en.html, dist/ru.html, ${(SLUGS.length + LEGAL_SLUGS.length) * 2} public pages, ${(model.heroes.length + 1) * 2} hero pages, ${positionPages(model).length * 2} position pages, ${pairPages(model).size * 2} matchup pages, ${balaganSlugs(bz).length * 2} Midway of Madness pages, sitemap.xml`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main().catch((e) => { console.error(e.message); process.exit(1); });

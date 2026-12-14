@@ -187,7 +187,7 @@ export function siteFooterNav(lang) {
 }
 
 /** The header's and the footer's pages: the hero pages first, then the tools. */
-export const NAV = ['heroes', ...SLUGS];
+export const NAV = ['heroes', 'balagan', ...SLUGS];
 /** `current`: the page's own slug (marked), or its section ('heroes' on a hero's page). */
 export const headerNav = (lang, current) => NAV.map((s) => `<a href="${pageUrl(s, lang)}"${s === current ? ' aria-current="page"' : ''}>${esc(UI[lang].short[s])}</a>`).join('');
 export const footerNav = (lang) => `<a href="${pageUrl(null, lang)}">${esc(UI[lang].nav.home)}</a>${NAV.map((s) => `<a href="${pageUrl(s, lang)}">${esc(UI[lang].nav[s])}</a>`).join('')}<a href="${pageUrl('methodology', lang)}">${esc(UI[lang].nav.methodology)}</a>${legalLinks(lang)}`;
@@ -258,19 +258,20 @@ const appLinks = (html, lang) => (lang === 'ru' ? html.replace('href="/?privacy"
  * `lastmod` (the data's date, YYYY-MM-DD) goes on the pages rebuilt from the
  * daily data, so search engines know which of the thousands changed.
  */
-export function sitemap(extra = [], lastmod = null) {
+export function sitemap(extra = [], lastmod = null, guides = []) {
   const daily = new Set(extra);
+  const guide = new Set(guides);
   const entry = (slug) => ['en', 'ru'].map((lang) => `  <url>
     <loc>${esc(absUrl(slug, lang))}</loc>
     <xhtml:link rel="alternate" hreflang="en" href="${esc(absUrl(slug, 'en'))}" />
     <xhtml:link rel="alternate" hreflang="ru" href="${esc(absUrl(slug, 'ru'))}" />
     <xhtml:link rel="alternate" hreflang="x-default" href="${esc(absUrl(slug, 'en'))}" />
 ${lastmod && daily.has(slug) ? `    <lastmod>${lastmod}</lastmod>\n` : ''}    <changefreq>${!slug || daily.has(slug) ? 'daily' : LEGAL_SLUGS.includes(slug) ? 'monthly' : 'weekly'}</changefreq>
-    <priority>${!slug ? '1.0' : slug === 'heroes' ? '0.9' : slug.includes('-vs-') ? '0.5' : daily.has(slug) ? '0.7' : LEGAL_SLUGS.includes(slug) ? '0.3' : '0.8'}</priority>
+    <priority>${!slug ? '1.0' : slug === 'heroes' || slug === 'balagan' ? '0.9' : guide.has(slug) ? '0.7' : slug.includes('-vs-') ? '0.5' : daily.has(slug) ? '0.7' : LEGAL_SLUGS.includes(slug) ? '0.3' : '0.8'}</priority>
   </url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${[null, ...SLUGS, ...extra, ...LEGAL_SLUGS].map(entry).join('\n')}
+${[null, ...SLUGS, ...extra, ...guides, ...LEGAL_SLUGS].map(entry).join('\n')}
 </urlset>
 `;
 }
