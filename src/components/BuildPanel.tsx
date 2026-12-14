@@ -7,8 +7,8 @@ import { useI18n } from '../i18n';
 import type { StringKey } from '../i18n/strings';
 import { HeroPortrait } from './HeroPortrait';
 import { DiamondLoader } from './Brand';
-import { suggestItems, type ItemSuggestion } from '../scoring/itemRules';
-import { COUNTER_ONLY, itemLevel, itemStage, idealBuild } from '../scoring/idealBuild';
+import { suggestItems, urgentItems, type ItemSuggestion, type RuleId } from '../scoring/itemRules';
+import { buyOrder, COUNTER_ONLY, itemLevel, itemStage, idealBuild } from '../scoring/idealBuild';
 import { teamNeeds, type TeamNeed } from '../scoring/teamNeeds';
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react';
@@ -78,15 +78,18 @@ export function BuildPanel({ hero, preferLane, onLane, onClose, enemies = [], al
 
   const item = (id: number) => ix?.items[id];
   const cost = useCallback((id: number) => ix?.costs?.[id], [ix]);
+  const idOfKey = useMemo(() => new Map(Object.entries(ix?.items ?? {}).map(([id, v]) => [v[0], Number(id)])), [ix]);
+  const urgent = useMemo(() => (lane ? urgentItems(enemies, Number(lane) as 1 | 2 | 3 | 4 | 5) : new Map()), [enemies, lane]);
   const suggestions = useMemo<ItemSuggestion[]>(
     () => (lane && build
       ? suggestItems({
         hero, position: Number(lane) as 1 | 2 | 3 | 4 | 5, enemies, build,
         itemKeyOf: (id) => ix?.items[id]?.[0],
+        idOfKey: (k) => idOfKey.get(k),
         available: ix ? new Set(Object.values(ix.items).map((v) => v[0])) : undefined,
       })
       : []),
-    [hero, lane, enemies, build, ix],
+    [hero, lane, enemies, build, ix, idOfKey],
   );
   const ability = (id: number) => ix?.abilities[id];
   const abilityName = (id: number) => {
@@ -144,7 +147,7 @@ export function BuildPanel({ hero, preferLane, onLane, onClose, enemies = [], al
               ))}
             </div>
           )}
-          <IdealRow build={build} final={lane ? state.builds?.final?.[lane] : undefined} itemOf={item} costOf={cost} suggestions={suggestions} needs={teamNeeds(allies, Number(lane) as 1 | 2 | 3 | 4 | 5)} />
+          <IdealRow build={build} final={lane ? state.builds?.final?.[lane] : undefined} itemOf={item} costOf={cost} suggestions={suggestions} needs={teamNeeds(allies, Number(lane) as 1 | 2 | 3 | 4 | 5)} urgent={urgent} />
           <Adaptation suggestions={suggestions} enemies={enemies} />
           <h3 className="mt-6 border-t border-line pt-4 font-display text-[13px] font-bold uppercase tracking-[0.06em] text-muted">{t('build.details')}</h3>
           <BuildBody build={build} itemOf={item} costOf={cost} abilityOf={ability} abilityName={abilityName} highlight={new Set(suggestions.map((x) => x.key))} />
@@ -338,7 +341,7 @@ function Adaptation({ suggestions, enemies }: { suggestions: ItemSuggestion[]; e
                   </span>
                   <span className="mt-0.5 block text-[11px] leading-[14px] text-muted">
                     {s.reasons.map((r) => t(`rule.${r.rule}` as StringKey, { n: r.n })).join(' · ')}
-                    {' · '}{s.buildPct > 0.01 ? t('adapt.inBuild', { pct: Math.round(s.buildPct * 100) }) : t('adapt.consumable')}
+                    {' · '}{s.buildPct > 0.01 ? t('adapt.inBuild', { pct: Math.round(s.buildPct * 100) }) : s.rare ? t('adapt.rareNeeded') : t('adapt.consumable')}
                   </span>
                 </span>
               </li>
@@ -352,8 +355,10 @@ function Adaptation({ suggestions, enemies }: { suggestions: ItemSuggestion[]; e
 }
 
 /** Boots + 6 slots in buying order (src/scoring/idealBuild.ts). */
-function IdealRow({ build, final, itemOf, costOf, suggestions, needs }: {
+function IdealRow({ build, final, itemOf, costOf, suggestions, needs, urgent }: {
   build: Build;
+  /** Items to buy earlier for this draft, with the reason (urgentItems). */
+  urgent: Map<string, { rule: RuleId; heroes: Hero[]; n: number }>;
   final?: FinalInventory;
   itemOf: (id: number) => [string, string, string[]?] | undefined;
   costOf: (id: number) => number | undefined;
@@ -363,6 +368,7 @@ function IdealRow({ build, final, itemOf, costOf, suggestions, needs }: {
   const i18n = useI18n();
   const { t } = i18n;
   const ib = useMemo(() => idealBuild(build, itemOf, suggestions, needs, costOf, final), [build, itemOf, suggestions, needs, costOf, final]);
+  const order = useMemo(() => buyOrder(ib, build, itemOf, costOf, new Set(urgent.keys())), [ib, build, itemOf, costOf, urgent]);
   const needTag = (n?: TeamNeed) => (n ? t(`team.tag.${n.role}` as StringKey) : t('build.kindSituational'));
   const needText = (n: TeamNeed) => t(`team.${n.id}` as StringKey, { names: n.heroes.slice(0, 3).map((h) => i18n.heroName(h)).join(', ') });
   if (!ib.slots.length) return null;
@@ -391,7 +397,7 @@ function IdealRow({ build, final, itemOf, costOf, suggestions, needs }: {
             key={sl.id}
             id={sl.id}
             meta={itemOf(sl.id)}
-            top={`${i + 1}. ${Math.round(sl.pct * 100)}%`}
+            top={sl.pct > 0 ? `${i + 1}. ${Math.round(sl.pct * 100)}%` : `${i + 1}.`}
             bottom={t('build.min', { min: sl.minute })}
             hot={sl.kind === 'draft'}
             tag={sl.kind === 'core' ? t('build.kindCore') : sl.kind === 'draft' ? t('build.kindDraft') : sl.kind === 'team' ? needTag(sl.need) : t('build.kindSituational')}
@@ -419,6 +425,31 @@ function IdealRow({ build, final, itemOf, costOf, suggestions, needs }: {
         )}
       </ol>
       {ib.shard && <p className="mt-2 text-[11px] leading-[14px] text-muted">{t('build.shardNote', { min: ib.shard.minute, pct: Math.round(ib.shard.pct * 100) })}</p>}
+      {order.length > 1 && (
+        <div className="mt-4">
+          <h4 className="label mb-1.5">{t('build.order')}</h4>
+          <ol className="flex flex-wrap items-start gap-x-1 gap-y-2">
+            {order.map((st, i) => {
+              const meta = itemOf(st.id);
+              const why = st.urgent ? urgent.get(st.key) : undefined;
+              const sub = st.urgent ? t('build.orderUrgent') : st.kind === 'part' ? t('build.orderPart') : st.kind === 'upgrade' && st.from != null ? t('build.orderUp', { from: itemOf(st.from)?.[1] ?? '' }) : '';
+              return (
+                <li key={`${st.id}-${i}`} className="flex items-start gap-1">
+                  {i > 0 && <span aria-hidden="true" className="mt-[7px] text-[12px] text-muted">→</span>}
+                  <span className="flex w-[62px] flex-col items-center text-center" title={[meta?.[1], why ? t('build.orderUrgentHint', { reason: t(`rule.${why.rule}` as StringKey, { n: why.n }) }) : ''].filter(Boolean).join(' · ')}>
+                    <span className={`relative h-[30px] w-[42px] overflow-hidden rounded bg-surface-2 ${st.urgent ? 'ring-2 ring-accent' : ''}`}>
+                      {meta && <img src={itemImg(meta[0])} alt="" width={42} height={30} loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+                    </span>
+                    <span className="mt-0.5 w-full truncate text-[10px] leading-[12px] text-ink">{meta ? SHORT_NAMES[meta[0]] ?? meta[1] : `#${st.id}`}</span>
+                    {sub && <span className={`w-full truncate text-[10px] leading-[12px] ${st.urgent ? 'font-semibold text-accent' : 'text-muted'}`}>{sub}</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="mt-1.5 text-[11px] leading-[14px] text-muted">{t('build.orderNote')}</p>
+        </div>
+      )}
       {ib.onDemand.length > 0 && (
         <div className="mt-3">
           <h4 className="label mb-1.5">{t('build.onDemand')}</h4>

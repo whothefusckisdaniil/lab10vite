@@ -289,6 +289,8 @@ export function idealBuild(
   // `pool` because its component "holds the slot" — but when the draft asks
   // for the upgrade, the upgrade is what goes into the slot, and its
   // components leave the build (the slot is the same item, finished).
+  const coreMinutes = pool.filter((x) => share(x) >= IDEAL.corePct).map((x) => x[2]).sort((a, b) => a - b);
+  const coreMinute = coreMinutes.length ? coreMinutes[Math.floor(coreMinutes.length / 2)] : 25;
   const draft = suggestions
     .map((s) => ({
       s,
@@ -296,7 +298,10 @@ export function idealBuild(
       // Staff → Hurricane Pike already is a Force Staff); else the rare upgrade itself
       x: pool.find((p) => key(p[0]) === s.key)
         ?? pool.find((p) => comps(p[0]).includes(s.key))
-        ?? allLater.find((p) => key(p[0]) === s.key),
+        ?? allLater.find((p) => key(p[0]) === s.key)
+        // an item this hero's build lacks (MKB on Razor vs evasion): no share,
+        // its minute the middle of the core's
+        ?? (s.rare && s.id != null && itemOf(s.id) ? ([s.id, 0, coreMinute, 0] as (typeof pool)[number]) : undefined),
     }))
     .filter((d): d is { s: ItemSuggestion; x: (typeof pool)[number] } => !!d.x)
     .filter((d, i, all) => all.findIndex((o) => o.x[0] === d.x[0]) === i)
@@ -383,4 +388,77 @@ export function idealBuild(
     // the real share is higher — a low bar, and the UI says so.
     shard: shardRow && shardRow[1] >= IDEAL.shardMinPct ? { id: shardRow[0], pct: shardRow[1], minute: shardRow[2] } : null,
   };
+}
+
+/** One purchase in the buying order. */
+export interface BuyStep {
+  id: number;
+  key: string;
+  minute: number;
+  /** boots / early: before the core; part: an item bought on its own and upgraded later (Maelstrom);
+   *  upgrade: the slot finished from that part (Mjollnir); item: a slot bought whole. */
+  kind: 'boots' | 'early' | 'part' | 'upgrade' | 'item';
+  /** For an upgrade: the part it is built from. */
+  from?: number;
+  /** Moved earlier for this draft (urgentItems: BKB against a lot of control). */
+  urgent?: boolean;
+}
+
+/** A part is a step of its own when it is bought alone by this many of the hero's players. */
+export const BUY_PART_MIN_PCT = 0.15;
+
+/**
+ * The order to buy the ideal build in: boots and early items, then the slots
+ * by their typical minute — a slot whose intermediate the hero buys on its
+ * own first (Maelstrom → Mjollnir, Yasha → Sange and Yasha) as two steps,
+ * the part at its minute and the upgrade at the slot's. Items this draft
+ * needs early (urgent: BKB against a lot of control) go right after the
+ * first big purchase, and the first item is finished before the next is
+ * started: Maelstrom → BKB → Mjollnir → Yasha → Sange and Yasha.
+ */
+export function buyOrder(
+  ib: IdealBuild,
+  build: Build,
+  itemOf: (id: number) => [string, string, string[]?] | undefined,
+  costOf: (id: number) => number | undefined = () => undefined,
+  urgent: ReadonlySet<string> = new Set(),
+): BuyStep[] {
+  const key = (id: number) => itemOf(id)?.[0] ?? '';
+  const steps: BuyStep[] = [];
+  if (ib.boots) steps.push({ id: ib.boots.id, key: key(ib.boots.id), minute: ib.boots.minute, kind: 'boots' });
+  for (const e of ib.early) steps.push({ id: e.id, key: e.key, minute: e.minute, kind: 'early' });
+  const used = new Set<number>();
+  for (const sl of ib.slots) {
+    const comps = itemOf(sl.id)?.[2] ?? [];
+    const part = build.items
+      .filter((x) => comps.includes(key(x[0])) && !used.has(x[0]) && x[1] >= BUY_PART_MIN_PCT && x[2] < sl.minute
+        && itemStage(key(x[0]), costOf(x[0]), x[2]) === 'main')
+      .sort((a, b) => b[1] - a[1])[0];
+    if (part) {
+      used.add(part[0]);
+      steps.push({ id: part[0], key: key(part[0]), minute: part[2], kind: 'part' });
+      steps.push({ id: sl.id, key: sl.key, minute: sl.minute, kind: 'upgrade', from: part[0] });
+    } else steps.push({ id: sl.id, key: sl.key, minute: sl.minute, kind: 'item' });
+  }
+  const rank = (k: BuyStep['kind']) => (k === 'early' || k === 'boots' ? 0 : 1);
+  steps.sort((a, b) => rank(a.kind) - rank(b.kind) || a.minute - b.minute || (a.kind === 'part' ? -1 : b.kind === 'part' ? 1 : 0));
+  // urgent items: right after the first big purchase
+  const big = (x: BuyStep) => x.kind === 'part' || x.kind === 'item' || x.kind === 'upgrade';
+  for (const k of urgent) {
+    const i = steps.findIndex((x) => x.key === k && x.kind !== 'part');
+    const first = steps.findIndex(big);
+    if (i < 0 || first < 0 || i <= first + 1) continue;
+    const [step] = steps.splice(i, 1);
+    steps.splice(first + 1, 0, { ...step, urgent: true });
+  }
+  // the first big item is finished before the next one is started: its
+  // upgrade comes right after it (and after what was moved up for the draft)
+  const first = steps.findIndex(big);
+  if (first >= 0 && steps[first].kind === 'part') {
+    const u = steps.findIndex((x) => x.kind === 'upgrade' && x.from === steps[first].id);
+    let at = first + 1;
+    while (at < steps.length && steps[at].urgent) at++;
+    if (u > at) steps.splice(at, 0, steps.splice(u, 1)[0]);
+  }
+  return steps;
 }

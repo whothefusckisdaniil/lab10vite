@@ -60,7 +60,9 @@ interface Rule {
   id: RuleId;
   /** null = not triggered; otherwise how strongly (≥ 1) and who triggered it. */
   test: (p: EnemyProfile) => { strength: number; heroes: Hero[]; n: number } | null;
-  items: { key: string; pos: Pos[]; melee?: boolean; attr?: string[] }[];
+  /** attackers: also for a right-click carry that rarely buys it — the answer
+   *  this draft needs, whatever the hero's average build (MKB vs evasion). */
+  items: { key: string; pos: Pos[]; melee?: boolean; attr?: string[]; attackers?: boolean }[];
 }
 
 const CORES: Pos[] = [1, 2, 3];
@@ -109,7 +111,7 @@ export const RULES: Rule[] = [
     id: 'evasion',
     test: (p) => (p.flags.eva.length ? { strength: 1, heroes: p.flags.eva, n: p.flags.eva.length } : null),
     items: [
-      { key: 'monkey_king_bar', pos: [1, 2] },
+      { key: 'monkey_king_bar', pos: [1, 2], attackers: true },
       { key: 'bloodthorn', pos: [1, 2] },
     ],
   },
@@ -203,6 +205,10 @@ export interface ItemSuggestion {
   /** Share of games this hero/position buys it in the statistical build (0 when it does not appear). */
   buildPct: number;
   reasons: { rule: RuleId; heroes: Hero[]; n: number }[];
+  /** The item's id, when known (idOfKey): lets the ideal build place an item the hero's build lacks. */
+  id?: number;
+  /** Suggested although this hero rarely buys it (a rule item for attackers). */
+  rare?: boolean;
 }
 
 export const MAX_SUGGESTIONS = 4;
@@ -217,7 +223,29 @@ const ALWAYS_AVAILABLE = new Set(['dust', 'gem', 'ward_sentry']);
  * in ≥ 60% of games (the core) are not repeated; the more often it buys an
  * item, the higher it ranks. One item collects every rule that asks for it.
  */
-export function suggestItems({ hero, position, enemies, build, itemKeyOf, available }: {
+/** A right-click carry: deals physical (or mixed) damage and is tagged a carry. */
+export function isAttacker(hero: Hero): boolean {
+  const t = tagsFor(hero.key);
+  return !!t && t.flags.has('carry') && t.damage !== 'magic';
+}
+
+/**
+ * Items to buy earlier than the statistics say for this draft: BKB right
+ * after the first big item when the enemies have a lot of control or magic
+ * (the same triggers as the 'disables' and 'magic' rules), for cores.
+ */
+export function urgentItems(enemies: Hero[], position: Pos): Map<string, { rule: RuleId; heroes: Hero[]; n: number }> {
+  const out = new Map<string, { rule: RuleId; heroes: Hero[]; n: number }>();
+  if (!enemies.length || !CORES.includes(position)) return out;
+  const p = enemyProfile(enemies);
+  for (const id of ['disables', 'magic'] as const) {
+    const hit = RULES.find((r) => r.id === id)!.test(p);
+    if (hit && !out.has('black_king_bar')) out.set('black_king_bar', { rule: id, heroes: hit.heroes, n: hit.n });
+  }
+  return out;
+}
+
+export function suggestItems({ hero, position, enemies, build, itemKeyOf, idOfKey, available }: {
   hero: Hero;
   /** Item keys bought by any hero this patch (the builds index). An item no one
    *  buys is not suggested — it may have been removed from the game. */
@@ -227,6 +255,8 @@ export function suggestItems({ hero, position, enemies, build, itemKeyOf, availa
   build: Build | null;
   /** itemId → item key, to match the statistical build. */
   itemKeyOf: (id: number) => string | undefined;
+  /** item key → id (builds index), to hand the ideal build items its build lacks. */
+  idOfKey?: (key: string) => number | undefined;
 }): ItemSuggestion[] {
   if (!enemies.length) return [];
   const profile = enemyProfile(enemies);
@@ -250,8 +280,11 @@ export function suggestItems({ hero, position, enemies, build, itemKeyOf, availa
       // Only items this hero really buys at this position (the build lists
       // items bought in >= 5% of games): a top item nobody builds on this hero
       // (BKB on Juggernaut, who has Blade Fury) is not recommended at all.
-      if (build && pct === 0 && !ALWAYS_AVAILABLE.has(it.key)) continue;
-      const s = byKey.get(it.key) ?? { key: it.key, name: RULE_ITEM_NAMES[it.key] ?? it.key, score: 0, buildPct: pct, reasons: [] };
+      // A right-click carry against evasion is the exception: MKB is the
+      // answer even on a hero that rarely needs it (Razor vs Phantom Assassin).
+      const rare = !!build && pct === 0 && !ALWAYS_AVAILABLE.has(it.key);
+      if (rare && !(it.attackers && isAttacker(hero))) continue;
+      const s = byKey.get(it.key) ?? { key: it.key, name: RULE_ITEM_NAMES[it.key] ?? it.key, score: 0, buildPct: pct, reasons: [], ...(rare ? { rare: true } : {}), ...(idOfKey?.(it.key) != null ? { id: idOfKey(it.key) } : {}) };
       // stronger trigger → higher; items this hero buys more often fit better
       s.score += hit.strength * (1 + Math.min(pct, 0.5) * 2);
       s.reasons.push({ rule: rule.id, heroes: hit.heroes, n: hit.n });

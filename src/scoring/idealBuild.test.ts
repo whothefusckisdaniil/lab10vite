@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Build } from '../data/dataset';
-import { idealBuild, itemLevel } from './idealBuild';
+import { buyOrder, idealBuild, itemLevel } from './idealBuild';
 import type { ItemSuggestion } from './itemRules';
 
 const ITEMS: Record<number, [string, string, string[]?]> = {
@@ -405,5 +405,39 @@ describe('what winners end with (final inventories)', () => {
     // a rarer item mostly held together with the other: both too
     const rare = idealBuild(build, of, [], [], () => 3000, { n: 150, items: [[147, 0.8], [154, 0.08]], pairs: [[147, 154, 0.06]] });
     expect(rare.slots.map((s) => s.key)).toEqual(expect.arrayContaining(['manta', 'sange_and_yasha']));
+  });
+});
+
+describe('buying order', () => {
+  // Razor-like: Maelstrom early, Mjollnir later, BKB core
+  const R: Record<number, [string, string, string[]?]> = {
+    63: ['power_treads', 'Power Treads'], 166: ['maelstrom', 'Maelstrom', ['javelin', 'gloves']], 158: ['mjollnir', 'Mjollnir', ['maelstrom', 'hyperstone']],
+    170: ['yasha', 'Yasha'], 154: ['sange_and_yasha', 'Sange and Yasha', ['sange', 'yasha']], 116: ['black_king_bar', 'Black King Bar', ['ogre_axe', 'mithril_hammer']],
+    156: ['satanic', 'Satanic'], 135: ['monkey_king_bar', 'Monkey King Bar'],
+  };
+  const of = (id: number) => R[id];
+  const cost = (id: number) => ({ 166: 2950, 158: 5450, 170: 2050, 154: 4100, 116: 4050, 156: 5050, 135: 4975, 63: 1400 })[id];
+  const B = {
+    m: 50000, low: false, start: [], talents: [], skills: [], boots: [[63, 0.7, 8]],
+    items: [[166, 0.3, 14, 50], [158, 0.4, 20, 52], [170, 0.7, 16, 50], [154, 0.45, 20, 51], [116, 0.74, 27, 50], [156, 0.5, 36, 52]],
+  } as unknown as Build;
+  const mkb: ItemSuggestion = { key: 'monkey_king_bar', name: 'Monkey King Bar', score: 1, buildPct: 0, reasons: [], id: 135, rare: true };
+
+  it('puts a suggested item the build lacks into a slot, with no share', () => {
+    const ib = idealBuild(B, of, [mkb], [], cost);
+    const slot = ib.slots.find((s) => s.key === 'monkey_king_bar')!;
+    expect(slot.kind).toBe('draft');
+    expect(slot.pct).toBe(0);
+  });
+
+  it('buys the part first, BKB right after it against control, then finishes the first item', () => {
+    const ib = idealBuild(B, of, [mkb], [], cost);
+    const plain = buyOrder(ib, B, of, cost).map((s) => s.key);
+    expect(plain).toEqual(['power_treads', 'maelstrom', 'mjollnir', 'yasha', 'sange_and_yasha', 'black_king_bar', 'monkey_king_bar', 'satanic']);
+    const steps = buyOrder(ib, B, of, cost, new Set(['black_king_bar']));
+    expect(steps.map((s) => s.key)).toEqual(['power_treads', 'maelstrom', 'black_king_bar', 'mjollnir', 'yasha', 'sange_and_yasha', 'monkey_king_bar', 'satanic']);
+    expect(steps.find((s) => s.key === 'black_king_bar')?.urgent).toBe(true);
+    expect(steps.find((s) => s.key === 'mjollnir')).toMatchObject({ kind: 'upgrade', from: 166 });
+    expect(steps.find((s) => s.key === 'maelstrom')?.kind).toBe('part');
   });
 });

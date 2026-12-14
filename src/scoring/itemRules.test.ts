@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import heroesRaw from '../../public/data/heroes.json';
 import type { Hero } from '../types';
 import { counterTagsFor, HERO_TAGS, parseTags } from '../data/heroTags';
-import { enemyProfile, suggestItems } from './itemRules';
+import { enemyProfile, suggestItems, urgentItems } from './itemRules';
 import type { Build } from '../data/dataset';
 
 const heroes = heroesRaw as unknown as Hero[];
@@ -75,6 +75,23 @@ describe('enemy-draft item rules', () => {
     // without a build there is nothing to check against: rules alone
     const blind = suggestItems({ hero: byKey('juggernaut'), position: 1, enemies, build: null, itemKeyOf: () => undefined });
     expect(blind.map((x) => x.key)).toContain('black_king_bar');
+  });
+
+  it('asks a right-click carry for MKB against evasion even when it rarely buys one (Razor vs PA)', () => {
+    const enemies = team('ogre_magi', 'sand_king', 'phantom_assassin', 'disruptor', 'lion');
+    const build = { items: [[116, 0.74, 27, 50]], boots: [] } as unknown as Build;
+    const keyOf = (id: number) => ({ 116: 'black_king_bar' })[id];
+    const razor = suggestItems({ hero: byKey('razor'), position: 1, enemies, build, itemKeyOf: keyOf, idOfKey: (k) => (k === 'monkey_king_bar' ? 135 : undefined) });
+    expect(razor.map((x) => [x.key, x.rare, x.id])).toEqual([['monkey_king_bar', true, 135]]);
+    // not a caster, and not for what is no answer to the draft (Bloodthorn stays out)
+    expect(suggestItems({ hero: byKey('lina'), position: 2, enemies, build, itemKeyOf: keyOf }).map((x) => x.key)).not.toContain('monkey_king_bar');
+  });
+
+  it('moves BKB up for cores against a lot of control, not for supports', () => {
+    const enemies = team('ogre_magi', 'sand_king', 'phantom_assassin', 'disruptor', 'lion');
+    expect([...urgentItems(enemies, 1).keys()]).toEqual(['black_king_bar']);
+    expect(urgentItems(enemies, 5).size).toBe(0);
+    expect(urgentItems(team('phantom_assassin', 'juggernaut'), 1).size).toBe(0);
   });
 
   it('never suggests an item nobody buys this patch (removed from the game)', () => {
