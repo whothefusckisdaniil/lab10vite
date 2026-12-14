@@ -352,3 +352,13 @@ html.ny .filters, html.ny .secnav { top: calc(var(--head-h) + 6px); }
 @media (max-width: 767px) { :root { --head-h: 56px; } .top .wrap { padding: 0 16px; } }
 @media (max-width: 439px) { .logo .wm { display: none; } .top .acts { gap: 6px; } }
 @media (min-width: 1024px) { .top .hb .s { display: none; } }
+/* "The meta for you" closed by default: one line and the Expand button */
+.mm-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mm-intro { min-width: 0; }
+.mymeta.closed .mm-lead { margin-bottom: 0; }
+.mymeta:not(.closed) .mm-top { align-items: flex-start; }
+.mm-toggle { flex: none; gap: 6px; min-height: 40px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.mm-toggle svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform 160ms ease-out; }
+.mm-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.mymeta.closed { padding-top: 12px; padding-bottom: 12px; }
+@media (max-width: 640px) { .mm-top { flex-wrap: wrap; } .mm-toggle { width: 100%; justify-content: center; } }

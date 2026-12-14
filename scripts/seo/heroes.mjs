@@ -496,6 +496,9 @@ const COPY = {
 const MY = {
   en: {
     title: 'The meta for you',
+    teaser: 'Your heroes in this meta: your win rate next to everyone’s, what to keep, what fell off and what to try.',
+    expand: 'Expand',
+    collapse: 'Collapse',
     lead: 'Enter your Dota ID and see your heroes in this meta: they light up in the table next to your own win rate, plus what to keep, what fell off and what to try.',
     label: 'Dota ID or profile link',
     placeholder: 'Dota ID or a Dotabuff / Steam link',
@@ -528,6 +531,9 @@ const MY = {
   },
   ru: {
     title: 'Мета под тебя',
+    teaser: 'Твои герои в этой мете: твой винрейт рядом с общим, кого оставить, кто выпал и кого попробовать.',
+    expand: 'Развернуть',
+    collapse: 'Свернуть',
     lead: 'Введи свой Dota ID и посмотри на свою мету: твои герои подсветятся в таблице рядом с твоим винрейтом, а ниже — кого оставить, кто выпал и кого попробовать.',
     label: 'Dota ID или ссылка на профиль',
     placeholder: 'Dota ID или ссылка Dotabuff / Steam',
@@ -573,7 +579,7 @@ function plural(n, one, few, many) {
  * x: { me(v), draw, st, H, D, L, M: words, rankName, posName, profileHref }.
  */
 function myMetaClient(x) {
-  var API = 'https://api.opendota.com/api', PK = 'lp.playerId', TTL = 6 * 3600 * 1000;
+  var API = 'https://api.opendota.com/api', PK = 'lp.playerId', OPEN = 'lp.myMetaOpen', TTL = 6 * 3600 * 1000;
   var box = document.getElementById('mymeta'); if (!box) return;
   var body = box.querySelector('.mm-body'), M = x.M, L = x.L, H = x.H;
   var BR = ['HERALD_GUARDIAN', 'CRUSADER_ARCHON', 'LEGEND_ANCIENT', 'DIVINE_IMMORTAL'];
@@ -711,14 +717,39 @@ function myMetaClient(x) {
     var input = showForm('', '');
     if (input) input.focus();
   });
-  var saved = ls(PK);
-  if (saved && /^\d+$/.test(saved)) { load(+saved, false); return; }
-  showForm('', '');
-  fetch('/api/me', { credentials: 'same-origin' }).then(function (r) {
-    return (r.headers.get('content-type') || '').indexOf('application/json') >= 0 ? r.json() : null;
-  }).then(function (d) {
-    if (d && d.available && d.signedIn && d.accountId && !cur && !busy) load(d.accountId, false);
-  }, function () { /* no account */ });
+  function start() {
+    var saved = ls(PK);
+    if (saved && /^\d+$/.test(saved)) { load(+saved, false); return; }
+    var input = showForm('', ''), mine = busy;
+    fetch('/api/me', { credentials: 'same-origin' }).then(function (r) {
+      return (r.headers.get('content-type') || '').indexOf('application/json') >= 0 ? r.json() : null;
+    }).then(function (d) {
+      if (d && d.available && d.signedIn && d.accountId && !cur && busy === mine && !body.hidden) load(d.accountId, false);
+    }, function () { /* no account */ });
+    return input;
+  }
+  // closed by default; open → the player (or the form), closed → the plain table again, with the rank it had
+  var toggle = box.querySelector('.mm-toggle'), rank0 = null;
+  function setOpen(on, byHand) {
+    box.classList.toggle('closed', !on);
+    body.hidden = !on;
+    toggle.setAttribute('aria-expanded', String(on));
+    toggle.querySelector('span').textContent = on ? M.collapse : M.expand;
+    ls(OPEN, on ? '1' : null);
+    if (on) {
+      rank0 = x.st.rank;
+      var input = start();
+      if (byHand && input) input.focus();
+    } else {
+      busy++;
+      var had = cur; x.me(null); cur = null;
+      body.innerHTML = form; box.classList.remove('has-me');
+      if (had) { if (rank0 != null) x.st.rank = rank0; x.draw(); }
+    }
+  }
+  toggle.hidden = false;
+  toggle.addEventListener('click', function () { setOpen(body.hidden, true); });
+  if (ls(OPEN) === '1') setOpen(true, false);
 }
 
 /** An object literal for an inline script: strings as JSON, functions as source. */
@@ -770,9 +801,10 @@ export function renderHeroesIndex(model, lang) {
   const section = (title, lead, cards) => cards.length ? `<section><h2>${esc(title)}</h2><p>${esc(lead)}</p><div class="hgrid">${cards.join('')}</div></section>` : '';
   const my = MY[lang];
   // "The meta for you": the form until the script knows the player (src: the inline script below)
-  const mine = `<section class="mymeta" id="mymeta" aria-labelledby="mm-title">
-<div class="mm-top"><h2 id="mm-title">${esc(my.title)}</h2><p class="mm-lead">${esc(my.lead)}</p></div>
-<div class="mm-body" aria-live="polite"><form class="mm-form"><label class="sr" for="mm-id">${esc(my.label)}</label><input id="mm-id" class="mm-id" name="id" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="${esc(my.placeholder)}" /><button type="submit" class="btn">${esc(my.show)}</button><p class="mm-msg" role="alert" hidden></p><p class="mm-note">${esc(my.privacy)}</p></form></div>
+  // closed until asked for: most come for the meta itself (the script opens it, and remembers that)
+  const mine = `<section class="mymeta closed" id="mymeta" aria-labelledby="mm-title">
+<div class="mm-top"><div class="mm-intro"><h2 id="mm-title">${esc(my.title)}</h2><p class="mm-lead">${esc(my.teaser)}</p></div><button type="button" class="btn ghost mm-toggle" aria-expanded="false" aria-controls="mm-body" hidden><span>${esc(my.expand)}</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
+<div class="mm-body" id="mm-body" aria-live="polite" hidden><form class="mm-form"><label class="sr" for="mm-id">${esc(my.label)}</label><input id="mm-id" class="mm-id" name="id" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="${esc(my.placeholder)}" /><button type="submit" class="btn">${esc(my.show)}</button><p class="mm-msg" role="alert" hidden></p><p class="mm-note">${esc(my.privacy)}</p></form></div>
 </section>`;
   const html = `<main class="wrap wide">
 <div class="hero">
