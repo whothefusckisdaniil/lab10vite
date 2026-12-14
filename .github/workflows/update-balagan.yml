@@ -4,6 +4,8 @@ name: Update Midway of Madness guide
 # after a game update the souvenirs, relics, recipes and upgrades change by
 # themselves. A souvenir whose English text changed shows the game's English
 # until scripts/balagan/ru.json is updated; the run lists those in its summary.
+# Every day it also samples a day of runs from OpenDota (scripts/balagan/stats.mjs,
+# no key): the builds' win rates, the winners' items and the leveling.
 on:
   schedule:
     - cron: '41 6 * * *'
@@ -20,7 +22,7 @@ concurrency:
 jobs:
   balagan:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     permissions:
       contents: write
     steps:
@@ -37,12 +39,17 @@ jobs:
       - name: Import the mode from the game files
         run: node scripts/balagan/import.mjs --missing | tee import.log
 
+      - name: Sample a day of runs (OpenDota)
+        # a failed sample keeps yesterday's statistics
+        continue-on-error: true
+        run: node scripts/balagan/stats.mjs --matches 1000
+
       - name: Anything new?
         id: diff
         run: |
-          if git diff --quiet -- scripts/balagan/data.json; then
+          if git diff --quiet -- scripts/balagan/data.json scripts/balagan/stats.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "The game files did not change."
+            echo "Nothing changed."
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
             { echo '### Midway of Madness: the game files changed'; echo '```'; cat import.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -60,8 +67,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add scripts/balagan/data.json
-          git commit -m "chore(balagan): refresh Midway of Madness from the game files ($(date -u +%F))"
+          git add scripts/balagan/data.json scripts/balagan/stats.json
+          git commit -m "chore(balagan): refresh Midway of Madness data and run statistics ($(date -u +%F))"
           for attempt in 1 2 3; do
             if git push origin HEAD:main; then exit 0; fi
             git pull --rebase origin main

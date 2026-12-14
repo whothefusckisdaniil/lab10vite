@@ -6,20 +6,23 @@
  * changed since it was translated).
  *
  *   /balagan               the heroes, what the mode is, where to start
- *   /balagan/<hero>        what to take: souvenirs by ability, relics with
- *                          recipes, shop items, augments
+ *   /balagan/<hero>        a souvenir per build (TOP: the best win rate),
+ *                          the build's items, souvenirs and leveling,
+ *                          augments, relics with recipes; a mini planner
  *   /balagan/upgrades      the «Странный обмен» tree, planned by tapping
  *   /balagan/souvenirs     every souvenir, searchable, by hero
  *   /balagan/relics        every hero relic (antique) and its recipes
  *   /balagan/guide         the run, difficulties, terms
  *
- * No statistics: every number is the game's. The pages say so.
+ * Names, numbers and recipes are the game's; win rates, items and leveling
+ * come from sampled runs (scripts/balagan/stats.json, see stats.mjs).
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { absUrl, esc, frame, pageUrl, SITE } from './render.mjs';
 import { heroSlug, parseRuNames } from './heroes.mjs';
+import { sumDays } from '../balagan/stats.mjs';
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react';
 const CSS_HREF = (() => { try { return `/pages/balagan.css?v=${createHash('sha256').update(readFileSync(new URL('../../public/pages/balagan.css', import.meta.url))).digest('hex').slice(0, 10)}`; } catch { return '/pages/balagan.css'; } })();
@@ -58,7 +61,10 @@ const T = {
 
 export function loadBalagan(root) {
   const read = (p) => readFileSync(path.join(root, p), 'utf8');
+  let stats = null;
+  try { stats = JSON.parse(read('scripts/balagan/stats.json')); } catch { /* no statistics yet: the pages go by the game files */ }
   return makeBalagan({
+    stats,
     data: JSON.parse(read('scripts/balagan/data.json')),
     ru: JSON.parse(read('scripts/balagan/ru.json')),
     heroes: JSON.parse(read('public/data/heroes.json')),
@@ -66,7 +72,10 @@ export function loadBalagan(root) {
   });
 }
 
-export function makeBalagan({ data, ru, heroes, ruNames }) {
+/** Fewer runs than this and a build's win rate is not shown as a rate. */
+export const MIN_RUNS = 30;
+
+export function makeBalagan({ data, ru, heroes, ruNames, stats = null }) {
   const byKey = new Map(heroes.map((h) => [h.key.replace(/^npc_dota_hero_/, ''), h]));
   const list = data.heroes.map((h) => {
     const base = byKey.get(h.key);
@@ -95,7 +104,67 @@ export function makeBalagan({ data, ru, heroes, ruNames }) {
   };
   const abilHero = {};
   for (const h of list) for (const a of h.abilities) abilHero[a] ??= h.key;
-  return { data, list, hero, souvOf, relicOf, abilOf, abilHero, text, label, build: data.source.build };
+  const summed = stats ? sumDays(Object.values(stats.days ?? {})) : {};
+  const itemInfo = (k) => data.items[k] ?? data.antiques[k] ?? stats?.items?.[k] ?? null;
+  for (const h of list) h.st = heroStats(h, summed[h.key], stats?.heroes?.[h.key], itemInfo, data, text);
+  return { data, list, hero, souvOf, relicOf, abilOf, abilHero, text, label, itemInfo, stats, build: data.source.build };
+}
+
+/**
+ * A hero's builds from the run statistics: per ability with a souvenir, its
+ * runs, wins and share; the best by win rate (with MIN_RUNS); what to buy
+ * (6 items most often held by the build's winners, 3 more), the leveling, and
+ * 3 more souvenirs (those of the abilities maxed next, then the hero's own
+ * souvenirs that name the ability). Without statistics: the game's shop.
+ */
+function heroStats(h, S, day, itemInfo, data, text) {
+  const abil = Object.keys(h.byAbility).filter((a) => h.byAbility[a]?.length);
+  const total = abil.reduce((a, k) => a + (S?.builds?.[k]?.n ?? 0), 0);
+  const builds = {};
+  for (const a of abil) {
+    const B = S?.builds?.[a];
+    const n = B?.n ?? 0, w = B?.w ?? 0;
+    const big = (k) => { const x = itemInfo(k); return x && (x.cost ?? 0) >= 1000; };
+    // the share of the build's winners holding the item at the end; with few wins, of all its runs
+    const byWin = w >= 10;
+    const items = B ? Object.entries(B.items).filter(([k]) => big(k)).map(([k, [nn, ww]]) => ({ k, n: nn, w: ww, pct: byWin ? ww / w : nn / n, byWin })).sort((x, y) => y.pct - x.pct || y.n - x.n) : [];
+    const orders = B ? Object.entries(B.orders).filter(([o]) => o.split('>').length >= 2).map(([o, [nn, ww]]) => ({ o: o.split('>'), n: nn, w: ww })).sort((x, y) => y.n - x.n) : [];
+    const slots = (B?.slots ?? []).map((s) => Object.entries(s).sort((x, y) => y[1] - x[1])[0]?.[0] ?? null);
+    // more souvenirs: the next abilities' own, then the hero's that name this ability
+    const next = (orders[0]?.o ?? []).filter((x) => x !== a && h.byAbility[x]?.length).map((x) => h.byAbility[x][0]);
+    const name = data.abilities[a]?.name?.toLowerCase() ?? '';
+    const own = [...h.souvenirs, ...h.flex].filter((s) => !Object.values(h.byAbility).flat().includes(s));
+    const names = own.filter((s) => text(s, 'en').blocks.some((b) => b.t.toLowerCase().includes(name)));
+    const more = [...new Set([...next, ...names, ...abil.filter((x) => x !== a).map((x) => h.byAbility[x][0]), ...own])].slice(0, 3);
+    builds[a] = { n, w, wr: n ? w / n : null, pick: total ? n / total : null, items: items.slice(0, 9), orders: orders.slice(0, 3), slots, more };
+  }
+  if (!S) {
+    // no runs: the shop's own items, most expensive first
+    const shop = [...h.items].sort((x, y) => (itemInfo(y)?.cost ?? 0) - (itemInfo(x)?.cost ?? 0)).map((k) => ({ k }));
+    for (const a of abil) builds[a].items = shop.slice(0, 9);
+  }
+  const ok = abil.filter((a) => builds[a].n >= MIN_RUNS);
+  const top = ok.length ? ok.reduce((x, y) => (builds[y].wr > builds[x].wr ? y : x)) : null;
+  return { builds, order: abil, top, runs: S?.n ?? 0, wins: S?.w ?? 0, day: day ?? null, sampled: total };
+}
+
+/** The hero's share of won runs over the last day, against the mode's. */
+function heroWr(m, h, lang) {
+  const d = m.stats?.heroes?.[h.key];
+  if (!d || d.n < 1000) return '';
+  const wr = d.w / d.n, avg = m.stats.winPct;
+  const cls = wr >= avg + 0.02 ? ' up' : wr <= avg - 0.02 ? ' down' : '';
+  return `<span class="bz-chip wr${cls}" title="${esc(lang === 'ru' ? `${num(d.n, lang)} забегов за сутки` : `${num(d.n, lang)} runs in the last day`)}">${esc(lang === 'ru' ? 'Побед' : 'Wins')} <b>${Math.round(wr * 100)}%</b> <small>${esc(lang === 'ru' ? `в среднем ${Math.round(avg * 100)}%` : `avg ${Math.round(avg * 100)}%`)}</small></span>`;
+}
+
+/** Where the win rates come from: the sample's size, days and date. */
+function statsNote(m, lang) {
+  const days = Object.values(m.stats.days ?? {});
+  const runs = days.reduce((a, d) => a + (d.runs ?? 0), 0);
+  const date = new Date(m.stats.updated).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return lang === 'ru'
+    ? `Доли побед, предметы и прокачка — по ${num(runs, lang)} забегам за ${days.length} дн. (выборка матчей OpenDota), обновлено ${date}. Сборка забега — способность, которая первой получила 4-е очко; сувениры Steam в данных матча не отдаёт.`
+    : `Win rates, items and leveling come from ${num(runs, lang)} runs over ${days.length} days (a sample of OpenDota matches), updated ${date}. A run's build is the ability that got its 4th point first; Steam's match data has no souvenirs.`;
 }
 
 /** "BONUS ATTACK SPEED" → "Bonus attack speed"; sentence case kept. */
@@ -328,23 +397,57 @@ export function renderBalaganHero(m, key, lang) {
     : `What to take on ${h.name} in Midway of Madness: souvenirs for ${abilNames.slice(0, 3).join(', ')}, ${relics.length} antiques with recipes (${relics.slice(0, 3).map((r) => D.antiques[r].name).join(', ')}…), shop items and augments. ${h.free ? 'The hero is free.' : `Unlocked for ${h.cost} Cogs.`}`;
 
   const R = t.rarity;
+  const st = h.st;
+  const pct = (x) => `${Math.round(x * 100)}%`;
   const step = (n, label) => `<div class="bz-step"><i>${n}</i>${esc(label)}</div>`;
-  const panels = withSouv.map((a) => {
+  // the builds, best first: by win rate where there are enough runs, then by how often they are picked
+  const order = [...withSouv].sort((x, y) => (x === st.top ? -1 : y === st.top ? 1 : 0) || ((st.builds[y].n >= MIN_RUNS ? st.builds[y].wr : -1) - (st.builds[x].n >= MIN_RUNS ? st.builds[x].wr : -1)) || st.builds[y].n - st.builds[x].n);
+  const tile = (k, it, note) => `<div class="bz-buy">${D.antiques[k] ? relicIcon(m, k, 40) : itemIcon(it, 40)}<span><b>${esc(it?.name ?? keyName(k))}</b>${note}</span></div>`;
+  const itemTile = (x) => {
+    const it = m.itemInfo(x.k);
+    const note = x.pct != null ? `<small class="pct" title="${esc(x.byWin ? (ru ? 'доля победителей с этим предметом в конце забега' : 'share of winners holding it at the end of the run') : (ru ? 'доля забегов сборки с этим предметом в конце' : 'share of the build\'s runs ending with it'))}">${esc(pct(x.pct))}</small>` : it?.cost ? `<small class="gold">${esc(num(it.cost, lang))}</small>` : '';
+    return tile(x.k, it, note);
+  };
+  const levelGrid = (a) => {
+    const slots = st.builds[a].slots;
+    if (st.builds[a].n < 10 || slots.length < 6) return '';
+    const rows = h.abilities.filter((x) => slots.includes(x));
+    return `<div class="bz-lvl" style="--cols:${slots.length}">${rows.map((x) => `<div class="row">${abilIcon(m, x, 24)}${slots.map((sl, i) => `<span${sl === x ? ' class="on"' : ''}>${sl === x ? i + 1 : ''}</span>`).join('')}</div>`).join('')}</div>`;
+  };
+  const panels = order.map((a) => {
     const ab = D.abilities[a];
+    const B = st.builds[a];
     const rows = D.augments[a] ?? [];
-    const souv = h.byAbility[a].map((s) => `<div class="bz-souv">${souvIcon(m, s, 48)}<div><b>${esc(D.souvenirs[s].name)}</b>${D.souvenirs[s].cost ? `<small class="gold">${esc(num(D.souvenirs[s].cost, lang))} ${esc(t.gold)}</small>` : ''}${blocksHtml(m.text(s, lang), lang)}</div></div>`).join('');
+    const souv = h.byAbility[a].map((s) => `<div class="bz-souv">${souvIcon(m, s, 48)}<div><b>${esc(D.souvenirs[s].name)}</b><small class="dim">${esc(ru ? `сборка через ${ab.name}` : `build around ${ab.name}`)}</small>${blocksHtml(m.text(s, lang), lang)}</div></div>`).join('');
+    const more = B.more.map((s) => { const on = m.abilOf[s]; return `<a class="bz-msouv" href="${pageUrl(`${BALAGAN}/souvenirs`, lang)}#${esc(s.replace(/^item_dark_carnival_relic_/, 's-'))}">${souvIcon(m, s, 32)}<span><b>${esc(D.souvenirs[s]?.name ?? s)}</b><small>${esc(on ? D.abilities[on.ability].name : (ru ? 'сувенир героя' : 'hero souvenir'))}</small></span></a>`; }).join('');
     const augs = rows.length
       ? `<table class="bz-aug mini"><thead><tr><th scope="col">${esc(ru ? 'Что усиливает' : 'Bonus')}</th>${R.map((r, j) => `<th scope="col" class="r${j}">${esc(r)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(m.label(row, lang))}</td>${row.by.map((v, j) => `<td class="r${j}">${esc(augValue(row, v))}</td>`).join('')}</tr>`).join('')}</tbody></table>`
       : `<p class="dim">${esc(ru ? 'Примочек на эту способность нет.' : 'No augments for this ability.')}</p>`;
+    const main = B.items.slice(0, 6), alt = B.items.slice(6, 9);
+    const lvl = levelGrid(a);
+    const ord = B.orders[0] && B.n >= 10 ? `<p class="bz-ord">${B.orders[0].o.map((x) => `${abilIcon(m, x, 24)}<span>${esc(D.abilities[x]?.name ?? x)}</span>`).join('<i>›</i>')}</p>` : '';
+    let n = 0;
     return `<section class="bz-panel" id="b-${esc(a)}" role="tabpanel" aria-labelledby="t-${esc(a)}">
-<h3 class="bz-ptitle">${abilIcon(m, a, 40)}<span><small>${esc(ru ? 'Сборка через' : 'Build around')}</small>${esc(ab.name)}</span></h3>
 <div class="bz-pgrid">
-<div class="bz-pcol">${step(1, ru ? `Качай первой: ${ab.name}` : `Max first: ${ab.name}`)}${step(2, ru ? 'Бери сувенир под неё' : 'Take its souvenir')}${souv}</div>
-<div class="bz-pcol">${step(3, ru ? 'Ставь примочки на эту способность' : 'Put augments on this ability')}<div class="bz-augwrap">${augs}</div></div>
+<div class="bz-pcol">
+${step(++n, ru ? 'Сувенир' : 'Souvenir')}${souv}
+${more ? `${step(++n, ru ? 'Ещё сувениры к сборке' : 'More souvenirs for the build')}<div class="bz-msouvs">${more}</div>` : ''}
+${ord || lvl ? `${step(++n, ru ? 'Прокачка способностей' : 'Skill order')}${ord}${lvl}` : ''}
+</div>
+<div class="bz-pcol">
+${step(++n, ru ? 'Что покупать' : 'What to buy')}<div class="bz-shop six">${main.map(itemTile).join('')}</div>
+${alt.length ? `<div class="bz-sub">${esc(ru ? 'Если этих нет в лавке — замены:' : 'If the shop lacks those, instead:')}</div><div class="bz-shop six alt">${alt.map(itemTile).join('')}</div>` : ''}
+${step(++n, ru ? `Примочки на ${ab.name}` : `Augments for ${ab.name}`)}<div class="bz-augwrap">${augs}</div>
+</div>
 </div>
 </section>`;
   }).join('\n');
-  const picker = withSouv.length > 1 ? `<div class="bz-pick" role="tablist" aria-label="${esc(ru ? 'Сборки' : 'Builds')}">${withSouv.map((a, i) => `<button type="button" role="tab" id="t-${esc(a)}" aria-controls="b-${esc(a)}" aria-selected="${i ? 'false' : 'true'}">${abilIcon(m, a, 32)}<span>${esc(D.abilities[a].name)}</span></button>`).join('')}</div>` : '';
+  const statLine = (a) => {
+    const B = st.builds[a];
+    if (B.n >= MIN_RUNS) return `<span class="wr">${esc(ru ? 'побед' : 'wins')} <b>${esc(pct(B.wr))}</b></span><span class="pk">${esc(ru ? 'берут' : 'picked')} ${esc(pct(B.pick))}</span>`;
+    return `<span class="pk">${esc(st.sampled ? (ru ? 'мало забегов' : 'few runs') : (ru ? 'нет статистики' : 'no stats yet'))}</span>`;
+  };
+  const picker = `<div class="bz-pick bz-souvpick" role="tablist" aria-label="${esc(ru ? 'Сувениры героя' : 'Hero souvenirs')}">${order.map((a, i) => { const s = h.byAbility[a][0]; return `<button type="button" role="tab" id="t-${esc(a)}" aria-controls="b-${esc(a)}" aria-selected="${i ? 'false' : 'true'}">${a === st.top ? `<em class="top">TOP</em>` : ''}${souvIcon(m, s, 48)}<span class="tx"><b>${esc(D.souvenirs[s].name)}</b><small>${esc(D.abilities[a].name)}</small><span class="st">${statLine(a)}</span></span></button>`; }).join('')}</div>`;
 
   const shopKeys = [...h.items].sort((x, y) => ((D.items[y] ?? D.antiques[y])?.cost ?? 0) - ((D.items[x] ?? D.antiques[x])?.cost ?? 0));
   const shop = shopKeys.map((k) => { const it = D.items[k] ?? D.antiques[k]; return `<div class="bz-buy">${D.antiques[k] ? relicIcon(m, k, 40) : itemIcon(it, 40)}<span><b>${esc(it?.name ?? k)}</b>${it?.cost ? `<small class="gold">${esc(num(it.cost, lang))}</small>` : ''}</span></div>`; }).join('');
@@ -374,26 +477,23 @@ ${crumbsHtml(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]])}
 <div>
 <p class="eyebrow">${esc(t.mode)}</p>
 <h1>${esc(ru ? `${heroFull(h, lang)} в Балагане безумия: сборка и что покупать` : `${h.name} in Midway of Madness: build and what to buy`)}</h1>
-<div class="bz-top">${unlock}${h.chapter2 ? `<span class="bz-chip new">${esc(t.ch2)}</span>` : ''}<span class="bz-chip">${esc(h.melee ? t.melee : t.ranged)}</span></div>
-<nav class="bz-jump" aria-label="${esc(ru ? 'На странице' : 'On this page')}"><a href="#build">${esc(ru ? 'Сборка' : 'Build')}</a><a href="#buy">${esc(ru ? 'Что покупать' : 'What to buy')}</a><a href="#relics">${esc(ru ? 'Реликвии' : 'Antiques')}</a>${augs ? `<a href="#augments">${esc(ru ? 'Примочки' : 'Augments')}</a>` : ''}<a href="#souvenirs">${esc(ru ? 'Сувениры' : 'Souvenirs')}</a></nav>
+<div class="bz-top">${unlock}${h.chapter2 ? `<span class="bz-chip new">${esc(t.ch2)}</span>` : ''}<span class="bz-chip">${esc(h.melee ? t.melee : t.ranged)}</span>${heroWr(m, h, lang)}</div>
+<nav class="bz-jump" aria-label="${esc(ru ? 'На странице' : 'On this page')}"><a href="#build">${esc(ru ? 'Сборка' : 'Build')}</a><a href="#relics">${esc(ru ? 'Реликвии' : 'Antiques')}</a>${augs ? `<a href="#augments">${esc(ru ? 'Примочки' : 'Augments')}</a>` : ''}<a href="#souvenirs">${esc(ru ? 'Сувениры' : 'Souvenirs')}</a></nav>
 </div>
 </div>
+${miniPlan(m, lang)}
 ${tabs(lang, BALAGAN)}
 <section id="build" class="bz-buildsec">
-<h2>${esc(ru ? 'Сборка' : 'Build')}</h2>
-<p class="dim">${esc(withSouv.length > 1 ? (ru ? `У ${h.name} ${withSouv.length} ${withSouv.length < 5 ? 'сборки' : 'сборок'} — по способности, которую качают первой. Выбери свою:` : `${h.name} has ${withSouv.length} builds, one per ability you max first. Pick yours:`) : (ru ? 'Способность, которую качают первой, её сувенир и примочки:' : 'The ability to max first, its souvenir and augments:'))}</p>
+<h2>${esc(ru ? 'Выбери сувенир — под него сборка' : 'Pick a souvenir — the build follows')}</h2>
+<p class="dim">${esc(st.sampled ? (ru ? `Сувенир усиливает одну способность — ту, что качают первой. TOP — сборка с самой большой долей побед (по ${num(st.sampled, lang)} забегам ${h.name}).` : `A souvenir boosts one ability, the one maxed first. TOP is the build with the highest win rate (from ${num(st.sampled, lang)} ${h.name} runs).`) : (ru ? 'Сувенир усиливает одну способность — ту, что качают первой.' : 'A souvenir boosts one ability, the one maxed first.'))}</p>
 ${picker}
 ${panels}
-</section>
-<section id="buy">
-<h2>${esc(ru ? 'Что покупать' : 'What to buy')}</h2>
-<p class="dim">${esc(ru ? `Предметы, которые лавка предлагает ${h.name} в забеге, от дорогих к дешёвым. Цены — в золоте.` : `The items the shop offers ${h.name} during a run, most expensive first. Prices in gold.`)}</p>
-<div class="bz-shop">${shop}</div>
 </section>
 <section id="relics">
 <h2>${esc(ru ? `Реликвии героя (${relics.length})` : `Antiques (${relics.length})`)}</h2>
 <p class="dim">${esc(ru ? 'Лавка предлагает только реликвии из набора героя: купи готовую или собери из предметов по рецепту — рецепт под каждой.' : 'The shop only offers antiques from the hero\'s set: buy one ready or build it from items — the recipe is under each.')}</p>
 <div class="bz-relics">${relics.map(relicTile).join('')}</div>
+<details class="bz-more"><summary>${esc(ru ? `Все предметы лавки героя (${h.items.length})` : `Every item in the hero's shop (${h.items.length})`)}</summary><div class="bz-shop">${shop}</div></details>
 </section>
 ${augs ? `<section id="augments"><h2>${esc(ru ? 'Все примочки по способностям' : 'All augments by ability')}</h2><p class="dim">${esc(ru ? 'Сколько добавляет примочка каждой редкости. Чем выше редкость, тем реже она выпадает.' : 'What an augment of each rarity adds. The higher the rarity, the rarer it is.')}</p><details class="bz-more"><summary>${esc(ru ? 'Показать таблицы' : 'Show the tables')}</summary>${augs}</details></section>` : ''}
 <section id="souvenirs">
@@ -410,8 +510,9 @@ ${augs ? `<section id="augments"><h2>${esc(ru ? 'Все примочки по с
 ${faqHtml(lang, faq)}
 <section><h2>${esc(ru ? 'Другие герои' : 'Other heroes')}</h2><div class="bz-others">${others}</div></section>
 <p class="bz-src">${esc(t.src(m.build))}</p>
+${m.stats ? `<p class="bz-src">${esc(statsNote(m, lang))}</p>` : ''}
 </main>`;
-  return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script: PICK_JS, image: `${SITE}/heroes/${h.key}.webp`, imageAlt: h.name, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]]), faqLd(faq)] });
+  return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script: PICK_JS + MINI_JS, image: `${SITE}/heroes/${h.key}.webp`, imageAlt: h.name, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]]), faqLd(faq)] });
 }
 
 /* ------------------------------------------------------------------ */
@@ -463,6 +564,51 @@ ${tabs(lang, 'relics')}
 /* ------------------------------------------------------------------ */
 /* /balagan/upgrades                                                  */
 /* ------------------------------------------------------------------ */
+
+/** The tree's branches as the planner shows them (top row first), its node order (the ?u= bits) and the presets. */
+function planBase(m, lang) {
+  const tr = m.data.tree;
+  const N = new Map(tr.nodes.map((n) => [n.key, n]));
+  const branches = [...tr.branches].sort((a, b) => N.get(b.start).y - N.get(a.start).y);
+  const ru = lang === 'ru';
+  const presets = ru
+    ? [['fight', 'Урон', ['Атака', 'Заклинания', 'Мощь']], ['eco', 'Экономика', ['Лавка', 'Скидки', 'Везение', 'Ресурсы']], ['tank', 'Выживание', ['Выживание', 'Мощь', 'Ресурсы']]]
+    : [['fight', 'Damage', ['Attack', 'Spells', 'Power']], ['eco', 'Economy', ['Shop', 'Discounts', 'Fortune', 'Resources']], ['tank', 'Survival', ['Survival', 'Power', 'Resources']]];
+  const byName = Object.fromEntries(branches.map((b) => [ru ? b.ru : b.en, b.start]));
+  return { tr, N, branches, order: branches.flatMap((b) => b.nodes), presets, presetBranches: Object.fromEntries(presets.map(([k, , names]) => [k, names.map((x) => byName[x]).filter(Boolean)])) };
+}
+
+/** The tree at the top of a hero page: my points and a preset → which nodes of which branches, and a link to the full planner. */
+function miniPlan(m, lang) {
+  const ru = lang === 'ru';
+  const P = planBase(m, lang);
+  const total = P.tr.nodes.reduce((a, n) => a + n.cost, 0);
+  const js = {
+    order: P.order,
+    c: Object.fromEntries(P.order.map((k) => [k, P.N.get(k).cost])),
+    seq: Object.fromEntries(P.branches.map((b) => [b.start, b.nodes])),
+    name: Object.fromEntries(P.branches.map((b) => [b.start, ru ? b.ru : b.en])),
+    color: Object.fromEntries(P.branches.map((b) => [b.start, b.color])),
+    tip: Object.fromEntries(P.order.map((k) => { const n = P.N.get(k); return [k, `${P.tr.types[n.type][lang].name}: ${n[lang]}`]; })),
+    presets: P.presetBranches,
+    url: pageUrl(`${BALAGAN}/upgrades`, lang),
+    none: ru ? 'Не хватает очков даже на первый узел' : 'Not enough points for a first node',
+  };
+  return `<div class="bz-mini" data-total="${total}"><div class="bar"><b class="ttl">${esc(ru ? 'Странный обмен' : 'Strange Exchange')}</b><label>${esc(ru ? 'Мои очки' : 'My points')} <input type="number" class="have" min="0" max="${total}" inputmode="numeric" value="20" /></label><span class="seg" role="radiogroup" aria-label="${esc(ru ? 'Упор' : 'Focus')}">${P.presets.map(([k, l], i) => `<button type="button" role="radio" data-p="${k}" aria-checked="${i ? 'false' : 'true'}">${esc(l)}</button>`).join('')}</span><a class="open" href="${pageUrl(`${BALAGAN}/upgrades`, lang)}">${esc(ru ? 'Весь план →' : 'Full plan →')}</a></div><div class="rows" aria-live="polite"></div><script type="application/json" class="bz-mini-data">${JSON.stringify(js).replace(/</g, '\\u003c')}</script></div>`;
+}
+
+/** The mini planner: fill the preset's branches in turn while the points last; the link opens the same plan in the planner. */
+const MINI_JS = `<script>(function(){var w=document.querySelector('.bz-mini');if(!w)return;var D=JSON.parse(w.querySelector('.bz-mini-data').textContent),have=w.querySelector('.have'),rows=w.querySelector('.rows'),open=w.querySelector('.open'),p='fight';
+try{var hv=localStorage.getItem('lp.bz.have');if(hv)have.value=hv;}catch(e){}
+function enc(on){var b=[],i;for(i=0;i<D.order.length;i+=6){var v=0,j;for(j=0;j<6;j++)if(on[D.order[i+j]])v|=1<<j;b.push('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[v]);}return b.join('').replace(/A+$/,'');}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
+function draw(){var left=Math.max(0,parseInt(have.value,10)||0),on={},idx={},bs=D.presets[p],more=true,cnt={};bs.forEach(function(b){idx[b]=0;cnt[b]=0;});
+while(more){more=false;bs.forEach(function(b){var k=D.seq[b][idx[b]];if(k&&D.c[k]<=left){on[k]=1;left-=D.c[k];idx[b]++;cnt[b]++;more=true;}});}
+var used=bs.filter(function(b){return cnt[b];});
+rows.innerHTML=used.length?used.map(function(b){return '<div class="br" style="--c:'+D.color[b]+'"><span class="nm">'+esc(D.name[b])+'</span><span class="dots">'+D.seq[b].map(function(k,i){return '<i'+(i<cnt[b]?' class="on"':'')+' title="'+esc(D.tip[k])+' ('+D.c[k]+')">'+D.c[k]+'</i>';}).join('')+'</span></div>';}).join('')+(left?'<div class="left">'+left+'</div>':''):'<div class="none">'+esc(D.none)+'</div>';
+var e=enc(on);open.href=D.url+(e?'?u='+e:'');}
+w.querySelectorAll('[data-p]').forEach(function(b){b.addEventListener('click',function(){p=b.getAttribute('data-p');w.querySelectorAll('[data-p]').forEach(function(x){x.setAttribute('aria-checked',x===b?'true':'false');});draw();});});
+have.addEventListener('input',function(){try{localStorage.setItem('lp.bz.have',have.value);}catch(e){}draw();});draw();})();</script>`;
 
 export function renderBalaganUpgrades(m, lang) {
   const t = T[lang];

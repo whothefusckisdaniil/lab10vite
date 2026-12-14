@@ -5,7 +5,9 @@ import { parseKV1, parseKV3, locTokens } from './balagan/kv.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { fill, values } from './balagan/import.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { balaganSlugs, loadBalagan, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
+import { addPlayer, buildOf, idMaps, sumDays } from './balagan/stats.mjs';
+// @ts-expect-error plain .mjs build scripts
+import { balaganSlugs, loadBalagan, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
 
 const data = JSON.parse(readFileSync('scripts/balagan/data.json', 'utf8'));
 const ru = JSON.parse(readFileSync('scripts/balagan/ru.json', 'utf8'));
@@ -81,15 +83,14 @@ describe('the Midway of Madness pages', () => {
     const html = renderBalaganHero(m, 'legion_commander', 'ru');
     expect(html).toContain('<title>Legion Commander (');
     expect(html).toContain('Bronze Legion Emblem');
-    expect(html).toContain('Сборка через');
+    expect(html).toContain('сборка через');
     expect(html).toContain('"@type":"FAQPage"');
     expect(html).toContain('<link rel="canonical" href="https://lastpick.pro/ru/balagan/legion-commander" />');
     expect(html).not.toMatch(/%[a-z_]+%|\{s:[a-z_]+\}|<font/i);
     // one panel per build, switched by tabs; the shop's items under "what to buy"
     expect(html.match(/role="tabpanel"/g)).toHaveLength(4);
     expect(html.match(/role="tab"/g)).toHaveLength(4);
-    expect(html).toContain('id="buy"');
-    expect(html.match(/class="bz-buy"/g)).toHaveLength(13);
+    expect(html).toContain('Все предметы лавки героя (13)');
     expect(html).toContain('Pelt of the Old Wolf');
     expect(html).not.toMatch(/<span>[a-z0-9]+_[a-z0-9_]+<\/span>/);
   });
@@ -110,5 +111,58 @@ describe('the Midway of Madness pages', () => {
     expect(dest('/ru/balagan')).toBe('/pages/ru/balagan.html');
     expect(dest('/ru/balagan/:slug')).toBe('/pages/ru/balagan/:slug.html');
     expect(dest('/balagan/:slug')).toBe('/pages/en/balagan/:slug.html');
+  });
+});
+
+describe('run statistics', () => {
+  const LC = data.heroes.find((h: { key: string }) => h.key === 'legion_commander');
+  const OO = 'legion_commander_overwhelming_odds_dc', MOC = 'legion_commander_moment_of_courage_dc', PTA = 'legion_commander_press_the_attack', GU = 'legion_commander_gladiators_unite';
+  const ids = '"DOTAAbilityIDs"\n{\n"UnitAbilities"\n{\n"Locked"\n{\n"' + OO + '" "1"\n"' + MOC + '" "2"\n"' + GU + '" "4"\n}\n}\n"ItemAbilities"\n{\n"Locked"\n{\n"item_watchers_gaze" "900"\n}\n}\n}';
+  const maps = idMaps(ids, { 3: PTA }, { 112: 'assault' });
+
+  it('maps the mode\'s own ids and the regular ones', () => {
+    expect(maps.ab.get(1)).toBe(OO);
+    expect(maps.ab.get(3)).toBe(PTA);
+    expect(maps.it.get(900)).toBe('item_watchers_gaze');
+    expect(maps.it.get(112)).toBe('item_assault');
+  });
+
+  it('calls a run\'s build by the first ability to get its 4th point', () => {
+    expect(buildOf([OO, MOC, OO, MOC, MOC, GU, MOC, OO, OO], [OO, MOC, GU])).toEqual({ build: MOC, order: [MOC, OO] });
+    expect(buildOf([OO, MOC], [OO, MOC]).build).toBeNull();
+  });
+
+  it('counts a player\'s build, items, order and leveling, and sums days', () => {
+    const day = { runs: 0, heroes: {} as Record<string, any> };
+    const p = { win: true, ability_upgrades_arr: [1, 2, 1, 2, 1, 4, 1, 2, 2, 3], item_0: 112, item_1: 900, item_2: 112, backpack_0: 0 };
+    addPlayer(day, p, LC, maps);
+    addPlayer(day, { ...p, win: false }, LC, maps);
+    const B = day.heroes.legion_commander.builds[OO];
+    expect([B.n, B.w]).toEqual([2, 1]);
+    expect(B.items).toEqual({ item_assault: [2, 1], item_watchers_gaze: [2, 1] });
+    expect(B.orders[`${OO}>${MOC}`]).toEqual([2, 1]);
+    expect(B.slots[0]).toEqual({ [OO]: 2 });
+    const sum = sumDays([day, day]);
+    expect(sum.legion_commander.builds[OO].items.item_assault).toEqual([4, 2]);
+    expect(sum.legion_commander.n).toBe(4);
+  });
+
+  it('marks the build with the best win rate TOP and lists 6 items and 3 more', () => {
+    const items = Object.fromEntries(['item_assault', 'item_satanic', 'item_greater_crit', 'item_butterfly', 'item_black_king_bar', 'item_monkey_king_bar', 'item_heart', 'item_bloodthorn', 'item_abyssal_blade', 'item_tango'].map((k, i) => [k, { name: k, cost: k === 'item_tango' ? 90 : 5000 - i, icon: null }]));
+    const build = (n: number, w: number) => ({ n, w, items: Object.fromEntries(Object.keys(items).map((k, i) => [k, [n - i, Math.max(0, w - i)]])), orders: { [`${OO}>${MOC}`]: [n, w] }, slots: [] });
+    const stats = { heroes: {}, items, days: { d: { runs: 1, heroes: { legion_commander: { n: 300, w: 150, builds: { [OO]: build(100, 40), [MOC]: build(100, 70), [PTA]: build(MIN_RUNS - 1, MIN_RUNS - 1) } } } } } };
+    const m = makeBalagan({ data, ru, heroes: JSON.parse(readFileSync('public/data/heroes.json', 'utf8')), ruNames: {}, stats });
+    const html = renderBalaganHero(m, 'legion_commander', 'ru');
+    expect(m.hero.get('legion_commander').st.top).toBe(MOC);
+    // TOP sits on the first card: Stonehall Gauntlet, the Moment of Courage souvenir; PtA has too few runs to rank
+    expect(html.match(/<em class="top">TOP<\/em>/g)).toHaveLength(1);
+    const first = html.slice(html.indexOf('role="tablist"'), html.indexOf('</button>', html.indexOf('role="tablist"')));
+    expect(first).toContain('<em class="top">TOP</em>');
+    expect(first).toContain('Stonehall Gauntlet');
+    expect(html).toContain('побед <b>70%</b>');
+    const panel = html.slice(html.indexOf(`id="b-${MOC}"`), html.indexOf('</section>', html.indexOf(`id="b-${MOC}"`)));
+    expect(panel.match(/class="bz-buy"/g)).toHaveLength(9);
+    expect(panel).not.toContain('item_tango');
+    expect(html).toContain('class="bz-mini"');
   });
 });
