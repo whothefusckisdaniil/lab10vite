@@ -268,9 +268,10 @@ export function LanguageSwitch() {
       title={next === 'ru' ? 'Русский' : 'English'}
       lang={next}
     >
-      <span className={lang === 'ru' ? 'text-ink' : 'text-muted'}>RU</span>
-      <span className="text-line-2" aria-hidden="true">/</span>
-      <span className={lang === 'en' ? 'text-ink' : 'text-muted'}>EN</span>
+      {/* under 360 px only the language it switches to */}
+      <span className={lang === 'ru' ? 'text-ink max-[359px]:hidden' : 'text-muted'}>RU</span>
+      <span className="text-line-2 max-[359px]:hidden" aria-hidden="true">/</span>
+      <span className={lang === 'en' ? 'text-ink max-[359px]:hidden' : 'text-muted'}>EN</span>
     </button>
   );
 }

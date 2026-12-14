@@ -151,17 +151,18 @@ ${siteFooterNav(lang)}
 /** The patch in the header's "Meta 7.42", as in the app's header. */
 const PATCH = (() => { try { return JSON.parse(readFileSync(fileURLToPath(new URL('../../public/data/meta.json', import.meta.url)), 'utf8')).latestPatch || ''; } catch { return ''; } })();
 const ICONS = {
+  draft: '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" /><line x1="13" x2="19" y1="19" y2="13" /><line x1="16" x2="20" y1="16" y2="20" /><line x1="19" x2="21" y1="21" y2="19" /><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" /><line x1="5" x2="9" y1="14" y2="18" /><line x1="7" x2="4" y1="17" y2="20" /><line x1="3" x2="5" y1="19" y2="21" />',
   meta: '<path d="M4 20h16" /><path d="M6 16V9" /><path d="M12 16V4" /><path d="M18 16v-5" />',
   profile: '<circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" />',
   match: '<path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 6-7" />',
 };
 const HEAD_TEXT = {
-  en: { meta: (p) => (p ? `Meta ${p}` : 'Heroes'), metaShort: 'Heroes', profile: 'My profile', match: 'Match analysis', language: 'Language' },
-  ru: { meta: (p) => (p ? `Мета ${p}` : 'Герои'), metaShort: 'Герои', profile: 'Мой профиль', match: 'Анализ матча', language: 'Язык' },
+  en: { draft: 'Draft', meta: (p) => (p ? `Meta ${p}` : 'Heroes'), metaShort: 'Heroes', profile: 'My profile', match: 'Match analysis', language: 'Language' },
+  ru: { draft: 'Драфт', meta: (p) => (p ? `Мета ${p}` : 'Герои'), metaShort: 'Герои', profile: 'Мой профиль', match: 'Анализ матча', language: 'Язык' },
 };
 /**
  * The header of every public page: the app's own header (src/App.tsx) — the
- * logo, Meta, My profile, Match analysis, RU / EN — so moving between the app
+ * logo, Draft, Meta, My profile, Match analysis, RU / EN — so moving between the app
  * and the meta does not change it. Profile and match open the app. The public
  * pages themselves are linked from the footer (siteFooterNav) and the text.
  * `section` 'heroes' marks Meta as the current page. The "this is me" player's
@@ -174,7 +175,7 @@ export function siteHeader(lang, slug, section) {
   const langHref = slug === undefined ? pageUrl(null, other) : pageUrl(slug, other);
   return `<header class="top"><div class="wrap">
 <a class="logo" href="${home}" aria-label="LastPick"><img class="mark" src="/brand/lastpick-mark-small.svg" alt="" width="26" height="26" /><span class="wm" aria-hidden="true">LAST<b>PICK</b></span></a>
-<div class="acts"><nav class="seg" aria-label="LastPick">${btn('meta', pageUrl('heroes', lang), h.meta(PATCH), h.metaShort, section === 'heroes')}${btn('profile', `${home}?profile`, h.profile, h.profile, false)}${btn('match', `${home}?match`, h.match, h.match, false)}</nav><a class="langsw" href="${langHref}" hreflang="${other}" lang="${other}" aria-label="${esc(h.language)}: ${other === 'ru' ? 'Русский' : 'English'}" title="${other === 'ru' ? 'Русский' : 'English'}"><span${lang === 'ru' ? ' class="cur"' : ''}>RU</span><i aria-hidden="true">/</i><span${lang === 'en' ? ' class="cur"' : ''}>EN</span></a></div>
+<div class="acts"><nav class="seg" aria-label="LastPick">${btn('draft', home, h.draft, h.draft, false)}${btn('meta', pageUrl('heroes', lang), h.meta(PATCH), h.metaShort, section === 'heroes')}${btn('profile', `${home}?profile`, h.profile, h.profile, false)}${btn('match', `${home}?match`, h.match, h.match, false)}</nav><a class="langsw" href="${langHref}" hreflang="${other}" lang="${other}" aria-label="${esc(h.language)}: ${other === 'ru' ? 'Русский' : 'English'}" title="${other === 'ru' ? 'Русский' : 'English'}"><span${lang === 'ru' ? ' class="cur"' : ''}>RU</span><i aria-hidden="true">/</i><span${lang === 'en' ? ' class="cur"' : ''}>EN</span></a></div>
 </div></header>
 <script>(function(){try{var id=localStorage.getItem('lp.playerId'),c=id&&JSON.parse(localStorage.getItem('lp.players')||'{}')[id],a=c&&c.profile&&c.profile.avatar;if(!a||a.indexOf('https://')!==0)return;var s=document.querySelector('.top .hb[data-k="profile"] svg'),i=document.createElement('img');i.src=a;i.alt='';i.width=20;i.height=20;i.className='ava';i.onerror=function(){i.replaceWith(s)};s.replaceWith(i);}catch(e){}})();</script>`;
 }

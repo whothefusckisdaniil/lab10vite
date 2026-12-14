@@ -353,6 +353,7 @@ html.ny .filters, html.ny .secnav { top: calc(var(--head-h) + 6px); }
 @media (max-width: 1023px) { .top .hb .l { display: none; } .top .hb { padding: 0 10px; } }
 @media (max-width: 767px) { :root { --head-h: 56px; } .top .wrap { padding: 0 16px; } }
 @media (max-width: 439px) { .logo .wm { display: none; } .top .acts { gap: 6px; } }
+@media (max-width: 399px) { .top .seg { gap: 0; padding: 3px 2px; } .top .hb { padding: 0 7px; min-width: 30px; } .top .langsw { padding: 0 9px; } }
 @media (min-width: 1024px) { .top .hb .s { display: none; } }
 /* "The meta for you" closed by default: one line and the Expand button */
 .mm-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

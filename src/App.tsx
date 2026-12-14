@@ -260,6 +260,14 @@ export default function App() {
             )}
             {/* the sections in one capsule; the current one lit (the same markup on the public pages: scripts/seo/render.mjs) */}
             <nav className="nav-seg" aria-label="LASTPICK">
+              {/* the draft: the main page, lit by default */}
+              <button type="button" onClick={() => go('main')} aria-pressed={page === 'main'} className="nav-item" title={t('nav.draft')}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" /><line x1="13" x2="19" y1="19" y2="13" /><line x1="16" x2="20" y1="16" y2="20" /><line x1="19" x2="21" y1="21" y2="19" /><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" /><line x1="5" x2="9" y1="14" y2="18" /><line x1="7" x2="4" y1="17" y2="20" /><line x1="3" x2="5" y1="19" y2="21" />
+                </svg>
+                <span className="hidden lg:inline">{t('nav.draft')}</span>
+                <span className="sr-only lg:hidden">{t('nav.draft')}</span>
+              </button>
               {/* the meta of the patch: static pages of their own (scripts/seo/heroes.mjs) */}
               <a href={i18n.lang === 'ru' ? '/ru/heroes' : '/heroes'} className="nav-item" title={t('nav.heroes')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
