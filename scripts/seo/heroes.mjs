@@ -77,6 +77,22 @@ export const heroSlug = (name) => name.toLowerCase().replace(/['’]/g, '').repl
 const unq = (x) => x.replace(/\\'/g, "'");
 const strings = (list) => [...list.matchAll(/'((?:[^'\\]|\\.)*)'/g)].map((m) => unq(m[1]));
 
+/**
+ * Items whose main effect is the same (attack lifesteal: Vladmir's Offering, Satanic, Mask of Madness):
+ * a build suggests only the most-taken one. A copy of src/data/sameEffect.ts (the app's rule).
+ */
+const SAME_EFFECT = [[81, 156, 172]];
+function oneOfEach(items) {
+  const keep = new Set(SAME_EFFECT.map((g) => items.filter((x) => g.includes(x[0])).sort((a, b) => b[1] - a[1])[0]).filter(Boolean));
+  return items.filter((x) => !SAME_EFFECT.some((g) => g.includes(x[0])) || keep.has(x));
+}
+export function dropSameEffect(b) {
+  if (!b?.positions) return b;
+  const positions = Object.fromEntries(Object.entries(b.positions).map(([p, byRank]) => [p, Object.fromEntries(Object.entries(byRank).map(([r, x]) => [r, { ...x, items: oneOfEach(x.items ?? []) }]))]));
+  const final = b.final && Object.fromEntries(Object.entries(b.final).map(([p, f]) => [p, { ...f, items: oneOfEach(f.items ?? []) }]));
+  return { ...b, positions, ...(final ? { final } : {}) };
+}
+
 /** Russian hero names and slang from src/i18n/heroNamesRu.ts (a .ts file: read as text): key → { ru, aliases }. */
 export function parseRuNames(src) {
   const out = {};
@@ -312,7 +328,7 @@ export function loadHeroData(root) {
     matchups: { ALL: read('public/data/matchups.json'), ...read('public/data/matchups-by-bracket.json') },
     synergy: { ALL: read('public/data/synergy.json'), ...read('public/data/synergy-by-bracket.json') },
     buildIndex: maybe('public/builds/index.json'),
-    build: (id) => maybe(`public/builds/${id}.json`),
+    build: (id) => dropSameEffect(maybe(`public/builds/${id}.json`)),
     lanes: (id) => maybe(`public/builds/lanes/${id}.json`),
     daily: maybe('public/data/daily.json'),
     ru: parseRuNames(readFileSync(path.join(root, 'src/i18n/heroNamesRu.ts'), 'utf8')),

@@ -161,6 +161,19 @@ function shiftText(m, lang) {
  * 3 more souvenirs (those of the abilities maxed next, then the hero's own
  * souvenirs that name the ability). Without statistics: the game's shop.
  */
+/** Items whose main effect is the same: a build takes one of each group (the most popular), never two. */
+export const ONE_OF = [['item_vladmir', 'item_satanic', 'item_mask_of_madness', 'item_lifesteal']];
+export function oneOfEach(items) {
+  const taken = new Set();
+  return items.filter(({ k }) => {
+    const g = ONE_OF.findIndex((x) => x.includes(k));
+    if (g < 0) return true;
+    if (taken.has(g)) return false;
+    taken.add(g);
+    return true;
+  });
+}
+
 function heroStats(h, S, day, itemInfo, data, text) {
   const abil = Object.keys(h.byAbility).filter((a) => h.byAbility[a]?.length);
   const total = abil.reduce((a, k) => a + (S?.builds?.[k]?.n ?? 0), 0);
@@ -180,11 +193,11 @@ function heroStats(h, S, day, itemInfo, data, text) {
     const own = [...h.souvenirs, ...h.flex].filter((s) => !Object.values(h.byAbility).flat().includes(s));
     const names = own.filter((s) => text(s, 'en').blocks.some((b) => b.t.toLowerCase().includes(name)));
     const more = [...new Set([...next, ...names, ...abil.filter((x) => x !== a).map((x) => h.byAbility[x][0]), ...own])].slice(0, 3);
-    builds[a] = { n, w, wr: n ? w / n : null, pick: total ? n / total : null, items: items.slice(0, 16), orders: orders.slice(0, 3), slots, more, takes: takesAfter(S, h.byAbility[a]), style: buildStyle(B) };
+    builds[a] = { n, w, wr: n ? w / n : null, pick: total ? n / total : null, items: oneOfEach(items).slice(0, 16), orders: orders.slice(0, 3), slots, more, takes: takesAfter(S, h.byAbility[a]), style: buildStyle(B) };
   }
   // a build with no runs (or no statistics at all): the shop's own items, most expensive first
   const shop = [...h.items].sort((x, y) => (itemInfo(y)?.cost ?? 0) - (itemInfo(x)?.cost ?? 0)).map((k) => ({ k }));
-  for (const a of abil) if (!S || !builds[a].items.length) builds[a].items = shop.slice(0, 16);
+  for (const a of abil) if (!S || !builds[a].items.length) builds[a].items = oneOfEach(shop).slice(0, 16);
   const ok = abil.filter((a) => builds[a].n >= MIN_RUNS);
   const top = ok.length ? ok.reduce((x, y) => (builds[y].wr > builds[x].wr ? y : x)) : null;
   return { builds, order: abil, top, runs: S?.n ?? 0, wins: S?.w ?? 0, day: day ?? null, sampled: total };

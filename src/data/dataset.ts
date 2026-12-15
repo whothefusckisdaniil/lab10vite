@@ -1,6 +1,7 @@
 import { APP_CONFIG } from '../config';
 import { ruNamesFor, searchHeroes as searchHeroesLocal } from './heroes';
 import { computeBaseWinrates } from '../scoring/baseline';
+import { dropSameEffect } from './sameEffect';
 import type {
   Hero,
   HeroPositionEntry,
@@ -263,7 +264,7 @@ export function loadBuildIndex(): Promise<BuildIndex | null> {
 export function loadHeroBuild(heroId: number): Promise<HeroBuilds | null> {
   let p = heroBuildCache.get(heroId);
   if (!p) {
-    p = fetchOptionalJson<HeroBuilds>(`${heroId}.json`, 'builds').catch((e) => {
+    p = fetchOptionalJson<HeroBuilds>(`${heroId}.json`, 'builds').then(dropSameEffect).catch((e) => {
       heroBuildCache.delete(heroId);
       throw e;
     });
