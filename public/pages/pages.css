@@ -341,7 +341,7 @@ html.ny .filters, html.ny .secnav { top: calc(var(--head-h) + 6px); }
 .logo .wm { font-family: Unbounded, Inter, sans-serif; font-size: 17px; font-weight: 700; line-height: 1; letter-spacing: 0.02em; color: #F2F5FA; }
 .logo .wm b { color: var(--accent); font-weight: 700; }
 .top .acts { display: flex; align-items: center; gap: 8px; }
-.top .seg { display: inline-flex; align-items: center; gap: 2px; height: 40px; padding: 3px; border-radius: 999px; border: 1px solid var(--line); background: rgba(17, 21, 28, 0.7); }
+.top .seg { display: inline-flex; flex-wrap: nowrap; width: auto; flex: none; align-items: center; gap: 2px; height: 40px; padding: 3px; border-radius: 999px; border: 1px solid var(--line); background: rgba(17, 21, 28, 0.7); }
 .top .hb { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; min-width: 36px; padding: 0 12px; border-radius: 999px; color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap; transition: background-color 160ms ease-out, color 160ms ease-out; }
 .top .hb:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
 .top .hb:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -361,7 +361,7 @@ html.ny .filters, html.ny .secnav { top: calc(var(--head-h) + 6px); }
 .top .langsw i { font-style: normal; color: #2E3848; }
 @media (max-width: 1023px) { .top .hb .l { display: none; } .top .hb { padding: 0 10px; } }
 @media (max-width: 767px) { :root { --head-h: 56px; } .top .wrap { padding: 0 16px; } }
-@media (max-width: 439px) { .logo .wm { display: none; } .top .acts { gap: 6px; } }
+@media (max-width: 479px) { .logo .wm { display: none; } .top .acts { gap: 6px; } }
 @media (max-width: 399px) { .top .seg { gap: 0; padding: 3px 2px; } .top .hb { padding: 0 7px; min-width: 30px; } .top .langsw { padding: 0 9px; } }
 @media (min-width: 1024px) { .top .hb .s { display: none; } }
 /* "The meta for you" closed by default: one line and the Expand button */
