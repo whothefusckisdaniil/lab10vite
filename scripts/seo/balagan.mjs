@@ -93,7 +93,14 @@ export function makeBalagan({ data, ru, heroes, ruNames, stats = null }) {
   /** A souvenir's or relic's text in a language: [{ h?, t }] and whether it is the game's English. */
   const text = (key, lang) => {
     const src = data.souvenirs[key] ?? data.antiques[key];
-    if (!src) return { blocks: [], en: false };
+    if (!src) {
+      // a shop item: the client's own Russian text where it has one (the mode's own items have only English)
+      const it = data.items[key];
+      if (!it?.en) return { blocks: [], en: false };
+      if (lang === 'en') return { blocks: it.en, en: false };
+      const own = it.src && ru.texts?.[key];
+      return it.ru ? { blocks: it.ru, en: false } : own && own.src === it.src ? { blocks: own.ru, en: false } : { blocks: it.en, en: true };
+    }
     if (lang === 'en') return { blocks: src.en, en: false };
     const t = ru.texts?.[key];
     return t && t.src === src.src ? { blocks: t.ru, en: false } : { blocks: src.en, en: true };
@@ -113,7 +120,7 @@ export function makeBalagan({ data, ru, heroes, ruNames, stats = null }) {
 /**
  * A hero's builds from the run statistics: per ability with a souvenir, its
  * runs, wins and share; the best by win rate (with MIN_RUNS); what to buy
- * (6 items most often held by the build's winners, 3 more), the leveling, and
+ * (6 items most often held by the build's winners, then up to 3 substitutes from the next ones), the leveling, and
  * 3 more souvenirs (those of the abilities maxed next, then the hero's own
  * souvenirs that name the ability). Without statistics: the game's shop.
  */
@@ -136,13 +143,11 @@ function heroStats(h, S, day, itemInfo, data, text) {
     const own = [...h.souvenirs, ...h.flex].filter((s) => !Object.values(h.byAbility).flat().includes(s));
     const names = own.filter((s) => text(s, 'en').blocks.some((b) => b.t.toLowerCase().includes(name)));
     const more = [...new Set([...next, ...names, ...abil.filter((x) => x !== a).map((x) => h.byAbility[x][0]), ...own])].slice(0, 3);
-    builds[a] = { n, w, wr: n ? w / n : null, pick: total ? n / total : null, items: items.slice(0, 9), orders: orders.slice(0, 3), slots, more, takes: takesAfter(S, h.byAbility[a]) };
+    builds[a] = { n, w, wr: n ? w / n : null, pick: total ? n / total : null, items: items.slice(0, 16), orders: orders.slice(0, 3), slots, more, takes: takesAfter(S, h.byAbility[a]) };
   }
-  if (!S) {
-    // no runs: the shop's own items, most expensive first
-    const shop = [...h.items].sort((x, y) => (itemInfo(y)?.cost ?? 0) - (itemInfo(x)?.cost ?? 0)).map((k) => ({ k }));
-    for (const a of abil) builds[a].items = shop.slice(0, 9);
-  }
+  // a build with no runs (or no statistics at all): the shop's own items, most expensive first
+  const shop = [...h.items].sort((x, y) => (itemInfo(y)?.cost ?? 0) - (itemInfo(x)?.cost ?? 0)).map((k) => ({ k }));
+  for (const a of abil) if (!S || !builds[a].items.length) builds[a].items = shop.slice(0, 16);
   const ok = abil.filter((a) => builds[a].n >= MIN_RUNS);
   const top = ok.length ? ok.reduce((x, y) => (builds[y].wr > builds[x].wr ? y : x)) : null;
   return { builds, order: abil, top, runs: S?.n ?? 0, wins: S?.w ?? 0, day: day ?? null, sampled: total };
@@ -338,8 +343,8 @@ function statsHtml(r, lang) {
 const keyName = (k) => k.replace(/^item_/, '').split('_').map((w, i) => (i && /^(of|the|and|a)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
 
 function recipeHtml(m, key, lang) {
-  const r = m.data.antiques[key];
-  if (!r.variants.length) return '';
+  const r = m.data.antiques[key] ?? m.data.items[key];
+  if (!r?.variants?.length) return '';
   const part = (c) => {
     const it = m.data.items[c] ?? m.data.antiques[c];
     const icon = m.data.antiques[c] ? relicIcon(m, c, 24) : itemIcon(it, 24);
@@ -348,6 +353,25 @@ function recipeHtml(m, key, lang) {
   const fee = r.fee ? `<span class="plus">+</span><span class="fee">${esc(num(r.fee, lang))} ${esc(T[lang].gold)}</span>` : '';
   const or = lang === 'ru' ? 'или' : 'or';
   return `<div class="bz-recipe">${r.variants.map((v, i) => `${i ? `<span class="or">${or}</span>` : ''}<div class="row">${v.map(part).join('<span class="plus">+</span>')}${fee}</div>`).join('')}</div>`;
+}
+
+/** Every part an item or relic is made from, down to the basics. */
+export function partsOf(D, key, seen = new Set()) {
+  for (const v of (D.antiques[key] ?? D.items[key])?.variants ?? []) for (const c of v) if (!seen.has(c)) { seen.add(c); partsOf(D, c, seen); }
+  return seen;
+}
+
+const cardId = (k) => `c-${k.replace(/^item_/, '')}`;
+const statsSpan = (r, lang) => statsHtml(r, lang).replace('<ul class="bz-stats">', '<span class="bz-stats">').replace('</ul>', '</span>').replace(/<li>/g, '<span>').replace(/<\/li>/g, '</span>');
+
+/** What the card of an item or relic shows (the same as an open relic): icon, name, price, bonuses, then the recipe and the effect. */
+function cardHtml(m, key, lang) {
+  const D = m.data, ru = lang === 'ru';
+  const r = D.antiques[key] ?? D.items[key];
+  const tx = m.text(key, lang);
+  const rec = recipeHtml(m, key, lang);
+  const body = (rec ? `<div><div class="bz-sub">${esc(ru ? 'Рецепт' : 'Recipe')}</div>${rec}</div>` : '') + (tx.blocks.length ? `<div><div class="bz-sub">${esc(ru ? 'Эффект' : 'Effect')}</div>${blocksHtml(tx, lang)}</div>` : '');
+  return `<div class="bz-mtop"><span class="hd">${D.antiques[key] ? relicIcon(m, key, 48) : itemIcon(r, 48)}<span class="nm"><b>${esc(r.name)}</b>${r.cost ? `<small class="gold">${esc(num(r.cost, lang))} ${esc(T[lang].gold)}</small>` : ''}</span></span>${statsSpan(r, lang)}</div>${body ? `<div class="bz-relic-body${rec && tx.blocks.length ? '' : ' one'}">${body}</div>` : ''}`;
 }
 
 function whoHtml(m, set, lang, all = false) {
@@ -394,17 +418,19 @@ function augTable(m, a, lang) {
   return `<div class="bz-augwrap"><table class="bz-aug"><caption>${abilIcon(m, a, 24)}${esc(ab.name)}</caption><thead><tr><th scope="col">${lang === 'ru' ? 'Что усиливает' : 'Bonus'}</th>${R.map((r, i) => `<th scope="col" class="r${i}">${esc(r)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(m.label(row, lang))}</td>${row.by.map((v, i) => `<td class="r${i}">${esc(augValue(row, v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-/** A relic opens as a card over the dimmed page (a modal <dialog>), not as a drop-down that moves the grid; a click outside the card, × or Esc closes it. Without JS (or <dialog>) the <details> opens in place. */
-const RELIC_JS = `<script>(function(){var rs=document.querySelectorAll('.bz-relic');if(!rs.length||!window.HTMLDialogElement)return;var H=document.documentElement,ru=H.lang==='ru',last=null;H.classList.add('bz-dlg');
+/** A relic, or an item of the hero's shop, opens as a card over the dimmed page (a modal <dialog>), not as a drop-down that moves the grid; a click outside the card, × or Esc closes it. Relics come from their <details> (which open in place without JS), items from a <template>. */
+const RELIC_JS = `<script>(function(){var rs=document.querySelectorAll('.bz-relic'),bs=document.querySelectorAll('[data-card]');if((!rs.length&&!bs.length)||!window.HTMLDialogElement)return;var H=document.documentElement,ru=H.lang==='ru',last=null;H.classList.add('bz-dlg');
 var d=document.createElement('dialog');d.className='bz-modal';d.setAttribute('aria-labelledby','bz-modal-t');document.body.appendChild(d);
 d.addEventListener('click',function(e){if(e.target===d||e.target.closest('.x'))d.close();});
 d.addEventListener('close',function(){H.classList.remove('bz-lock');if(last)last.focus();});
-[].forEach.call(rs,function(r){var s=r.querySelector('summary');s.addEventListener('click',function(e){e.preventDefault();last=s;
-var c=document.createElement('div');c.className='bz-relic bz-modal-card';var top=document.createElement('div');top.className='bz-mtop';
-var hd=r.querySelector('.hd').cloneNode(true),ch=hd.querySelector('.chev');if(ch)ch.remove();var b=hd.querySelector('b');if(b)b.id='bz-modal-t';top.appendChild(hd);
-var st=r.querySelector('.bz-stats');if(st)top.appendChild(st.cloneNode(true));c.appendChild(top);c.appendChild(r.querySelector('.bz-relic-body').cloneNode(true));
+function show(c,from){last=from;c.className='bz-relic bz-modal-card';var b=c.querySelector('.hd b');if(b)b.id='bz-modal-t';
 var x=document.createElement('button');x.type='button';x.className='x';x.setAttribute('aria-label',ru?'Закрыть':'Close');x.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';c.appendChild(x);[].forEach.call(c.querySelectorAll('img'),function(i){i.loading='eager';});
-d.replaceChildren(c);H.classList.add('bz-lock');d.showModal();x.focus();});});})();</script>`;
+d.replaceChildren(c);H.classList.add('bz-lock');d.showModal();x.focus();}
+[].forEach.call(rs,function(r){var s=r.querySelector('summary');s.addEventListener('click',function(e){e.preventDefault();
+var c=document.createElement('div'),top=document.createElement('div');top.className='bz-mtop';
+var hd=r.querySelector('.hd').cloneNode(true),ch=hd.querySelector('.chev');if(ch)ch.remove();top.appendChild(hd);
+var st=r.querySelector('.bz-stats');if(st)top.appendChild(st.cloneNode(true));c.appendChild(top);c.appendChild(r.querySelector('.bz-relic-body').cloneNode(true));show(c,s);});});
+[].forEach.call(bs,function(b){var t=document.getElementById(b.getAttribute('data-card'));if(!t)return;b.addEventListener('click',function(){var c=document.createElement('div');c.appendChild(t.content.cloneNode(true));show(c,b);});});})();</script>`;
 
 /** The build switcher: one panel at a time, the choice kept in the URL's #b-<ability>. Without JS every panel shows. */
 const PICK_JS = `<script>(function(){var bs=[].slice.call(document.querySelectorAll('.bz-pick [role=tab]'));if(!bs.length)return;document.documentElement.classList.add('bz-js');
@@ -549,7 +575,15 @@ export function renderBalaganHero(m, key, lang) {
   const step = (n, label) => `<div class="bz-step"><i>${n}</i>${esc(label)}</div>`;
   // the builds, best first: by win rate where there are enough runs, then by how often they are picked
   const order = [...withSouv].sort((x, y) => (x === st.top ? -1 : y === st.top ? 1 : 0) || ((st.builds[y].n >= MIN_RUNS ? st.builds[y].wr : -1) - (st.builds[x].n >= MIN_RUNS ? st.builds[x].wr : -1)) || st.builds[y].n - st.builds[x].n);
-  const tile = (k, it, note) => `<div class="bz-buy">${D.antiques[k] ? relicIcon(m, k, 40) : itemIcon(it, 40)}<span><b>${esc(it?.name ?? keyName(k))}</b>${note}</span></div>`;
+  // an item or relic with something to show opens a card (CARD_JS); its content waits in a <template> at the end of the page
+  const cards = new Set();
+  const hasCard = (k) => { const r = D.antiques[k] ?? D.items[k]; return !!(r && (r.stats?.length || r.en?.length || r.variants?.length)); };
+  const tile = (k, it, note) => {
+    const inner = `${D.antiques[k] ? relicIcon(m, k, 40) : itemIcon(it, 40)}<span><b>${esc(it?.name ?? keyName(k))}</b>${note}</span>`;
+    if (!hasCard(k)) return `<div class="bz-buy">${inner}</div>`;
+    cards.add(k);
+    return `<button type="button" class="bz-buy" data-card="${esc(cardId(k))}" aria-haspopup="dialog">${inner}</button>`;
+  };
   const itemTile = (x) => {
     const it = m.itemInfo(x.k);
     const note = x.pct != null ? `<small class="pct" title="${esc(x.byWin ? (ru ? 'доля победителей с этим предметом в конце забега' : 'share of winners holding it at the end of the run') : (ru ? 'доля забегов сборки с этим предметом в конце' : 'share of the build\'s runs ending with it'))}">${esc(pct(x.pct))}</small>` : it?.cost ? `<small class="gold">${esc(num(it.cost, lang))}</small>` : '';
@@ -576,7 +610,10 @@ export function renderBalaganHero(m, key, lang) {
     const augs = rows.length
       ? `<table class="bz-aug mini"><thead><tr><th scope="col">${esc(ru ? 'Что усиливает' : 'Bonus')}</th>${R.map((r, j) => `<th scope="col" class="r${j}">${esc(r)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(m.label(row, lang))}</td>${row.by.map((v, j) => `<td class="r${j}">${esc(augValue(row, v))}</td>`).join('')}</tr>`).join('')}</tbody></table>`
       : `<p class="dim">${esc(ru ? 'Примочек на эту способность нет.' : 'No augments for this ability.')}</p>`;
-    const main = B.items.slice(0, 6), alt = B.items.slice(6, 9);
+    // the substitutes are other ways to spend the gold: not a part of a main item (Dragon Lance of Hydra's Breath) nor made from one (Treads of Ermacor from Power Treads)
+    const main = B.items.slice(0, 6);
+    const near = new Set(main.flatMap((x) => [...partsOf(D, x.k)]));
+    const alt = B.items.slice(6).filter((x) => !near.has(x.k) && !main.some((y) => partsOf(D, x.k).has(y.k))).slice(0, 3);
     const lvl = levelGrid(a);
     const ord = B.orders[0] && B.n >= 10 ? `<p class="bz-ord">${B.orders[0].o.map((x) => `${abilIcon(m, x, 24)}<span>${esc(D.abilities[x]?.name ?? x)}</span>`).join('<i>›</i>')}</p>` : '';
     let n = 0;
@@ -604,12 +641,12 @@ ${step(++n, ru ? `Примочки на ${ab.name}` : `Augments for ${ab.name}`)
   const picker = `<div class="bz-pick bz-souvpick" role="tablist" aria-label="${esc(ru ? 'Сувениры героя' : 'Hero souvenirs')}">${order.map((a, i) => { const s = h.byAbility[a][0]; return `<button type="button" role="tab" id="t-${esc(a)}" aria-controls="b-${esc(a)}" aria-selected="${i ? 'false' : 'true'}">${a === st.top ? `<em class="top">TOP</em>` : ''}${souvIcon(m, s, 48)}<span class="tx"><b>${esc(D.souvenirs[s].name)}</b><small>${esc(D.abilities[a].name)}</small><span class="st">${statLine(a)}</span></span></button>`; }).join('')}</div>`;
 
   const shopKeys = [...h.items].sort((x, y) => ((D.items[y] ?? D.antiques[y])?.cost ?? 0) - ((D.items[x] ?? D.antiques[x])?.cost ?? 0));
-  const shop = shopKeys.map((k) => { const it = D.items[k] ?? D.antiques[k]; return `<div class="bz-buy">${D.antiques[k] ? relicIcon(m, k, 40) : itemIcon(it, 40)}<span><b>${esc(it?.name ?? k)}</b>${it?.cost ? `<small class="gold">${esc(num(it.cost, lang))}</small>` : ''}</span></div>`; }).join('');
+  const shop = shopKeys.map((k) => { const it = D.items[k] ?? D.antiques[k]; return tile(k, it, it?.cost ? `<small class="gold">${esc(num(it.cost, lang))}</small>` : ''); }).join('');
   // one size for every antique: the icon, the name, the price and the bonuses; a click opens the recipe and the effect, the whole row wide
   const relicTile = (k) => {
     const r = D.antiques[k];
     const tx = m.text(k, lang);
-    const stats = statsHtml(r, lang).replace('<ul class="bz-stats">', '<span class="bz-stats">').replace('</ul>', '</span>').replace(/<li>/g, '<span>').replace(/<\/li>/g, '</span>');
+    const stats = statsSpan(r, lang);
     return `<details class="bz-relic" id="${esc(k.replace(/^item_(dc_)?/, 'r-'))}"><summary><span class="hd">${relicIcon(m, k, 48)}<span class="nm"><b>${esc(r.name)}</b>${r.cost ? `<small class="gold">${esc(num(r.cost, lang))} ${esc(t.gold)}</small>` : ''}</span><i class="chev" aria-hidden="true"></i></span>${stats}<span class="more">${esc(ru ? 'Рецепт и эффект' : 'Recipe and effect')}</span></summary><div class="bz-relic-body"><div><div class="bz-sub">${esc(ru ? 'Рецепт' : 'Recipe')}</div>${recipeHtml(m, k, lang)}</div>${tx.blocks.length ? `<div><div class="bz-sub">${esc(ru ? 'Эффект' : 'Effect')}</div>${blocksHtml(tx, lang)}</div>` : ''}</div></details>`;
   };
   const augs = h.abilities.map((a) => augTable(m, a, lang)).filter(Boolean).join('\n');
@@ -667,6 +704,7 @@ ${faqHtml(lang, faq)}
 ${m.stats ? `<p class="bz-src">${esc(statsNote(m, lang))}</p>` : ''}
 ${tabs(lang, BALAGAN)}
 ${BG_FX}
+${[...cards].map((k) => `<template id="${esc(cardId(k))}">${cardHtml(m, k, lang)}</template>`).join('')}
 </main>`;
   return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script: PICK_JS + MINI_JS + RELIC_JS, image: `${SITE}/heroes/${h.key}.webp`, imageAlt: h.name, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]]), faqLd(faq)] });
 }

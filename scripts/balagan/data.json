@@ -7309,432 +7309,4590 @@
   "item_greater_crit": {
    "name": "Daedalus",
    "cost": 5200,
+   "fee": 1000,
+   "variants": [
+    [
+     "item_lesser_crit",
+     "item_demon_edge"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+88",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Critical Strike",
+     "t": "Grants each attack a 30% chance to deal 225% damage."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Critical Strike",
+     "t": "Каждая атака может с вероятностью в 30% нанести 225% урона."
+    }
+   ],
    "icon": "items/greater_crit.png"
   },
   "item_overwhelming_blink": {
    "name": "Overwhelming Blink",
    "cost": 6800,
+   "fee": 1750,
+   "variants": [
+    [
+     "item_blink",
+     "item_reaver"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+25",
+     "en": "Strength",
+     "ru": "к силе"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Overwhelming Blink",
+     "t": "Teleport to a target point up to 1200 units away.\n\nAfter teleportation, all enemies in a 800 AoE take damage equal to 100 + 50% of your strength and an additional 100% over time, and have 35% movement speed slow and 70 attack speed slow for 4.5 seconds. \n\nOverwhelming Blink cannot be used for 3 seconds after taking damage from an enemy hero or Roshan."
+    }
+   ],
+   "src": "63954f218d47",
    "icon": "items/overwhelming_blink.png"
   },
   "item_assault": {
    "name": "Assault Cuirass",
    "cost": 5125,
+   "fee": 1300,
+   "variants": [
+    [
+     "item_buckler",
+     "item_hyperstone",
+     "item_platemail"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+30",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    },
+    {
+     "v": "+10",
+     "en": "Armor",
+     "ru": "к броне"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Assault Aura",
+     "t": "Grants 30 attack speed and 5 armor to nearby allied units and structures, and decreases nearby enemy unit and structure armor by −5.\n\nRadius: 1200"
+    }
+   ],
+   "src": "4fae945e8a3f",
    "icon": "items/assault.png"
   },
   "item_harpoon": {
    "name": "Harpoon",
    "cost": 4700,
+   "fee": 0,
+   "variants": [
+    [
+     "item_echo_sabre",
+     "item_dragon_lance"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+15",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+25",
+     "en": "Attack Range <font color='#7d7d7d'>(Melee Only)</font>",
+     "ru": "к дальности атаки <font color='#7d7d7d'>(в ближнем бою)</font>"
+    },
+    {
+     "v": "+25",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+30",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+2.5",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Draw Forth",
+     "t": "When targeting an enemy, fire a harpoon at them, that pulls you and the target closer together, up to 35% of the distance between you and your target. If the caster is melee, the hero and target are always pulled to within melee distance of each other. Targeting a tree always pulls you all the way to that tree."
+    },
+    {
+     "h": "Passive: Echo Strike",
+     "t": "Causes melee attacks to attack twice in quick succession. The double attacks apply a 100% movement slow for 1 seconds on the first strike. Echo Strike cooldown: 5s"
+    }
+   ],
+   "src": "e05a356e4399",
    "icon": "items/harpoon.png"
   },
   "item_sange_and_yasha": {
    "name": "Sange and Yasha",
    "cost": 4000,
+   "fee": 0,
+   "variants": [
+    [
+     "item_sange",
+     "item_yasha"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+16",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+16",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+20",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    }
+   ],
+   "en": [],
    "icon": "items/sange_and_yasha.png"
   },
   "item_satanic": {
    "name": "Satanic",
    "cost": 5050,
+   "fee": 0,
+   "variants": [
+    [
+     "item_reaver",
+     "item_claymore",
+     "item_lifesteal"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+25",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+25",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Unholy Rage",
+     "t": "Increases Lifesteal percentage to 175% for 6 seconds. \n\nDispel Type: Basic Dispel"
+    },
+    {
+     "h": "Passive: Lifesteal",
+     "t": "Heals the attacker for a percentage of physical damage dealt."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Unholy Rage",
+     "t": "Увеличивает эффект вампиризма до 175% на 6 сек.\n\nТип развеивания: нормальное"
+    },
+    {
+     "h": "Пассивное: Lifesteal",
+     "t": "Излечивает владельца на долю от физического урона, который наносят его атаки."
+    }
+   ],
    "icon": "items/satanic.png"
   },
   "item_bfury": {
    "name": "Battle Fury",
    "cost": 3900,
+   "fee": 400,
+   "variants": [
+    [
+     "item_pers",
+     "item_broadsword",
+     "item_broadsword",
+     "item_quelling_blade"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+50",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+7.5",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    },
+    {
+     "v": "+2.75",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Chop Tree",
+     "t": "Destroy a target tree."
+    },
+    {
+     "h": "Passive: Quell",
+     "t": "Increases attack damage against non-hero units by 10 for melee heroes, and 5 for ranged."
+    },
+    {
+     "h": "Passive: Cleave",
+     "t": "Deals 60% of attack damage as physical damage in a cone up to 650 around the target. Deals 40% against creeps. (Melee Only)"
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Chop Tree",
+     "t": "Срубает выбранное дерево."
+    },
+    {
+     "h": "Пассивное: Quell",
+     "t": "Увеличивает урон от атак по существам, не являющимися героями, на 10 для героев ближнего боя и на 5 — для дальнего."
+    },
+    {
+     "h": "Пассивное: Cleave",
+     "t": "Атаки героя прорубают жертву, нанося врагам в радиусе 650 вокруг неё физический урон (только в ближнем бою).\n\n• Урон героям: 60%\n• Урон крипам: 40%"
+    }
+   ],
    "icon": "items/bfury.png"
   },
   "item_black_king_bar": {
    "name": "Black King Bar",
    "cost": 4050,
+   "fee": 1450,
+   "variants": [
+    [
+     "item_mithril_hammer",
+     "item_ogre_axe"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+10",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+24",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Avatar",
+     "t": "Applies a basic dispel. Grants 60% magic resistance and immunity to reflected and pure damage. For the duration of the effect, any negative effect from enemy spells has no effect. \n\nDuration: 9/8/7s \nDispel Type: Basic Dispel"
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Avatar",
+     "t": "Применяет на владельца нормальное развеивание. Даёт +60% к сопротивлению магии и невосприимчивость к отражённому и чистому урону. Защищает владельца от действия отрицательных эффектов.\n\nДлительность: 9/8/7 сек.\nТип развеивания: нормальное"
+    }
+   ],
    "icon": "items/black_king_bar.png"
   },
   "item_ultimate_scepter": {
    "name": "Aghanim's Scepter",
    "cost": 4200,
+   "fee": 0,
+   "variants": [
+    [
+     "item_point_booster",
+     "item_staff_of_wizardry",
+     "item_ogre_axe",
+     "item_blade_of_alacrity"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+10",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    },
+    {
+     "v": "+175",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+175",
+     "en": "Mana",
+     "ru": "к мане"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Ability Upgrade",
+     "t": "Upgrades the ultimate, and some abilities, of all heroes."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Ability Upgrade",
+     "t": "Улучшает ульт и некоторые способности."
+    }
+   ],
    "icon": "items/ultimate_scepter.png"
   },
   "item_aghanims_shard": {
    "name": "Aghanim's Shard",
    "cost": 1400,
+   "fee": 0,
+   "variants": [],
+   "stats": [],
+   "en": [
+    {
+     "h": "Passive: Ability Upgrade",
+     "t": "Upgrades an existing ability or adds a new ability to your hero."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Ability Upgrade",
+     "t": "Улучшает существующую способность героя или даёт ему новую."
+    }
+   ],
    "icon": "items/aghanims_shard.png"
   },
   "item_berserkers_sabatons": {
    "name": "Sabatons of Mordiggian",
    "cost": 5950,
+   "fee": 2000,
+   "variants": [
+    [
+     "item_phase_boots",
+     "item_armlet"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+40",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+30",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    },
+    {
+     "v": "+10",
+     "en": "Armor",
+     "ru": "к броне"
+    },
+    {
+     "v": "+5",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    }
+   ],
+   "en": [
+    {
+     "h": "Toggle: Mordiggian's Oath",
+     "t": "While active, grants +40 damage, +30 Strength, and +5 armor, and lets you move through units and turn more quickly with 20% increased movement speed on melee heroes and 10% on ranged heroes. Also grants up to 40% slow resistance, scaling down with your current health percentage. Drains 45 health per second.\n\nYou cannot die from the health drain, nor from the strength loss when deactivated. Movement speed bonuses from multiple pairs of boots do not stack."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Переключаемое: Mordiggian's Oath",
+     "t": "Если включено, отнимает у владельца 45 здоровья в секунду, но даёт ему +40 к урону, +30 к силе и +5 к броне, а также увеличивает его скорость передвижения (на 20%/10% для героев ближнего/дальнего боя), позволяет проходить сквозь существ и повышает скорость поворота. Помимо этого, даёт 40% сопротивления замедлениям, которое уменьшается с текущим здоровьем владельца.\n\nУмереть нельзя ни от потери здоровья из-за заклинания, ни от спада бонуса к силе после его выключения. Бонусы к скорости передвижения от нескольких пар ботинок не складываются."
+    }
+   ],
    "icon": "items/berserkers_sabatons.png"
   },
   "item_butterfly": {
    "name": "Butterfly",
    "cost": 5000,
+   "fee": 0,
+   "variants": [
+    [
+     "item_eagle",
+     "item_talisman_of_evasion",
+     "item_quarterstaff"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+30",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+30",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    },
+    {
+     "v": "+30",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [],
    "icon": "items/butterfly.png"
   },
   "item_ristuls_devotion": {
    "name": "Ristul's Devotion",
    "cost": 3800,
+   "fee": 0,
+   "variants": [
+    [
+     "item_vladmir",
+     "item_splintmail",
+     "item_voodoo_mask"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+8",
+     "en": "Armor",
+     "ru": "к броне"
+    },
+    {
+     "v": "+1",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Ristul's Aura",
+     "t": "Grants 20% lifesteal, 18% spell lifesteal, 18% bonus damage, 1 mana regeneration, and 2 armor to nearby allies.\n\nRadius: 1200"
+    }
+   ],
+   "src": "f47556faf710",
    "icon": "items/ristuls_devotion.png"
   },
   "item_phase_boots": {
    "name": "Phase Boots",
    "cost": 1450,
+   "fee": 0,
+   "variants": [
+    [
+     "item_boots",
+     "item_chainmail",
+     "item_blades_of_attack"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+15",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+4",
+     "en": "Armor",
+     "ru": "к броне"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Phase",
+     "t": "Gives 20% increased movement speed on melee heroes, and 10% on ranged heroes, and lets you move through units and turn more quickly for 3 seconds.\nMovement speed bonuses from multiple pairs of boots do not stack."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Phase",
+     "t": "Увеличивает скорость передвижения на 20% для героев ближнего боя и на 10% для героев дальнего боя, а также позволяет проходить сквозь существ и поворачиваться быстрее. Действует 3 сек.\nБонусы к скорости передвижения от нескольких пар ботинок не складываются."
+    }
+   ],
    "icon": "items/phase_boots.png"
   },
   "item_mask_of_madness": {
    "name": "Mask of Madness",
    "cost": 1800,
+   "fee": 0,
+   "variants": [
+    [
+     "item_lifesteal",
+     "item_quarterstaff"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+15",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+10",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Berserk",
+     "t": "Gives 100 attack speed, 6% / 12% movement speed (ranged/melee), and 15%/30% slow resistance (ranged/melee), but reduces your armor by 7 and silences you. Lasts 6 seconds."
+    },
+    {
+     "h": "Passive: Lifesteal",
+     "t": "Heals the attacker for a percentage of physical damage dealt."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Berserk",
+     "t": "Даёт владельцу +100 к скорости атаки, +6%/12% к скорости передвижения (в дальнем/ближнем бою) и +15%/30% к сопротивлению замедлениям (в дальнем/ближнем бою), но уменьшает броню на 7 и запрещает применять способности. Действует 6 сек."
+    },
+    {
+     "h": "Пассивное: Lifesteal",
+     "t": "Излечивает владельца на долю от физического урона, который наносят его атаки."
+    }
+   ],
    "icon": "items/mask_of_madness.png"
   },
   "item_talisman_of_evasion": {
    "name": "Talisman of Evasion",
    "cost": 1300,
+   "fee": 0,
+   "variants": [],
+   "stats": [],
+   "en": [],
    "icon": "items/talisman_of_evasion.png"
   },
   "item_power_treads": {
    "name": "Power Treads",
    "cost": 1400,
+   "fee": 0,
+   "variants": [
+    [
+     "item_boots",
+     "item_gloves",
+     "item_belt_of_strength"
+    ],
+    [
+     "item_boots",
+     "item_gloves",
+     "item_robe"
+    ],
+    [
+     "item_boots",
+     "item_gloves",
+     "item_boots_of_elves"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+10",
+     "en": "Selected Attribute",
+     "ru": "к выбранному атрибуту"
+    },
+    {
+     "v": "+25",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Switch Attribute",
+     "t": "Switches between +10 Strength, +10 Agility, or +10 Intelligence.\nMovement speed bonuses from multiple pairs of boots do not stack."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Switch Attribute",
+     "t": "Меняет атрибут, который получает бонус: +10 к силе, ловкости или интеллекту.\nБонусы к скорости передвижения от нескольких пар ботинок не складываются."
+    }
+   ],
    "icon": "items/power_treads.png"
   },
   "item_dc_vambrace": {
    "name": "Vambrace",
    "cost": 2000,
+   "fee": 990,
+   "variants": [
+    [
+     "item_bracer",
+     "item_bracer"
+    ],
+    [
+     "item_null_talisman",
+     "item_null_talisman"
+    ],
+    [
+     "item_wraith_band",
+     "item_wraith_band"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+15",
+     "en": "Selected Attribute",
+     "ru": "к выбранному атрибуту"
+    },
+    {
+     "v": "+10",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Switch Attributes",
+     "t": "Activate to switch the active attribute between Strength, Agility, and Intelligence. Vambrace provides +15 of the selected attribute and +10 of the other two attributes.\n\nStrength: +175 Health and +3 Health Regeneration.\nAgility: +6 Armor and +20 Attack Speed.\nIntelligence: +10% Max Mana and +3 Mana Regeneration."
+    }
+   ],
+   "src": "f61208b93de3",
    "icon": "items/vambrace.png"
   },
   "item_desolator": {
    "name": "Desolator",
    "cost": 3500,
+   "fee": 0,
+   "variants": [
+    [
+     "item_mithril_hammer",
+     "item_mithril_hammer",
+     "item_blight_stone"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+55",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Corruption",
+     "t": "Your attacks reduce the target's armor by −6 for 7 seconds."
+    },
+    {
+     "h": "Passive: Soul Stealer",
+     "t": "Desolator gains +2 damage every time an enemy hero dies while affected by Corruption, to a maximum of 30."
+    }
+   ],
+   "src": "98095c287b89",
    "icon": "items/desolator.png"
   },
   "item_helm_of_iron_will": {
    "name": "Helm of Iron Will",
    "cost": 975,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+4",
+     "en": "Armor",
+     "ru": "к броне"
+    },
+    {
+     "v": "+4",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    }
+   ],
+   "en": [],
    "icon": "items/helm_of_iron_will.png"
   },
   "item_broom_handle": {
    "name": "Broom Handle",
    "cost": null,
+   "fee": 325,
+   "variants": [
+    [
+     "item_ring_of_protection",
+     "item_quelling_blade"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+50",
+     "en": "Attack Range <font color='#7d7d7d'>(Melee Only)</font>",
+     "ru": "к дальности атаки <font color='#7d7d7d'>(в ближнем бою)</font>"
+    },
+    {
+     "v": "+8",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+4",
+     "en": "Armor",
+     "ru": "к броне"
+    }
+   ],
+   "en": [],
    "icon": "items/broom_handle.png"
   },
   "item_broadsword": {
    "name": "Broadsword",
    "cost": 1000,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+15",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [],
    "icon": "items/broadsword.png"
   },
   "item_relic": {
    "name": "Sacred Relic",
    "cost": 3400,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+55",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [],
    "icon": "items/relic.png"
   },
   "item_reaver": {
    "name": "Reaver",
    "cost": 2800,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+25",
+     "en": "Strength",
+     "ru": "к силе"
+    }
+   ],
+   "en": [],
    "icon": "items/reaver.png"
   },
   "item_chasm_stone": {
    "name": "chasm_stone",
    "cost": 900,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+40",
+     "en": "Area of Effect",
+     "ru": "к радиусу заклинаний"
+    }
+   ],
+   "en": [],
    "icon": "items/chasm_stone.png"
   },
   "item_mithril_hammer": {
    "name": "Mithril Hammer",
    "cost": 1600,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+24",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [],
    "icon": "items/mithril_hammer.png"
   },
   "item_pelt_of_the_old_wolf": {
    "name": "pelt_of_the_old_wolf",
    "cost": 1700,
+   "fee": 0,
+   "variants": [
+    [
+     "item_wind_lace",
+     "item_ring_of_protection",
+     "item_talisman_of_evasion"
+    ]
+   ],
+   "stats": [],
+   "en": [],
    "icon": "items/pelt_of_the_old_wolf.png"
   },
   "item_hyperstone": {
    "name": "Hyperstone",
    "cost": 2000,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+60",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    }
+   ],
+   "en": [],
    "icon": "items/hyperstone.png"
   },
   "item_sange": {
    "name": "Sange",
    "cost": 2000,
+   "fee": 550,
+   "variants": [
+    [
+     "item_ogre_axe",
+     "item_belt_of_strength"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+16",
+     "en": "Strength",
+     "ru": "к силе"
+    }
+   ],
+   "en": [],
    "icon": "items/sange.png"
   },
   "item_vampire_fangs": {
    "name": "Vampire Fangs",
    "cost": null,
+   "fee": 300,
+   "variants": [
+    [
+     "item_lifesteal",
+     "item_voodoo_mask"
+    ]
+   ],
+   "stats": [],
+   "en": [],
    "icon": "items/vampire_fangs.png"
   },
   "item_ring_of_health": {
    "name": "Ring of Health",
    "cost": 700,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+4.5",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    }
+   ],
+   "en": [],
    "icon": "items/ring_of_health.png"
   },
   "item_ogre_axe": {
    "name": "Ogre Axe",
    "cost": 1000,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+10",
+     "en": "Strength",
+     "ru": "к силе"
+    }
+   ],
+   "en": [],
    "icon": "items/ogre_axe.png"
   },
   "item_dc_quickening_charm": {
    "name": "Quickening Charm",
    "cost": 2000,
+   "fee": 600,
+   "variants": [
+    [
+     "item_pers"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+7.5",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    },
+    {
+     "v": "+2.75",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Cooldown Reduction",
+     "t": "Reduces the cooldown time of all spells and items."
+    }
+   ],
+   "src": "ba8fd52eadbb",
    "icon": "items/quickening_charm.png"
   },
   "item_ultimate_orb": {
    "name": "Ultimate Orb",
    "cost": 2800,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+15",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    }
+   ],
+   "en": [],
    "icon": "items/ultimate_orb.png"
   },
   "item_vanguard": {
    "name": "Vanguard",
    "cost": 1700,
+   "fee": 0,
+   "variants": [
+    [
+     "item_vitality_booster",
+     "item_ring_of_health"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+250",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+4.5",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Damage Block",
+     "t": "Grants a 60% chance to block 50 damage from incoming attacks on melee heroes, and 25 damage on ranged."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Damage Block",
+     "t": "С вероятностью в 60% блокирует 50 урона от атак, если владелец сражается в ближнем бою, или 25 урона, если в дальнем."
+    }
+   ],
    "icon": "items/vanguard.png"
   },
   "item_wind_lace": {
    "name": "Wind Lace",
    "cost": 225,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+15",
+     "en": "Movement Speed",
+     "ru": "к скорости передвижения"
+    }
+   ],
+   "en": [
+    {
+     "t": "Bonuses from multiple Wind Laces do not stack."
+    }
+   ],
+   "ru": [
+    {
+     "t": "Бонусы к скорости от нескольких Wind Lace не складываются."
+    }
+   ],
    "icon": "items/wind_lace.png"
   },
   "item_radiance": {
    "name": "Radiance",
    "cost": 4700,
+   "fee": 0,
+   "variants": [
+    [
+     "item_relic",
+     "item_talisman_of_evasion"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+55",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [
+    {
+     "h": "Toggle: Burn",
+     "t": "When active, scorches enemies for 60 magical damage per second. Illusions deal 35 magical damage per second.\n\nRadius: 650\n\nMultiple instances of Burn can stack between Radiances owned by different heroes."
+    }
+   ],
+   "src": "f29bd79daae5",
    "icon": "items/radiance.png"
   },
   "item_crimson_guard": {
    "name": "Crimson Guard",
    "cost": 3725,
+   "fee": 625,
+   "variants": [
+    [
+     "item_vanguard",
+     "item_buckler",
+     "item_helm_of_iron_will"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+250",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+9",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    },
+    {
+     "v": "+5",
+     "en": "Armor",
+     "ru": "к броне"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Guard",
+     "t": "For 7 seconds, grant nearby allied heroes and buildings a 100% chance to block damage equal to 70 plus 2% of the caster's max health value from each incoming attack.\n\nRadius: 1200"
+    },
+    {
+     "h": "Passive: Damage Block",
+     "t": "Grants a 60% chance to block 75 damage from incoming attacks on melee heroes, and 50 damage on ranged"
+    },
+    {
+     "h": "Passive: Buckler Aura",
+     "t": "Grants 2 armor to allied player units.\n\nRadius: 1200"
+    }
+   ],
+   "src": "98a886152062",
    "icon": "items/crimson_guard.png"
   },
   "item_mystic_staff": {
    "name": "Mystic Staff",
    "cost": 2800,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+25",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    }
+   ],
+   "en": [],
    "icon": "items/mystic_staff.png"
   },
   "item_eagle": {
    "name": "Eaglesong",
    "cost": 2800,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+25",
+     "en": "Agility",
+     "ru": "к ловкости"
+    }
+   ],
+   "en": [],
    "icon": "items/eagle.png"
   },
   "item_consecrated_wraps": {
    "name": "Consecrated Wraps",
    "cost": 2600,
+   "fee": 700,
+   "variants": [
+    [
+     "item_vitality_booster",
+     "item_shawl",
+     "item_crown"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+5",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    },
+    {
+     "v": "+250",
+     "en": "Health",
+     "ru": "к здоровью"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Hallowed",
+     "t": "Gain a charge every 4s, up to a maximum of 3 charges. Upon gaining a charge, your movement speed is increased by 15% for 5s.\n\nWhenever you take damage, consume all charges to gain an all damage barrier for 5s that absorbs 120 damage per charge (360 max)."
+    }
+   ],
+   "src": "a83c37c2a91d",
    "icon": "items/consecrated_wraps.png"
   },
   "item_pipe": {
    "name": "Pipe of Insight",
    "cost": 3725,
+   "fee": 675,
+   "variants": [
+    [
+     "item_ring_of_tarrasque",
+     "item_cloak",
+     "item_shawl"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+14",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Barrier",
+     "t": "Gives a magic damage barrier that absorbs 425 damage to all nearby allies. Lasts 8 seconds.\n\nRadius: 1200"
+    },
+    {
+     "h": "Passive: Insight Aura",
+     "t": "Gives allied units 8% magic resistance.\n\nRadius: 1200"
+    }
+   ],
+   "src": "dc5fc10f8d44",
    "icon": "items/pipe.png"
   },
   "item_buckler": {
    "name": "Buckler",
    "cost": 425,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+2",
+     "en": "Armor",
+     "ru": "к броне"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Buckler Aura",
+     "t": "Grants 1 armor to allied player units.\n\nRadius: 1200"
+    }
+   ],
+   "src": "fcf33ddd4436",
    "icon": "items/buckler.png"
   },
   "item_demon_edge": {
    "name": "Demon Edge",
    "cost": 2200,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+40",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [],
    "icon": "items/demon_edge.png"
   },
   "item_yasha": {
    "name": "Yasha",
    "cost": 2000,
+   "fee": 550,
+   "variants": [
+    [
+     "item_blade_of_alacrity",
+     "item_boots_of_elves"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+16",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+15",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    }
+   ],
+   "en": [],
    "icon": "items/yasha.png"
   },
   "item_crellas_crozier": {
    "name": "Crella's Crozier",
    "cost": 4800,
+   "fee": 300,
+   "variants": [
+    [
+     "item_ghost",
+     "item_soul_booster"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+6",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    },
+    {
+     "v": "+450",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+450",
+     "en": "Mana",
+     "ru": "к мане"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Rite of Rumusque",
+     "t": "You enter ghost form for 4 seconds, becoming immune to physical damage, but are unable to attack and −30% more vulnerable to magic damage.\n\nSteal 6% movement speed from enemy heroes in 900 range every second. Movement speed steal lasts 2s.\n\nPutrefaction Aura's effect is increased to 90%. All of the lost Health Restoration is redirected to you every second."
+    },
+    {
+     "h": "Passive: Putrefaction Aura",
+     "t": "Reduces nearby enemy heroes' Health Restoration by 30%.\n\nRadius: 900"
+    }
+   ],
+   "src": "312fe0fd29a5",
    "icon": "items/crellas_crozier.png"
   },
   "item_wind_waker": {
    "name": "Wind Waker",
    "cost": 6800,
+   "fee": 1400,
+   "variants": [
+    [
+     "item_cyclone",
+     "item_mystic_staff"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+25",
+     "en": "Movement Speed",
+     "ru": "к скорости передвижения"
+    },
+    {
+     "v": "+3",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    },
+    {
+     "v": "+35",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Cyclone",
+     "t": "Sweeps a target unit up into a cyclone, making them invulnerable for 2.5 seconds. Cyclone can be cast on yourself, enemy units or allied units. When cast on yourself, you can move the tornado at a speed of 300.\n\nEnemy units take 50 magical damage upon landing.\nDispel Type: Basic Dispel"
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Cyclone",
+     "t": "Поднимает выбранное существо в воздух, делая его неуязвимым на 2.5 сек. Можно использовать на себя, противников и союзников. При применении на себя позволяет перемещаться вместе с торнадо со скоростью 300.\n\nЕсли применить на врага, по приземлении он получит 50 магического урона. \nТип развеивания: нормальное"
+    }
+   ],
    "icon": "items/wind_waker.png"
   },
   "item_swift_blink": {
    "name": "Swift Blink",
    "cost": 6800,
+   "fee": 1750,
+   "variants": [
+    [
+     "item_blink",
+     "item_eagle"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+25",
+     "en": "Agility",
+     "ru": "к ловкости"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Swift Blink",
+     "t": "Teleport to a target point up to 1200 units away.\n\nAfter teleportation, you gain 40% phased movement speed and +35 Agility for 6 seconds. \n\nSwift Blink cannot be used for 3 seconds after taking damage from an enemy hero or Roshan."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Swift Blink",
+     "t": "Мгновенно перемещает к указанной точке на расстоянии до 1200.\n\nПосле перемещения владелец на 6 сек. получает +40% к скорости передвижения, +35 к ловкости и может проходить сквозь существ.\n\nПредмет нельзя использовать, если последние 3 сек. его владелец получал урон от вражеских героев или Рошана."
+    }
+   ],
    "icon": "items/swift_blink.png"
   },
   "item_yasha_and_kaya": {
    "name": "Yasha and Kaya",
    "cost": 4000,
+   "fee": 0,
+   "variants": [
+    [
+     "item_yasha",
+     "item_kaya"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+16",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+16",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+20",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    }
+   ],
+   "en": [],
    "icon": "items/yasha_and_kaya.png"
   },
   "item_hurricane_pike": {
    "name": "Hurricane Pike",
    "cost": 4550,
+   "fee": 350,
+   "variants": [
+    [
+     "item_force_staff",
+     "item_dragon_lance"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+15",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+20",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+15",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+200",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+130",
+     "en": "Attack Range <font color='#7d7d7d'>(Ranged Only)</font>",
+     "ru": "к дальности атаки <font color='#7d7d7d'>(в дальнем бою)</font>"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Hurricane Thrust",
+     "t": "Pushes you and target enemy 425 units away from each other, and for 5 seconds, allows you to make 5 attacks against the target without range restrictions and with +100 attack speed.\n\nCan be cast on self or allies to push the target 600 units in the direction it is facing.\nEnemy Range: 425"
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Hurricane Thrust",
+     "t": "Отталкивает вражескую цель и владельца друг от друга на расстояние в 425. Если владелец сражается в дальнем бою, то после этого он следующие 5 секунд может совершить до 5 атак по цели без ограничения на расстояние. Скорость таких атак увеличена на 100. \n\nПри использовании на себя или союзников толкает цель на расстояние в 600.\nДальность применения на врагов: 425."
+    }
+   ],
    "icon": "items/hurricane_pike.png"
   },
   "item_octarine_core": {
    "name": "Octarine Core",
    "cost": 5100,
+   "fee": 400,
+   "variants": [
+    [
+     "item_soul_booster",
+     "item_tiara_of_selemene"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+6",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    },
+    {
+     "v": "+450",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+450",
+     "en": "Mana",
+     "ru": "к мане"
+    }
+   ],
+   "en": [],
    "icon": "items/octarine_core.png"
   },
   "item_guardian_greaves": {
    "name": "Guardian Greaves",
    "cost": 4350,
+   "fee": 1075,
+   "variants": [
+    [
+     "item_arcane_boots",
+     "item_mekansm"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+55",
+     "en": "Movement Speed",
+     "ru": "к скорости передвижения"
+    },
+    {
+     "v": "+150",
+     "en": "Mana",
+     "ru": "к мане"
+    },
+    {
+     "v": "+1",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    },
+    {
+     "v": "+5",
+     "en": "Armor",
+     "ru": "к броне"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Mend",
+     "t": "Restores 325 health and 200 mana to nearby allies, and removes most negative effects from the caster.\n\nRadius: 1200\nDispel Type: Basic Dispel"
+    },
+    {
+     "h": "Passive: Guardian Aura",
+     "t": "Grants 2.5 health regeneration and 1.5 mana regeneration to allied units.\n\nRadius: 1200 \nMovement speed bonuses from multiple pairs of boots do not stack.\n\nMend heals from Guardian Greaves owned by different heroes can stack."
+    }
+   ],
+   "src": "9401666cd24b",
    "icon": "items/guardian_greaves.png"
   },
   "item_mjollnir": {
    "name": "Mjollnir",
    "cost": 5500,
+   "fee": 550,
+   "variants": [
+    [
+     "item_maelstrom",
+     "item_hyperstone"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+25",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+90",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Static Charge",
+     "t": "Places a charged shield on a target unit for 12 seconds which has a 20% chance to release a 225 magical damage shocking bolt at a nearby attacker and 4 additional enemies."
+    },
+    {
+     "h": "Passive: Chain Lightning",
+     "t": "Grants a 25% chance on attack to release a bolt of electricity that leaps between 12 targets within a 650 radius, dealing 180 magical damage to each. Lightning proc pierces evasion."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Static Charge",
+     "t": "На 12 сек. окружает выбранное существо заряженным щитом, который с вероятностью в 20% может нанести 225 магического урона атакующему врагу и 4 другим."
+    },
+    {
+     "h": "Пассивное: Chain Lightning",
+     "t": "Каждая атака с вероятностью в 25% может создать разряд цепной молнии, которая 12 раз перескочит между случайными врагами в радиусе 650, нанося каждому по 180 магического урона. От атаки с цепной молнией нельзя уклониться."
+    }
+   ],
    "icon": "items/mjollnir.png"
   },
   "item_hydras_breath": {
    "name": "Hydra's Breath",
    "cost": 5900,
+   "fee": 1000,
+   "variants": [
+    [
+     "item_specialists_array",
+     "item_dragon_lance",
+     "item_orb_of_venom"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+15",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+30",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+25",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+150",
+     "en": "Attack Range <font color='#7d7d7d'>(Ranged Only)</font>",
+     "ru": "к дальности атаки <font color='#7d7d7d'>(в дальнем бою)</font>"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Miasma",
+     "t": "Attacks poison enemies, dealing 2.5% of the target's Max HP as Magical Damage per second for 3 seconds."
+    },
+    {
+     "h": "Passive: Polycephaly",
+     "t": "Ranged attacks have a 30% chance to fire additional projectiles at up to 3 nearby enemies with 150 extra range and within a 120 degree angle in front of the attacker. The additional projectiles deal 20 + 75% damage of a normal attack and do not trigger on hit effects except for Miasma. The primary attack deals 20 + 100% damage of a normal attack."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Miasma",
+     "t": "Атаки отравляют врагов, каждую секунду нанося им магический урон в размере 2.5% от их максимального здоровья на протяжении 3 сек."
+    },
+    {
+     "h": "Пассивное: Polycephaly",
+     "t": "С вероятностью в 30% каждая атака дальнего боя может поразить ещё до 3 целей в радиусе атаки + 150. Дополнительные цели должны находиться в 120-градусном конусе перед владельцем, получают 20 базового урона + 75% урона от атак, и на них не срабатывают эффекты атаки, кроме Miasma. Основная цель получает 20 базового урона + 100% урона от атак."
+    }
+   ],
    "icon": "items/hydras_breath.png"
   },
   "item_gungir": {
    "name": "Gleipnir",
    "cost": 4650,
+   "fee": 300,
+   "variants": [
+    [
+     "item_rod_of_atos",
+     "item_point_booster",
+     "item_chasm_stone"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+60",
+     "en": "Area of Effect",
+     "ru": "к радиусу заклинаний"
+    },
+    {
+     "v": "+20",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+450",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+200",
+     "en": "Mana",
+     "ru": "к мане"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Eternal Chains",
+     "t": "Roots all enemies in the target area for 2s.\n\nRadius: 400"
+    }
+   ],
+   "src": "78ab6b6978b5",
    "icon": "items/gungir.png"
   },
   "item_caduceus": {
    "name": "Caduceus",
    "cost": 5400,
+   "fee": 600,
+   "variants": [
+    [
+     "item_force_staff",
+     "item_phylactery"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+8",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+8",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+20",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+175",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+6",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    },
+    {
+     "v": "+3",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Force",
+     "t": "Pushes any target unit 600 units in the direction it is facing, and applies one instance of Empower Spell to them."
+    },
+    {
+     "h": "Passive: Empower Spell",
+     "t": "The next Unit Target spell you cast on an enemy deals a separate 175 bonus damage to the target and slows them by 40% for 2s.\n\nThe next Unit Target spell you cast on an ally heals them for 200 and increases their movement speed by 20% for 2s."
+    }
+   ],
+   "src": "1e1b256b9c23",
    "icon": "items/caduceus.png"
   },
   "item_starforge": {
    "name": "Starforge",
    "cost": 6000,
+   "fee": 450,
+   "variants": [
+    [
+     "item_meteor_hammer",
+     "item_ultimate_orb"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+24",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+24",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+40",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Meteor Hammer",
+     "t": "CHANNELED - After a 2s channel, summons a meteor after 0.5s that strikes a 400 AoE, stunning enemies for 0.75s and dealing 150 impact damage. Continues to deal 60 damage per second for 6s.\n\nNon-building units are slowed by 15% for 6s.\n\nDeals 75% damage to buildings."
+    },
+    {
+     "h": "Passive: Celestial Flare",
+     "t": "After any of your disables ends on an enemy unit, they burn for 60 damage a second and move 15% slower for 3s.\nCelestial Flare can trigger from any of your abilities or items.\nCelestial Flare stacks with Meteor Hammer's Burn."
+    }
+   ],
+   "src": "318cdac43d5d",
    "icon": "items/starforge.png"
   },
   "item_kaya": {
    "name": "Kaya",
    "cost": 2000,
+   "fee": 550,
+   "variants": [
+    [
+     "item_staff_of_wizardry",
+     "item_robe"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+16",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    }
+   ],
+   "en": [],
    "icon": "items/kaya.png"
   },
   "item_necronomicon_3": {
    "name": "Necronomicon",
    "cost": 5200,
+   "fee": 0,
+   "variants": [
+    [
+     "item_necronomicon_2",
+     "item_recipe_necronomicon"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+6/12/18",
+     "en": "Strength",
+     "ru": "к силе"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Demonic Summoning",
+     "t": "Summons a Warrior and an Archer to fight for you for 60 seconds."
+    },
+    {
+     "h": "Warrior:",
+     "t": "Burns mana every hit, and deals magical damage to whoever kills it. Gains True Sight at level 3.\nHealth: 800/1200/1600\nDamage: 25/45/65\nMana Break Damage: 30/40/50\nLast Will Damage: 600/700/800"
+    },
+    {
+     "h": "Archer:",
+     "t": "Has a passive movement and attack speed aura. Gains Purge at Level 3.\nHealth: 800/1200/1600\nDamage: 37/57/75\nAura Move Speed: 5/7/9\nAura Radius: 1200"
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Demonic Summoning",
+     "t": "Призывает на 60 сек. подконтрольных вам воина и лучника."
+    },
+    {
+     "h": "Воин:",
+     "t": "Каждой атакой сжигает ману цели и наносит магический урон тому, кто его убьёт. На третьем уровне получает эффект, раскрывающий невидимость врагов.\nЗдоровье: 800/1200/1600\nУрон: 25/45/65\nСжигает маны: 30/40/50\nУрон за убийство: 600/700/800"
+    },
+    {
+     "h": "Лучник:",
+     "t": "Имеет ауру, увеличивающую скорость атаки и передвижения союзников. На третьем уровне получает способность, развеивающую положительные эффекты противника.\nЗдоровье: 800/1200/1600\nУрон: 37/57/75\nДоп. скорость передвижения: 5/7/9\nРадиус ауры: 1200"
+    }
+   ],
    "icon": "items/necronomicon_3.png"
   },
   "item_solar_crest": {
    "name": "Solar Crest",
    "cost": 2575,
+   "fee": 600,
+   "variants": [
+    [
+     "item_pavise",
+     "item_chainmail",
+     "item_wind_lace"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+7",
+     "en": "Armor",
+     "ru": "к броне"
+    },
+    {
+     "v": "+200",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+25",
+     "en": "Movement Speed",
+     "ru": "к скорости передвижения"
+    },
+    {
+     "v": "+200",
+     "en": "Mana",
+     "ru": "к мане"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Shine",
+     "t": "When cast on an ally, grants them 5 armor, 60 attack speed, 15% movement speed and a 350 physical damage barrier. \n\nBonus armor, movement and attack speed have 50% effectiveness when cast on self. \n\nDuration: 7\n\nMultiple instances of Shine can stack between Solar Crests owned by different heroes, and the barrier can also stack with barriers from Pavises."
+    }
+   ],
+   "src": "cca7b75681bc",
    "icon": "items/solar_crest.png"
   },
   "item_glimmer_cape": {
    "name": "Glimmer Cape",
    "cost": 2150,
+   "fee": 800,
+   "variants": [
+    [
+     "item_shadow_amulet",
+     "item_shawl"
+    ]
+   ],
+   "stats": [],
+   "en": [
+    {
+     "h": "Active: Glimmer",
+     "t": "After a 0.5 second delay, grants invisibility, 20 movement speed and a magic damage barrier that absorbs up to 375 damage to you or a target allied unit for 5 seconds.\n\nCan be cast while channeling."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Glimmer",
+     "t": "После задержки в 0.5 сек. даёт владельцу или выбранному союзнику невидимость, +20 к скорости передвижения и барьер, поглощающий до 375 магического урона. Действует 5 сек.\n\nНе останавливает прерываемые способности."
+    }
+   ],
    "icon": "items/glimmer_cape.png"
   },
   "item_dc_keen_optic": {
    "name": "Keen Optic",
    "cost": 600,
+   "fee": 200,
+   "variants": [
+    [
+     "item_sobi_mask",
+     "item_mantle"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+1.4",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    },
+    {
+     "v": "+5",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+85",
+     "en": "Cast Range",
+     "ru": "к дальности заклинаний"
+    }
+   ],
+   "en": [
+    {
+     "t": "Increases the cast range of your targeted abilities."
+    }
+   ],
+   "src": "fd0e06bb1135",
    "icon": "items/keen_optic.png"
   },
   "item_aether_lens": {
    "name": "Aether Lens",
    "cost": 2100,
+   "fee": 600,
+   "variants": [
+    [
+     "item_energy_booster",
+     "item_void_stone"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+300",
+     "en": "Mana",
+     "ru": "к мане"
+    },
+    {
+     "v": "+2.5",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    },
+    {
+     "v": "+200",
+     "en": "Cast Range",
+     "ru": "к дальности заклинаний"
+    }
+   ],
+   "en": [],
    "icon": "items/aether_lens.png"
   },
   "item_dc_enchanted_quiver": {
    "name": "Enchanted Quiver",
    "cost": 2700,
+   "fee": 700,
+   "variants": [
+    [
+     "item_broadsword",
+     "item_staff_of_wizardry"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+16",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+12",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+85",
+     "en": "Attack Range <font color='#7d7d7d'>(Ranged Only)</font>",
+     "ru": "к дальности атаки <font color='#7d7d7d'>(в дальнем бою)</font>"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Certain Strike",
+     "t": "Empowers your next attack with 275 bonus magical damage and True Strike. Ranged Attackers have +385 bonus range for the attack."
+    }
+   ],
+   "src": "839cbe092196",
    "icon": "items/enchanted_quiver.png"
   },
   "item_dragon_lance": {
    "name": "Dragon Lance",
    "cost": 2000,
+   "fee": 550,
+   "variants": [
+    [
+     "item_blade_of_alacrity",
+     "item_belt_of_strength"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+15",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+10",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+130",
+     "en": "Attack Range <font color='#7d7d7d'>(Ranged Only)</font>",
+     "ru": "к дальности атаки <font color='#7d7d7d'>(в дальнем бою)</font>"
+    },
+    {
+     "v": "+25",
+     "en": "Attack Range <font color='#7d7d7d'>(Melee Only)</font>",
+     "ru": "к дальности атаки <font color='#7d7d7d'>(в ближнем бою)</font>"
+    }
+   ],
+   "en": [],
    "icon": "items/dragon_lance.png"
   },
   "item_dc_fairy_trinket": {
    "name": "Fairy's Trinket",
    "cost": 850,
+   "fee": 460,
+   "variants": [
+    [
+     "item_fluffy_hat",
+     "item_mantle"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+175",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+5",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    }
+   ],
+   "en": [],
    "icon": "items/mysterious_hat.png"
   },
   "item_boots": {
    "name": "Boots of Speed",
    "cost": 500,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+45",
+     "en": "Movement Speed",
+     "ru": "к скорости передвижения"
+    }
+   ],
+   "en": [
+    {
+     "t": "Movement speed bonuses from multiple pairs of boots do not stack."
+    }
+   ],
+   "ru": [
+    {
+     "t": "Бонусы к скорости передвижения от нескольких пар ботинок не складываются."
+    }
+   ],
    "icon": "items/boots.png"
   },
   "item_force_staff": {
    "name": "Force Staff",
    "cost": 2200,
+   "fee": 950,
+   "variants": [
+    [
+     "item_staff_of_wizardry",
+     "item_fluffy_hat"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+10",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+175",
+     "en": "Health",
+     "ru": "к здоровью"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Force",
+     "t": "Pushes any target unit 600 units in the direction it is facing."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Force",
+     "t": "Толкает выбранное существо в направлении его взгляда на расстояние в 600."
+    }
+   ],
    "icon": "items/force_staff.png"
   },
   "item_falcon_blade": {
    "name": "Falcon Blade",
    "cost": 1125,
+   "fee": 250,
+   "variants": [
+    [
+     "item_blades_of_attack",
+     "item_fluffy_hat",
+     "item_sobi_mask"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+200",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+1.8",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    },
+    {
+     "v": "+14",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [],
    "icon": "items/falcon_blade.png"
   },
   "item_mage_slayer": {
    "name": "Mage Slayer",
    "cost": 3100,
+   "fee": 0,
+   "variants": [
+    [
+     "item_pers",
+     "item_cloak",
+     "item_blades_of_attack",
+     "item_orb_of_venom"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+12",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+5.5",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    },
+    {
+     "v": "+2.5",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Mage Slayer",
+     "t": "Places a debuff when you attack enemies, dealing 35 physical damage per second and causing them to do 40% less spell damage for 3 seconds."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Mage Slayer",
+     "t": "Атакуемые враги получают 35 физического урона в секунду и наносят на 40% меньше урона заклинаниями. Действует 3 сек."
+    }
+   ],
    "icon": "items/mage_slayer.png"
   },
   "item_phylactery": {
    "name": "Phylactery",
    "cost": 2600,
+   "fee": 200,
+   "variants": [
+    [
+     "item_pers",
+     "item_diadem"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+6",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    },
+    {
+     "v": "+5.5",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    },
+    {
+     "v": "+2.25",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Empower Spell",
+     "t": "The next Unit Target spell you cast on an enemy deals a separate 130 bonus damage to the target and slows them by 40% for 2s."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Empower Spell",
+     "t": "Следующая направленная способность, применённая на врага, отдельно нанесёт ему ещё 130 урона и замедлит его на 40%. Длительность: 2 сек."
+    }
+   ],
    "icon": "items/phylactery.png"
   },
   "item_lesser_crit": {
    "name": "Crystalys",
    "cost": 2000,
+   "fee": 200,
+   "variants": [
+    [
+     "item_claymore",
+     "item_blades_of_attack"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+32",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Critical Strike",
+     "t": "Grants each attack a 30% chance to deal 160% damage."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Critical Strike",
+     "t": "Каждая атака может с вероятностью в 30% нанести 160% урона."
+    }
+   ],
    "icon": "items/lesser_crit.png"
   },
   "item_devastator": {
    "name": "Parasma",
    "cost": 5975,
+   "fee": 400,
+   "variants": [
+    [
+     "item_witch_blade",
+     "item_mystic_staff"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+40",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    },
+    {
+     "v": "+7",
+     "en": "Armor",
+     "ru": "к броне"
+    },
+    {
+     "v": "+40",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+1.5",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    },
+    {
+     "v": "+300",
+     "en": "Projectile Speed",
+     "ru": "к скорости снарядов"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Witch Blade",
+     "t": "Causes your next attack to apply a poison for 4 seconds, slowing by 25% and dealing 0.85x your intelligence as damage every second. This attack has True Strike and can affect buildings. Deals 40% damage to buildings."
+    },
+    {
+     "h": "Passive: Magic Corruption",
+     "t": "Your attacks reduce the enemy's Magic resistance by 15% for 4 seconds."
+    }
+   ],
+   "src": "f986901dd511",
    "icon": "items/devastator.png"
   },
   "item_bloodstone": {
    "name": "Bloodstone",
    "cost": 4700,
+   "fee": 0,
+   "variants": [
+    [
+     "item_veil_of_discord",
+     "item_soul_booster"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+625",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+450",
+     "en": "Mana",
+     "ru": "к мане"
+    },
+    {
+     "v": "+15",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Bloodpact",
+     "t": "Increases Bloodstone's Spell Lifesteal to 70%. Lasts 5 seconds."
+    },
+    {
+     "h": "Passive: Spell Weakness Aura",
+     "t": "Enemy units take 8% increased damage from spells. \n\nRadius: 1200"
+    }
+   ],
+   "src": "7fdd6e0325fa",
    "icon": "items/bloodstone.png"
   },
   "item_shivas_guard": {
    "name": "Shiva's Guard",
    "cost": 4500,
+   "fee": 1250,
+   "variants": [
+    [
+     "item_platemail",
+     "item_splintmail",
+     "item_chasm_stone"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+60",
+     "en": "Area of Effect",
+     "ru": "к радиусу заклинаний"
+    },
+    {
+     "v": "+17",
+     "en": "Armor",
+     "ru": "к броне"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Arctic Blast",
+     "t": "Emits a freezing wave that deals 225 magical damage to enemies and slows their movement by −30% for 4 seconds.\n\nRadius: 840"
+    },
+    {
+     "h": "Passive: Freezing Aura",
+     "t": "Reduces the attack speed of all enemies by −40. \n\nRadius: 1200"
+    }
+   ],
+   "src": "bd6106c2c800",
    "icon": "items/shivas_guard.png"
   },
   "item_arcane_blink": {
    "name": "Arcane Blink",
    "cost": 6800,
+   "fee": 1750,
+   "variants": [
+    [
+     "item_blink",
+     "item_mystic_staff"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+25",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Arcane Blink",
+     "t": "Teleport to a target point up to 1400 units away. \n\nAfter teleportation, you restore 250 health and 100 mana.\n\nArcane Blink cannot be used for 3 seconds after taking damage from an enemy hero or Roshan."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Arcane Blink",
+     "t": "Мгновенно перемещает к указанной точке на расстоянии до 1400.\n\nПеремещение восстанавливает владельцу 250 здоровья и 100 маны.\n\nПредмет нельзя использовать, если в последние 3 сек. его владелец получал урон от вражеских героев или Рошана."
+    }
+   ],
    "icon": "items/arcane_blink.png"
   },
   "item_dc_boots_of_bearing": {
    "name": "Boots of Bearing",
    "cost": 4225,
+   "fee": 0,
+   "variants": [
+    [
+     "item_dc_tranquil_boots",
+     "item_ancient_janggo",
+     "item_ring_of_tarrasque"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+8",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+65",
+     "en": "Movement Speed",
+     "ru": "к скорости передвижения"
+    },
+    {
+     "v": "+18",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Endurance",
+     "t": "Gives +50 attack speed and +15% movement speed to nearby allies for 6 seconds. For the first 1.5 seconds allies are immune to slows. Also heals you for 400 health over 8 seconds.\n\n Radius: 1200"
+    },
+    {
+     "h": "Passive: Swiftness Aura",
+     "t": "Grants 15 movement speed and 2.5 health regeneration to allies. \n\nRadius: 1200\nMovement speed bonuses from multiple pairs of boots do not stack.\n\nMultiple instances of Endurance can stack between Boots of Bearing owned by different heroes."
+    }
+   ],
+   "src": "4bd705bf387d",
    "icon": "items/boots_of_bearing.png"
   },
   "item_kaya_and_sange": {
    "name": "Kaya and Sange",
    "cost": 4000,
+   "fee": 0,
+   "variants": [
+    [
+     "item_kaya",
+     "item_sange"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+16",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+16",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    }
+   ],
+   "en": [],
    "icon": "items/kaya_and_sange.png"
   },
   "item_dagon_5": {
    "name": "Dagon",
    "cost": 7400,
+   "fee": 0,
+   "variants": [
+    [
+     "item_dagon_4",
+     "item_recipe_dagon"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+6/7/8/9/10",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    },
+    {
+     "v": "+200/210/220/230/240",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+350/375/400/425/450",
+     "en": "Mana",
+     "ru": "к мане"
+    },
+    {
+     "v": "+60/90/120/150/180",
+     "en": "Cast Range",
+     "ru": "к дальности заклинаний"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Energy Burst",
+     "t": "Emits a powerful burst of magical damage upon a targeted enemy unit. \n\nDamage: 400/500/600/700/800\n Mana Cost: 120/140/160/180/200"
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Energy Burst",
+     "t": "Выпускает мощный всплеск энергии, наносящий магический урон выбранному вражескому существу.\n\nУрон: 400/500/600/700/800\n Расход маны: 120/140/160/180/200"
+    }
+   ],
    "icon": "items/dagon_5.png"
   },
   "item_skadi": {
    "name": "Eye of Skadi",
    "cost": 5900,
+   "fee": 0,
+   "variants": [
+    [
+     "item_ultimate_orb",
+     "item_ultimate_orb",
+     "item_orb_of_frost"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+32",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Cold Attack",
+     "t": "Attacks lower enemy movement by −20% if they are melee and −40% if they are ranged. Attacks also lower enemy attack speed by −25% and Health Restoration by 50%. Lasts for 3 seconds."
+    }
+   ],
+   "src": "1e78d51ed21f",
    "icon": "items/skadi.png"
   },
   "item_moon_shard": {
    "name": "Moon Shard",
    "cost": 4000,
+   "fee": 0,
+   "variants": [
+    [
+     "item_hyperstone",
+     "item_hyperstone"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+140",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    }
+   ],
+   "en": [
+    {
+     "h": "Use: Consume",
+     "t": "Consume the Moon Shard to permanently gain 60 attack speed and 200 bonus night vision. Max 1 use."
+    },
+    {
+     "h": "Passive: Shade Sight",
+     "t": "Grants bonus night vision."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Использование: Consume",
+     "t": "Поглощает предмет и навсегда увеличивает скорость атаки на 60, а радиус обзора ночью — на 200. Можно поглотить лишь один Moon Shard."
+    },
+    {
+     "h": "Пассивное: Shade Sight",
+     "t": "Увеличивает радиус обзора ночью."
+    }
+   ],
    "icon": "items/moon_shard.png"
   },
   "item_manta": {
    "name": "Manta Style",
    "cost": 4550,
+   "fee": 1550,
+   "variants": [
+    [
+     "item_yasha",
+     "item_diadem"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+26",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+10",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+10",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+15",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Mirror Image",
+     "t": "Creates 2 images of your hero that last 18 seconds. \n\nMelee images deal 33% damage, while Ranged images deal 25%. Illusions take 300% damage and have 35% Item Potency. \n\nDispel Type: Basic Dispel"
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Mirror Image",
+     "t": "Создаёт 2 иллюзии вашего героя, которые существуют 18 сек.\n\nИллюзии получают 300% урона и имеют 35% действенности предметов, а наносимый ими урон зависит от типа атаки: иллюзии ближнего боя наносят 33% урона, а иллюзии дальнего боя — 25%. \n\nТип развеивания: нормальное"
+    }
+   ],
    "icon": "items/manta.png"
   },
   "item_monkey_king_bar": {
    "name": "Monkey King Bar",
    "cost": 5000,
+   "fee": 900,
+   "variants": [
+    [
+     "item_demon_edge",
+     "item_blitz_knuckles",
+     "item_quarterstaff"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+55",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+50",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Pierce",
+     "t": "Grants each attack a 80% chance to pierce through evasion and deal 70 bonus magical damage if the attacker is a hero or 30 if the attacker is an illusion."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Pierce",
+     "t": "Каждая атака может с вероятностью в 80% пройти сквозь уклонение и нанести 70 дополнительного магического урона. Иллюзии наносят только 30 урона."
+    }
+   ],
    "icon": "items/monkey_king_bar.png"
   },
   "item_refresher": {
    "name": "Refresher Orb",
    "cost": 5000,
+   "fee": 1600,
+   "variants": [
+    [
+     "item_ring_of_tarrasque",
+     "item_tiara_of_selemene"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+14",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    },
+    {
+     "v": "+7",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Reset Cooldowns",
+     "t": "Resets the cooldowns of all your abilities. Shares a cooldown with Refresher Shard. This item's cooldown only progresses in your hero's main inventory."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Reset Cooldowns",
+     "t": "Сбрасывает перезарядку всех способностей. Имеет общую перезарядку с предметом Refresher Shard. Перезарядка этого предмета происходит, только когда он находится в основном инвентаре героя."
+    }
+   ],
    "icon": "items/refresher.png"
   },
   "item_ethereal_blade": {
    "name": "Ethereal Blade",
    "cost": 5200,
+   "fee": 900,
+   "variants": [
+    [
+     "item_ultimate_orb",
+     "item_ghost"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+25",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Ether Blast",
+     "t": "Converts the target unit to ethereal form, rendering them immune to physical damage, but unable to attack and −30% more vulnerable to magic damage.\n\n Enemy targets are also slowed by −80%, and take 1x the sum of all your attributes + 50 as magical damage.\nDuration: 4 seconds"
+    }
+   ],
+   "src": "075a80d9e495",
    "icon": "items/ethereal_blade.png"
   },
   "item_bloodthorn": {
    "name": "Bloodthorn",
    "cost": 6250,
+   "fee": 1350,
+   "variants": [
+    [
+     "item_orchid",
+     "item_oblivion_staff"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+25",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+70",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    },
+    {
+     "v": "+20",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+4",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Soul Rend",
+     "t": "Silences a target for 5 seconds. At the end of the silence, an additional 60% of all damage taken during the silence will be dealt to the target as magical damage.\n\nAll attacks on the silenced target will deal additional damage equal to 50 if the attacker is a hero, and 20, if the attacker is a creep. Provides True Strike for your attacks and attacks from your controlled units against the silenced target."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Soul Rend",
+     "t": "Запрещает цели использовать способности на 5 сек. По окончании эффекта жертве наносится магический урон в размере 60% от урона, полученного за время действия.\n\nВсе атаки героев дополнительно наносят цели 50 магического урона, а атаки существ, не являющихся героями, — 20. Этими атаками нельзя промахнуться. Владелец предмета и подконтрольные ему существа не могут промахнуться этими атаками."
+    }
+   ],
    "icon": "items/bloodthorn.png"
+  },
+  "item_claymore": {
+   "name": "Claymore",
+   "cost": 1350,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+20",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [],
+   "icon": "items/claymore.png"
+  },
+  "item_blades_of_attack": {
+   "name": "Blades of Attack",
+   "cost": 450,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+9",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [],
+   "icon": "items/blades_of_attack.png"
+  },
+  "item_blink": {
+   "name": "Blink Dagger",
+   "cost": 2250,
+   "fee": 0,
+   "variants": [],
+   "stats": [],
+   "en": [
+    {
+     "h": "Active: Blink",
+     "t": "Teleport to a target point up to 1200 units away. \n\nBlink Dagger cannot be used for 3 seconds after taking damage from an enemy hero or Roshan."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Blink",
+     "t": "Мгновенно перемещает к указанной точке на расстоянии до 1200.\n\nПредмет нельзя использовать, если в последние 3 сек. его владелец получал урон от вражеских героев или Рошана."
+    }
+   ],
+   "icon": "items/blink.png"
+  },
+  "item_platemail": {
+   "name": "Platemail",
+   "cost": 1400,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+10",
+     "en": "Armor",
+     "ru": "к броне"
+    }
+   ],
+   "en": [],
+   "icon": "items/platemail.png"
+  },
+  "item_echo_sabre": {
+   "name": "Echo Sabre",
+   "cost": 2700,
+   "fee": 0,
+   "variants": [
+    [
+     "item_ogre_axe",
+     "item_broadsword",
+     "item_void_stone"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+15",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+20",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+1.75",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Echo Strike",
+     "t": "Causes melee attacks to attack twice in quick succession. The double attacks apply a 100% movement slow for 0.8 seconds on the first strike."
+    }
+   ],
+   "src": "ce6ba5e31da7",
+   "icon": "items/echo_sabre.png"
+  },
+  "item_void_stone": {
+   "name": "Void Stone",
+   "cost": 700,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+1.75",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [],
+   "icon": "items/void_stone.png"
+  },
+  "item_blade_of_alacrity": {
+   "name": "Blade of Alacrity",
+   "cost": 1000,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+10",
+     "en": "Agility",
+     "ru": "к ловкости"
+    }
+   ],
+   "en": [],
+   "icon": "items/blade_of_alacrity.png"
+  },
+  "item_belt_of_strength": {
+   "name": "Belt of Strength",
+   "cost": 450,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+6",
+     "en": "Strength",
+     "ru": "к силе"
+    }
+   ],
+   "en": [],
+   "icon": "items/belt_of_strength.png"
+  },
+  "item_boots_of_elves": {
+   "name": "Band of Elvenskin",
+   "cost": 450,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+6",
+     "en": "Agility",
+     "ru": "к ловкости"
+    }
+   ],
+   "en": [],
+   "icon": "items/boots_of_elves.png"
+  },
+  "item_lifesteal": {
+   "name": "Morbid Mask",
+   "cost": 900,
+   "fee": 0,
+   "variants": [],
+   "stats": [],
+   "en": [
+    {
+     "h": "Passive: Lifesteal",
+     "t": "Heals the attacker for a percentage of physical damage dealt."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Lifesteal",
+     "t": "Излечивает владельца на долю от физического урона, который наносят его атаки."
+    }
+   ],
+   "icon": "items/lifesteal.png"
+  },
+  "item_pers": {
+   "name": "Perseverance",
+   "cost": 1400,
+   "fee": 0,
+   "variants": [
+    [
+     "item_ring_of_health",
+     "item_void_stone"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+5.5",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    },
+    {
+     "v": "+2.25",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [],
+   "icon": "items/pers.png"
+  },
+  "item_quelling_blade": {
+   "name": "Quelling Blade",
+   "cost": 100,
+   "fee": 0,
+   "variants": [],
+   "stats": [],
+   "en": [
+    {
+     "h": "Active: Chop Tree",
+     "t": "Destroy a target tree."
+    },
+    {
+     "h": "Passive: Quell",
+     "t": "Increases attack damage against non-hero units by 8 for melee heroes, and 4 for ranged."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Chop Tree",
+     "t": "Уничтожает выбранное дерево."
+    },
+    {
+     "h": "Пассивное: Quell",
+     "t": "Увеличивает урон от атак по существам, не являющимися героями, на 8 для героев ближнего боя или на 4 — для дальнего."
+    }
+   ],
+   "icon": "items/quelling_blade.png"
+  },
+  "item_point_booster": {
+   "name": "Point Booster",
+   "cost": 1200,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+175",
+     "en": "Mana",
+     "ru": "к мане"
+    },
+    {
+     "v": "+175",
+     "en": "Health",
+     "ru": "к здоровью"
+    }
+   ],
+   "en": [],
+   "icon": "items/point_booster.png"
+  },
+  "item_staff_of_wizardry": {
+   "name": "Staff of Wizardry",
+   "cost": 1000,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+10",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    }
+   ],
+   "en": [],
+   "icon": "items/staff_of_wizardry.png"
+  },
+  "item_chainmail": {
+   "name": "Chainmail",
+   "cost": 500,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+4",
+     "en": "Armor",
+     "ru": "к броне"
+    }
+   ],
+   "en": [],
+   "icon": "items/chainmail.png"
+  },
+  "item_armlet": {
+   "name": "Armlet of Mordiggian",
+   "cost": 2500,
+   "fee": 625,
+   "variants": [
+    [
+     "item_helm_of_iron_will",
+     "item_gloves",
+     "item_blades_of_attack"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+15",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+25",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    },
+    {
+     "v": "+6",
+     "en": "Armor",
+     "ru": "к броне"
+    },
+    {
+     "v": "+5",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    }
+   ],
+   "en": [
+    {
+     "h": "Toggle: Unholy Strength",
+     "t": "When active, Unholy Strength grants +35 damage, +25 Strength and +4 armor, but drains 45 health per second.\n\n You cannot die from the health drain when Unholy Strength is activated, nor from the strength loss when Unholy Strength is deactivated."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Переключаемое: Unholy Strength",
+     "t": "Если включено, отнимает у владельца 45 здоровья в секунду, но даёт ему +35 к урону, +25 к силе и +4 к броне.\n\nУмереть нельзя ни от потери здоровья из-за заклинания, ни от спада бонуса к силе после его выключения."
+    }
+   ],
+   "icon": "items/armlet.png"
+  },
+  "item_gloves": {
+   "name": "Gloves of Haste",
+   "cost": 450,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+20",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    }
+   ],
+   "en": [],
+   "icon": "items/gloves.png"
+  },
+  "item_quarterstaff": {
+   "name": "Quarterstaff",
+   "cost": 900,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+10",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    },
+    {
+     "v": "+10",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [],
+   "icon": "items/quarterstaff.png"
+  },
+  "item_vladmir": {
+   "name": "Vladmir's Offering",
+   "cost": 2200,
+   "fee": 0,
+   "variants": [
+    [
+     "item_buckler",
+     "item_ring_of_basilius",
+     "item_lifesteal",
+     "item_blades_of_attack"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+2",
+     "en": "Armor",
+     "ru": "к броне"
+    },
+    {
+     "v": "+0.75",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Vladmir's Aura",
+     "t": "Grants 20% lifesteal, 18% bonus damage, 1 mana regeneration, and 1 armor to nearby allies.\n\nRadius: 1200"
+    }
+   ],
+   "src": "a0c56c3f5d0e",
+   "icon": "items/vladmir.png"
+  },
+  "item_ring_of_basilius": {
+   "name": "Ring of Basilius",
+   "cost": 425,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+0.25",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Basilius Aura",
+     "t": "Grants 1 mana regeneration to allies. \n\nRadius: 1200"
+    }
+   ],
+   "src": "4780c85a6466",
+   "icon": "items/ring_of_basilius.png"
+  },
+  "item_splintmail": {
+   "name": "Splintmail",
+   "cost": 950,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+7",
+     "en": "Armor",
+     "ru": "к броне"
+    }
+   ],
+   "en": [],
+   "icon": "items/splintmail.png"
+  },
+  "item_voodoo_mask": {
+   "name": "Voodoo Mask",
+   "cost": 650,
+   "fee": 0,
+   "variants": [],
+   "stats": [],
+   "en": [
+    {
+     "h": "Passive: Spell Lifesteal",
+     "t": "Heals the wearer for a percentage of spell damage dealt to enemies."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Spell Lifesteal",
+     "t": "Излечивает владельца на долю от урона, который наносят его заклинания."
+    }
+   ],
+   "icon": "items/voodoo_mask.png"
+  },
+  "item_robe": {
+   "name": "Robe of the Magi",
+   "cost": 450,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+6",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    }
+   ],
+   "en": [],
+   "icon": "items/robe.png"
+  },
+  "item_bracer": {
+   "name": "Bracer",
+   "cost": 505,
+   "fee": 210,
+   "variants": [
+    [
+     "item_circlet",
+     "item_gauntlets"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+5",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+2",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+2",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+50",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+0.75",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    }
+   ],
+   "en": [],
+   "icon": "items/bracer.png"
+  },
+  "item_circlet": {
+   "name": "Circlet",
+   "cost": 155,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+2",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    }
+   ],
+   "en": [],
+   "icon": "items/circlet.png"
+  },
+  "item_gauntlets": {
+   "name": "Gauntlets of Strength",
+   "cost": 140,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+3",
+     "en": "Strength",
+     "ru": "к силе"
+    }
+   ],
+   "en": [],
+   "icon": "items/gauntlets.png"
+  },
+  "item_null_talisman": {
+   "name": "Null Talisman",
+   "cost": 505,
+   "fee": 210,
+   "variants": [
+    [
+     "item_circlet",
+     "item_mantle"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+2",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+2",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+5",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+60",
+     "en": "Mana",
+     "ru": "к мане"
+    },
+    {
+     "v": "+1",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [],
+   "icon": "items/null_talisman.png"
+  },
+  "item_mantle": {
+   "name": "Mantle of Intelligence",
+   "cost": 140,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+3",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    }
+   ],
+   "en": [],
+   "icon": "items/mantle.png"
+  },
+  "item_wraith_band": {
+   "name": "Wraith Band",
+   "cost": 505,
+   "fee": 210,
+   "variants": [
+    [
+     "item_circlet",
+     "item_slippers"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+2",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+5",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+2",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+10",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    },
+    {
+     "v": "+1.75",
+     "en": "Armor",
+     "ru": "к броне"
+    }
+   ],
+   "en": [],
+   "icon": "items/wraith_band.png"
+  },
+  "item_slippers": {
+   "name": "Slippers of Agility",
+   "cost": 140,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+3",
+     "en": "Agility",
+     "ru": "к ловкости"
+    }
+   ],
+   "en": [],
+   "icon": "items/slippers.png"
+  },
+  "item_blight_stone": {
+   "name": "Orb of Blight",
+   "cost": 300,
+   "fee": 0,
+   "variants": [],
+   "stats": [],
+   "en": [
+    {
+     "h": "Passive: Lesser Corruption",
+     "t": "Your attacks reduce the target's armor by −2 for 3 seconds."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Lesser Corruption",
+     "t": "Атаки уменьшают броню цели на −2. Эффект длится 3 сек."
+    }
+   ],
+   "icon": "items/blight_stone.png"
+  },
+  "item_ring_of_protection": {
+   "name": "Ring of Protection",
+   "cost": 175,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+2",
+     "en": "Armor",
+     "ru": "к броне"
+    }
+   ],
+   "en": [],
+   "icon": "items/ring_of_protection.png"
+  },
+  "item_vitality_booster": {
+   "name": "Vitality Booster",
+   "cost": 1000,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+250",
+     "en": "Health",
+     "ru": "к здоровью"
+    }
+   ],
+   "en": [],
+   "icon": "items/vitality_booster.png"
+  },
+  "item_shawl": {
+   "name": "Shawl",
+   "cost": 450,
+   "fee": 0,
+   "variants": [],
+   "stats": [],
+   "en": [],
+   "icon": "items/shawl.png"
+  },
+  "item_crown": {
+   "name": "Crown",
+   "cost": 450,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+4",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    }
+   ],
+   "en": [],
+   "icon": "items/crown.png"
+  },
+  "item_ring_of_tarrasque": {
+   "name": "Ring of Tarrasque",
+   "cost": 1700,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+12",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    }
+   ],
+   "en": [],
+   "icon": "items/ring_of_tarrasque.png"
+  },
+  "item_cloak": {
+   "name": "Cloak",
+   "cost": 900,
+   "fee": 0,
+   "variants": [],
+   "stats": [],
+   "en": [],
+   "icon": "items/cloak.png"
+  },
+  "item_ghost": {
+   "name": "Ghost Scepter",
+   "cost": 1500,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+5",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Ghost Form",
+     "t": "You enter ghost form for 4 seconds, becoming immune to physical damage, but are unable to attack and −30% more vulnerable to magic damage."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Ghost Form",
+     "t": "Придаёт владельцу бесплотный облик, который полностью защищает от физического урона, но не позволяет атаковать и увеличивает получаемый магический урон на −30%. Действует 4 сек."
+    }
+   ],
+   "icon": "items/ghost.png"
+  },
+  "item_soul_booster": {
+   "name": "Soul Booster",
+   "cost": 3000,
+   "fee": 0,
+   "variants": [
+    [
+     "item_point_booster",
+     "item_vitality_booster",
+     "item_energy_booster"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+425",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+425",
+     "en": "Mana",
+     "ru": "к мане"
+    }
+   ],
+   "en": [],
+   "icon": "items/soul_booster.png"
+  },
+  "item_energy_booster": {
+   "name": "Energy Booster",
+   "cost": 800,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+250",
+     "en": "Mana",
+     "ru": "к мане"
+    }
+   ],
+   "en": [],
+   "icon": "items/energy_booster.png"
+  },
+  "item_cyclone": {
+   "name": "Eul's Scepter of Divinity",
+   "cost": 2600,
+   "fee": 675,
+   "variants": [
+    [
+     "item_staff_of_wizardry",
+     "item_void_stone",
+     "item_wind_lace"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+10",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+2.5",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    },
+    {
+     "v": "+20",
+     "en": "Movement Speed",
+     "ru": "к скорости передвижения"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Cyclone",
+     "t": "Sweeps a target unit up into a cyclone, making them invulnerable for 2.5 seconds. Cyclone can only be cast on enemy units or yourself.\n\nEnemy units take 50 magical damage upon landing.\nDispel Type: Basic Dispel"
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Cyclone",
+     "t": "Поднимает выбранное существо в воздух, делая его неуязвимым на 2.5 сек. Можно использовать только на себя или противника. \n\nЕсли применить на врага, то по приземлении он получит 50 магического урона.\nТип развеивания: нормальное"
+    }
+   ],
+   "icon": "items/cyclone.png"
+  },
+  "item_fluffy_hat": {
+   "name": "Fluffy Hat",
+   "cost": 250,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+125",
+     "en": "Health",
+     "ru": "к здоровью"
+    }
+   ],
+   "en": [],
+   "icon": "items/fluffy_hat.png"
+  },
+  "item_tiara_of_selemene": {
+   "name": "Tiara of Selemene",
+   "cost": 1700,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+5",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [],
+   "icon": "items/tiara_of_selemene.png"
+  },
+  "item_arcane_boots": {
+   "name": "Arcane Boots",
+   "cost": 1500,
+   "fee": 325,
+   "variants": [
+    [
+     "item_boots",
+     "item_ring_of_basilius",
+     "item_wizard_hat"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+50",
+     "en": "Movement Speed",
+     "ru": "к скорости передвижения"
+    },
+    {
+     "v": "+0.25",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    },
+    {
+     "v": "+150",
+     "en": "Mana",
+     "ru": "к мане"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Replenish",
+     "t": "Restores 150 mana to all nearby allies.\n\nRadius: 1200"
+    },
+    {
+     "h": "Passive: Basilius Aura",
+     "t": "Grants 1 mana regeneration to allies. \n\nRadius: 1200\nMovement speed bonuses from multiple pairs of boots do not stack."
+    }
+   ],
+   "src": "51f9ece84d7e",
+   "icon": "items/arcane_boots.png"
+  },
+  "item_wizard_hat": {
+   "name": "Wizard Hat",
+   "cost": 250,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+125",
+     "en": "Mana",
+     "ru": "к мане"
+    }
+   ],
+   "en": [],
+   "icon": "items/wizard_hat.png"
+  },
+  "item_mekansm": {
+   "name": "Mekansm",
+   "cost": 1775,
+   "fee": 850,
+   "variants": [
+    [
+     "item_headdress",
+     "item_chainmail"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+5",
+     "en": "Armor",
+     "ru": "к броне"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Restore",
+     "t": "Restores 250 health to allied units in a 1200 radius."
+    },
+    {
+     "h": "Passive: Mekansm Aura",
+     "t": "Grants 2.5 health regeneration to allied units in a 1200 radius.\n\nRestore heals from Mekansms owned by different heroes can stack."
+    }
+   ],
+   "src": "1bc80ee6cd8c",
+   "icon": "items/mekansm.png"
+  },
+  "item_headdress": {
+   "name": "Headdress",
+   "cost": 425,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+0.5",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Regeneration Aura",
+     "t": "Grants 2 health regeneration to allied player units.\n\nRadius: 1200"
+    }
+   ],
+   "src": "5da2efbe3027",
+   "icon": "items/headdress.png"
+  },
+  "item_maelstrom": {
+   "name": "Maelstrom",
+   "cost": 2950,
+   "fee": 900,
+   "variants": [
+    [
+     "item_mithril_hammer",
+     "item_gloves"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+25",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+25",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Chain Lightning",
+     "t": "Grants a 25% chance on attack to release a bolt of electricity that leaps between 4 targets within a 650 radius, dealing 110 magical damage to each. Lightning proc pierces evasion."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Chain Lightning",
+     "t": "Каждая атака с вероятностью в 25% может создать разряд цепной молнии, которая 4 раза перескочит между случайными врагами в радиусе 650, нанося каждому по 110 магического урона. От атаки с цепной молнией нельзя уклониться."
+    }
+   ],
+   "icon": "items/maelstrom.png"
+  },
+  "item_specialists_array": {
+   "name": "Specialist's Array",
+   "cost": 2550,
+   "fee": 550,
+   "variants": [
+    [
+     "item_blade_of_alacrity",
+     "item_broadsword"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+15",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+20",
+     "en": "Damage",
+     "ru": "к урону"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Splitshot",
+     "t": "Ranged attacks have a 30% chance to fire additional projectiles at up to 2 nearby enemies with 150 extra range and within a 120 degree angle in front of the attacker. The additional projectiles deal 20 + 75% damage of a normal attack and do not trigger on hit effects. The primary attack deals 20 + 100% damage of a normal attack."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Splitshot",
+     "t": "С вероятностью в 30% каждая атака дальнего боя может поразить ещё до 2 целей в радиусе атаки + 150. Дополнительные цели должны находиться в 120-градусном конусе перед владельцем, получают 20 базового урона + 75% урона от атак, и на них не срабатывают эффекты атаки. Основная цель получает 20 базового урона + 100% урона от атак."
+    }
+   ],
+   "icon": "items/specialists_array.png"
+  },
+  "item_orb_of_venom": {
+   "name": "Orb of Venom",
+   "cost": 350,
+   "fee": 0,
+   "variants": [],
+   "stats": [],
+   "en": [
+    {
+     "h": "Passive: Poison Attack",
+     "t": "Poisons the target hero, dealing 12 magical damage per second. Lasts for 3 seconds."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Poison Attack",
+     "t": "Атаковав героя, владелец отравит его на 3 сек. Яд наносит 12 магического урона в секунду."
+    }
+   ],
+   "icon": "items/orb_of_venom.png"
+  },
+  "item_rod_of_atos": {
+   "name": "Rod of Atos",
+   "cost": 2250,
+   "fee": 250,
+   "variants": [
+    [
+     "item_staff_of_wizardry",
+     "item_vitality_booster"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+15",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+275",
+     "en": "Health",
+     "ru": "к здоровью"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Cripple",
+     "t": "Roots the target for 2 seconds."
+    }
+   ],
+   "src": "b2a6eb58d9c4",
+   "icon": "items/rod_of_atos.png"
+  },
+  "item_diadem": {
+   "name": "Diadem",
+   "cost": 1000,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+6",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    }
+   ],
+   "en": [],
+   "icon": "items/diadem.png"
+  },
+  "item_meteor_hammer": {
+   "name": "Meteor Hammer",
+   "cost": 2750,
+   "fee": 300,
+   "variants": [
+    [
+     "item_kaya",
+     "item_crown"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+6",
+     "en": "Strength",
+     "ru": "к силе"
+    },
+    {
+     "v": "+6",
+     "en": "Agility",
+     "ru": "к ловкости"
+    },
+    {
+     "v": "+22",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Meteor Hammer",
+     "t": "CHANNELED - After a 2s channel, summons a meteor after 0.5s that strikes a 400 AoE, stunning enemies for 0.75s and dealing 150 impact damage. Continues to deal 60 damage per second for 6s.\n\nNon-building units are also slowed by 15% for 6s.\n\nDeals 75% damage to buildings."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Meteor Hammer",
+     "t": "ПРЕРЫВАЕМАЯ — в течение 2 сек. призывает метеорит, который через 0.5 сек. бьёт по области радиусом 400. Удар наносит врагам 150 урона и оглушает их на 0.75 сек., а также на 6 сек. поджигает их, отчего они получают ещё 60 урона каждую секунду.\n\nДействует на постройки, но наносит им 75% урона.\n\nПодожжённые враги, не являющиеся постройками, также замедляются на 15%."
+    }
+   ],
+   "icon": "items/meteor_hammer.png"
+  },
+  "item_necronomicon_2": {
+   "name": "Necronomicon",
+   "cost": 3950,
+   "fee": 0,
+   "variants": [
+    [
+     "item_necronomicon",
+     "item_recipe_necronomicon"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+6/12/18",
+     "en": "Strength",
+     "ru": "к силе"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Demonic Summoning",
+     "t": "Summons a Warrior and an Archer to fight for you for 60 seconds."
+    },
+    {
+     "h": "Warrior:",
+     "t": "Burns mana every hit, and deals magical damage to whoever kills it. Gains True Sight at level 3.\nHealth: 800/1200/1600\nDamage: 25/45/65\nMana Break Damage: 30/40/50\nLast Will Damage: 600/700/800"
+    },
+    {
+     "h": "Archer:",
+     "t": "Has a passive movement and attack speed aura. Gains Purge at Level 3.\nHealth: 800/1200/1600\nDamage: 37/57/75\nAura Move Speed: 5/7/9\nAura Radius: 1200"
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Demonic Summoning",
+     "t": "Призывает на 60 сек. подконтрольных вам воина и лучника."
+    },
+    {
+     "h": "Воин:",
+     "t": "Каждой атакой сжигает ману цели и наносит магический урон тому, кто его убьёт. На третьем уровне получает эффект, раскрывающий невидимость врагов.\nЗдоровье: 800/1200/1600\nУрон: 25/45/65\nСжигает маны: 30/40/50\nУрон за убийство: 600/700/800"
+    },
+    {
+     "h": "Лучник:",
+     "t": "Имеет ауру, увеличивающую скорость атаки и передвижения союзников. На третьем уровне получает способность, развеивающую положительные эффекты противника.\nЗдоровье: 800/1200/1600\nУрон: 37/57/75\nДоп. скорость передвижения: 5/7/9\nРадиус ауры: 1200"
+    }
+   ],
+   "icon": "items/necronomicon_2.png"
+  },
+  "item_necronomicon": {
+   "name": "Necronomicon",
+   "cost": 2700,
+   "fee": 1250,
+   "variants": [
+    [
+     "item_staff_of_wizardry",
+     "item_belt_of_strength"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+6/12/18",
+     "en": "Strength",
+     "ru": "к силе"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Demonic Summoning",
+     "t": "Summons a Warrior and an Archer to fight for you for 60 seconds."
+    },
+    {
+     "h": "Warrior:",
+     "t": "Burns mana every hit, and deals magical damage to whoever kills it. Gains True Sight at level 3.\nHealth: 800/1200/1600\nDamage: 25/45/65\nMana Break Damage: 30/40/50\nLast Will Damage: 600/700/800"
+    },
+    {
+     "h": "Archer:",
+     "t": "Has a passive movement and attack speed aura. Gains Purge at Level 3.\nHealth: 800/1200/1600\nDamage: 37/57/75\nAura Move Speed: 5/7/9\nAura Radius: 1200"
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Demonic Summoning",
+     "t": "Призывает на 60 сек. подконтрольных вам воина и лучника."
+    },
+    {
+     "h": "Воин:",
+     "t": "Каждой атакой сжигает ману цели и наносит магический урон тому, кто его убьёт. На третьем уровне получает эффект, раскрывающий невидимость врагов.\nЗдоровье: 800/1200/1600\nУрон: 25/45/65\nСжигает маны: 30/40/50\nУрон за убийство: 600/700/800"
+    },
+    {
+     "h": "Лучник:",
+     "t": "Имеет ауру, увеличивающую скорость атаки и передвижения союзников. На третьем уровне получает способность, развеивающую положительные эффекты противника.\nЗдоровье: 800/1200/1600\nУрон: 37/57/75\nДоп. скорость передвижения: 5/7/9\nРадиус ауры: 1200"
+    }
+   ],
+   "icon": "items/necronomicon.png"
+  },
+  "item_recipe_necronomicon": {
+   "name": "Necronomicon Recipe",
+   "cost": 1250,
+   "fee": 0,
+   "variants": [],
+   "stats": [],
+   "en": [],
+   "icon": null
+  },
+  "item_pavise": {
+   "name": "Pavise",
+   "cost": 1250,
+   "fee": 575,
+   "variants": [
+    [
+     "item_wizard_hat",
+     "item_fluffy_hat",
+     "item_ring_of_protection"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+3",
+     "en": "Armor",
+     "ru": "к броне"
+    },
+    {
+     "v": "+175",
+     "en": "Mana",
+     "ru": "к мане"
+    },
+    {
+     "v": "+175",
+     "en": "Health",
+     "ru": "к здоровью"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Protect",
+     "t": "When cast on an ally, grants them a physical damage barrier that absorbs 250 damage. Duration: 7s.\n\nMultiple instances of the barrier can stack between Pavises and Solar Crests owned by different heroes."
+    }
+   ],
+   "src": "5ee1af248d49",
+   "icon": "items/pavise.png"
+  },
+  "item_shadow_amulet": {
+   "name": "Shadow Amulet",
+   "cost": 900,
+   "fee": 0,
+   "variants": [],
+   "stats": [],
+   "en": [
+    {
+     "h": "Active: Fade",
+     "t": "Grants invisibility to you or a target allied hero for 3.5s. Movement speed during the invisibility is reduced by 35%."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Fade",
+     "t": "Накладывает на владельца или выбранного союзника невидимость, которая действует 3.5 сек. и уменьшает его скорость передвижения на 35%."
+    }
+   ],
+   "icon": "items/shadow_amulet.png"
+  },
+  "item_sobi_mask": {
+   "name": "Sage's Mask",
+   "cost": 175,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+0.7",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [],
+   "icon": "items/sobi_mask.png"
+  },
+  "item_witch_blade": {
+   "name": "Witch Blade",
+   "cost": 2775,
+   "fee": 650,
+   "variants": [
+    [
+     "item_oblivion_staff",
+     "item_chainmail"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+12",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+40",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    },
+    {
+     "v": "+5",
+     "en": "Armor",
+     "ru": "к броне"
+    },
+    {
+     "v": "+300",
+     "en": "Projectile Speed",
+     "ru": "к скорости снарядов"
+    },
+    {
+     "v": "+1.5",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [
+    {
+     "h": "Passive: Witch Blade",
+     "t": "Causes your next attack to apply a poison for 4 seconds, slowing by 25% and dealing 0.75x your intelligence as damage every second. This attack has True Strike."
+    }
+   ],
+   "src": "4402082ddc07",
+   "icon": "items/witch_blade.png"
+  },
+  "item_oblivion_staff": {
+   "name": "Oblivion Staff",
+   "cost": 1625,
+   "fee": 0,
+   "variants": [
+    [
+     "item_blitz_knuckles",
+     "item_robe",
+     "item_sobi_mask"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+10",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+35",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    },
+    {
+     "v": "+1.25",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [],
+   "icon": "items/oblivion_staff.png"
+  },
+  "item_blitz_knuckles": {
+   "name": "Blitz Knuckles",
+   "cost": 1000,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+35",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    }
+   ],
+   "en": [],
+   "icon": "items/blitz_knuckles.png"
+  },
+  "item_veil_of_discord": {
+   "name": "Veil of Discord",
+   "cost": 1700,
+   "fee": 350,
+   "variants": [
+    [
+     "item_voodoo_mask",
+     "item_robe",
+     "item_fluffy_hat"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+175",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+10",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Spell Weakness",
+     "t": "Cast a 900 radius blast that causes enemy heroes to take 8% increased damage from spells.\n\nCan be cast while channeling.\n\nDuration: 16 seconds."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Spell Weakness",
+     "t": "Ослабляет вражеских героев в радиусе 900 вокруг владельца, отчего они получают на 8% больше урона от заклинаний.\n\nМожно использовать во время применения прерываемых заклинаний.\n\nДлительность: 16 сек."
+    }
+   ],
+   "icon": "items/veil_of_discord.png"
+  },
+  "item_dc_tranquil_boots": {
+   "name": "Tranquil Boots",
+   "cost": 900,
+   "fee": 0,
+   "variants": [
+    [
+     "item_boots",
+     "item_wind_lace",
+     "item_ring_of_regen"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+65",
+     "en": "Movement Speed",
+     "ru": "к скорости передвижения"
+    },
+    {
+     "v": "+6",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Rejuvenate",
+     "t": "Heals the target for 400 health over 8 seconds."
+    },
+    {
+     "h": "Passive: Tranquility",
+     "t": "Grants 6 health regeneration and 65 movement speed."
+    }
+   ],
+   "src": "4f38970f0a43",
+   "icon": "items/tranquil_boots.png"
+  },
+  "item_ring_of_regen": {
+   "name": "Ring of Regen",
+   "cost": 175,
+   "fee": 0,
+   "variants": [],
+   "stats": [
+    {
+     "v": "+1.25",
+     "en": "Health Regeneration",
+     "ru": "к восстановлению здоровья"
+    }
+   ],
+   "en": [],
+   "icon": "items/ring_of_regen.png"
+  },
+  "item_ancient_janggo": {
+   "name": "Drum of Endurance",
+   "cost": 1625,
+   "fee": 525,
+   "variants": [
+    [
+     "item_headdress",
+     "item_belt_of_strength",
+     "item_wind_lace"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+8",
+     "en": "Strength",
+     "ru": "к силе"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Endurance",
+     "t": "Gives +35 attack speed and +13% movement speed to nearby allies for 6 seconds.\n\nRadius: 1200"
+    },
+    {
+     "h": "Passive: Swiftness Aura",
+     "t": "Grants 15 movement speed and 2.5 health regeneration to allies. \n\nRadius: 1200"
+    }
+   ],
+   "src": "52cebf79ae78",
+   "icon": "items/ancient_janggo.png"
+  },
+  "item_dagon_4": {
+   "name": "Dagon",
+   "cost": 6300,
+   "fee": 0,
+   "variants": [
+    [
+     "item_dagon_3",
+     "item_recipe_dagon"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+6/7/8/9/10",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    },
+    {
+     "v": "+200/210/220/230/240",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+350/375/400/425/450",
+     "en": "Mana",
+     "ru": "к мане"
+    },
+    {
+     "v": "+60/90/120/150/180",
+     "en": "Cast Range",
+     "ru": "к дальности заклинаний"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Energy Burst",
+     "t": "Emits a powerful burst of magical damage upon a targeted enemy unit. Upgradable.\n\nDamage: 400/500/600/700/800\n Mana Cost: 120/140/160/180/200"
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Energy Burst",
+     "t": "Выпускает мощный всплеск энергии, наносящий магический урон выбранному вражескому существу. Предмет можно улучшить.\n\nУрон: 400/500/600/700/800\n Расход маны: 120/140/160/180/200"
+    }
+   ],
+   "icon": "items/dagon_4.png"
+  },
+  "item_dagon_3": {
+   "name": "Dagon",
+   "cost": 5200,
+   "fee": 0,
+   "variants": [
+    [
+     "item_dagon_2",
+     "item_recipe_dagon"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+6/7/8/9/10",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    },
+    {
+     "v": "+200/210/220/230/240",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+350/375/400/425/450",
+     "en": "Mana",
+     "ru": "к мане"
+    },
+    {
+     "v": "+60/90/120/150/180",
+     "en": "Cast Range",
+     "ru": "к дальности заклинаний"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Energy Burst",
+     "t": "Emits a powerful burst of magical damage upon a targeted enemy unit. Upgradable.\n\nDamage: 400/500/600/700/800\n Mana Cost: 120/140/160/180/200"
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Energy Burst",
+     "t": "Выпускает мощный всплеск энергии, наносящий магический урон выбранному вражескому существу. Предмет можно улучшить.\n\nУрон: 400/500/600/700/800\n Расход маны: 120/140/160/180/200"
+    }
+   ],
+   "icon": "items/dagon_3.png"
+  },
+  "item_dagon_2": {
+   "name": "Dagon",
+   "cost": 4100,
+   "fee": 0,
+   "variants": [
+    [
+     "item_dagon",
+     "item_recipe_dagon"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+6/7/8/9/10",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    },
+    {
+     "v": "+200/210/220/230/240",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+350/375/400/425/450",
+     "en": "Mana",
+     "ru": "к мане"
+    },
+    {
+     "v": "+60/90/120/150/180",
+     "en": "Cast Range",
+     "ru": "к дальности заклинаний"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Energy Burst",
+     "t": "Emits a powerful burst of magical damage upon a targeted enemy unit. Upgradable.\n\nDamage: 400/500/600/700/800\n Mana Cost: 120/140/160/180/200"
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Energy Burst",
+     "t": "Выпускает мощный всплеск энергии, наносящий магический урон выбранному вражескому существу. Предмет можно улучшить.\n\nУрон: 400/500/600/700/800\n Расход маны: 120/140/160/180/200"
+    }
+   ],
+   "icon": "items/dagon_2.png"
+  },
+  "item_dagon": {
+   "name": "Dagon",
+   "cost": 3000,
+   "fee": 1100,
+   "variants": [
+    [
+     "item_point_booster",
+     "item_crown",
+     "item_wizard_hat"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+6/7/8/9/10",
+     "en": "All Attributes",
+     "ru": "ко всем атрибутам"
+    },
+    {
+     "v": "+200/210/220/230/240",
+     "en": "Health",
+     "ru": "к здоровью"
+    },
+    {
+     "v": "+350/375/400/425/450",
+     "en": "Mana",
+     "ru": "к мане"
+    },
+    {
+     "v": "+60/90/120/150/180",
+     "en": "Cast Range",
+     "ru": "к дальности заклинаний"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Energy Burst",
+     "t": "Emits a powerful burst of magical damage upon a targeted enemy unit. Upgradable.\n\nDamage: 400/500/600/700/800\n Mana Cost: 120/140/160/180/200"
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Energy Burst",
+     "t": "Выпускает мощный всплеск энергии, наносящий магический урон выбранному вражескому существу. Предмет можно улучшить.\n\nУрон: 400/500/600/700/800\n Расход маны: 120/140/160/180/200"
+    }
+   ],
+   "icon": "items/dagon.png"
+  },
+  "item_recipe_dagon": {
+   "name": "Dagon Recipe",
+   "cost": 1100,
+   "fee": 0,
+   "variants": [],
+   "stats": [],
+   "en": [],
+   "icon": null
+  },
+  "item_orb_of_frost": {
+   "name": "Orb of Frost",
+   "cost": 300,
+   "fee": 0,
+   "variants": [],
+   "stats": [],
+   "en": [
+    {
+     "h": "Passive: Frost",
+     "t": "Your attacks slow the target's movement by −13% (−6% against melee targets), and reduces Health Restoration by 15%. Lasts for 3 seconds."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Пассивное: Frost",
+     "t": "Атаки замедляют передвижение цели и уменьшают её пополнение здоровья на 15%. Если жертва сражается в ближнем бою, она замедлится на −6%, а если в дальнем — на −13%. Длительность: 3 сек."
+    }
+   ],
+   "icon": "items/orb_of_frost.png"
+  },
+  "item_orchid": {
+   "name": "Orchid Malevolence",
+   "cost": 3275,
+   "fee": 300,
+   "variants": [
+    [
+     "item_oblivion_staff",
+     "item_claymore"
+    ]
+   ],
+   "stats": [
+    {
+     "v": "+12",
+     "en": "Intelligence",
+     "ru": "к интеллекту"
+    },
+    {
+     "v": "+35",
+     "en": "Attack Speed",
+     "ru": "к скорости атаки"
+    },
+    {
+     "v": "+20",
+     "en": "Damage",
+     "ru": "к урону"
+    },
+    {
+     "v": "+2.5",
+     "en": "Mana Regeneration",
+     "ru": "к восстановлению маны"
+    }
+   ],
+   "en": [
+    {
+     "h": "Active: Soul Burn",
+     "t": "Silences the target unit for 5 seconds. At the end of the silence, 30% of the damage received while silenced is inflicted as bonus magical damage."
+    }
+   ],
+   "ru": [
+    {
+     "h": "Активное: Soul Burn",
+     "t": "Запрещает выбранной цели использовать способности на 5 сек. По окончании эффекта жертве наносится магический урон в размере 30% от урона, полученного за время действия."
+    }
+   ],
+   "icon": "items/orchid.png"
   }
  },
  "augments": {

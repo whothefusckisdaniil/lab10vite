@@ -109,6 +109,8 @@ export function fill(text, vals) {
       if (v === undefined) return m;
       return String(v).replace(/^-/, '−') + (pct ? '%' : '');
     })
+    // a value the game's files don't have (Gleipnir's %active_damage%): the sentence goes, not the raw name
+    .replace(/[^.\n<>]*%[a-z][a-z0-9_]*%[^.\n<>]*\.?/gi, '')
     .replace(/%%/g, '%')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/\\n/g, '\n');
@@ -282,6 +284,25 @@ async function main() {
   }
   // a component that is itself a relic is listed as one, not as an item
   for (const k of Object.keys(items)) if (antiques[k]) delete items[k];
+  // a regular item's recipe (the mode's own if it has one), stats and text, as for relics; its parts too, down to the basics,
+  // so a page can tell that Dragon Lance goes into Hydra's Breath. The Russian text is the client's own.
+  const itemDetail = (key) => {
+    const v = items[key];
+    if (!v || v.variants) return;
+    const def = defOf(key);
+    const vals = values(def);
+    const rk = key.replace(/^item_/, 'item_recipe_');
+    const recipe = custom[rk] ?? vanilla[rk];
+    v.fee = Number(recipe?.ItemCost) || 0;
+    v.variants = Object.values(recipe?.ItemRequirements ?? {}).map((r) => String(r).split(';').map((x) => x.trim().replace(/\*$/, '')).filter(Boolean)).filter((x) => x.length);
+    v.stats = stats(key, vals, addonEn.has(`dota_tooltip_ability_${key}`) ? addonEn : abilEn, abilEn, abilRu);
+    v.en = fill(descOf(key), vals);
+    // the mode's own text (its numbers differ from the client's) has no Russian: ours in ru.json, keyed by its hash, as for souvenirs
+    if (addonEn.has(`dota_tooltip_ability_${key}_description`)) v.src = hash(descOf(key) + JSON.stringify(vals));
+    else { const ru = abilRu.get(`dota_tooltip_ability_${key}_description`); if (ru) v.ru = fill(ru, vals); }
+    for (const c of v.variants.flat()) { if (!antiques[c]) { itemRef(c); itemDetail(c); } }
+  };
+  for (const k of Object.keys(items)) itemDetail(k);
 
   /* augments («примочки») of each ability: the bonus at Common, Uncommon, Rare, Legendary */
   const AUG_LABEL = {
@@ -413,7 +434,7 @@ async function main() {
   writeFileSync(path.join(HERE, 'data.json'), JSON.stringify(data, null, 1) + '\n');
 
   const ru = existsSync(path.join(HERE, 'ru.json')) ? JSON.parse(readFileSync(path.join(HERE, 'ru.json'), 'utf8')) : {};
-  const missing = [...Object.entries(souvenirs), ...Object.entries(antiques)].filter(([k, v]) => ru.texts?.[k]?.src !== v.src).map(([k]) => k);
+  const missing = [...Object.entries(souvenirs), ...Object.entries(antiques), ...Object.entries(items).filter(([, v]) => v.src && v.en.length)].filter(([k, v]) => ru.texts?.[k]?.src !== v.src).map(([k]) => k);
   console.log(`balagan: build ${build}, ${heroes.length} heroes, ${Object.keys(souvenirs).length} souvenirs, ${Object.keys(antiques).length} relics, ${Object.keys(items).length} items, ${nodes.length} upgrades; ${missing.length} without a Russian text`);
   if (missing.length && process.argv.includes('--missing')) console.log(missing.join('\n'));
 }

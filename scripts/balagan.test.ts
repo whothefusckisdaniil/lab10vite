@@ -7,7 +7,7 @@ import { fill, values } from './balagan/import.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { addPlayer, buildOf, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket } from './balagan/stats.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
+import { partsOf, balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
 
 const data = JSON.parse(readFileSync('scripts/balagan/data.json', 'utf8'));
 const ru = JSON.parse(readFileSync('scripts/balagan/ru.json', 'utf8'));
@@ -50,14 +50,16 @@ describe('the Midway of Madness data', () => {
   });
 
   it('leaves no tooltip placeholder unfilled', () => {
-    for (const [k, v] of Object.entries<{ en: { h?: string; t: string }[] }>({ ...data.souvenirs, ...data.antiques })) {
-      for (const b of v.en) expect(`${b.h ?? ''} ${b.t}`, k).not.toMatch(/%[a-z_]+%/i);
+    for (const [k, v] of Object.entries<{ en?: { h?: string; t: string }[] }>({ ...data.souvenirs, ...data.antiques, ...data.items })) {
+      for (const b of v.en ?? []) expect(`${b.h ?? ''} ${b.t}`, k).not.toMatch(/%[a-z_]+%/i);
     }
   });
 
   // a text the game changed shows its English until ru.json catches up (the daily import may bring one)
   it('has a Russian text for nearly every souvenir and relic, with the same numbers', () => {
-    const all = Object.entries<{ src: string; en: { h?: string; t: string }[] }>({ ...data.souvenirs, ...data.antiques });
+    // shop items whose text is the mode's own (its numbers differ from the client's) are ours too
+    const items = Object.entries<{ src?: string; en?: { h?: string; t: string }[] }>(data.items).filter(([, v]) => v.src && v.en?.length);
+    const all = [...Object.entries<{ src: string; en: { h?: string; t: string }[] }>({ ...data.souvenirs, ...data.antiques }), ...items] as [string, { src: string; en: { h?: string; t: string }[] }][];
     const current = all.filter(([k, v]) => ru.texts[k]?.src === v.src);
     expect(current.length / all.length).toBeGreaterThanOrEqual(0.9);
     for (const [k, v] of current) {
@@ -70,6 +72,27 @@ describe('the Midway of Madness data', () => {
 
 describe('the Midway of Madness pages', () => {
   const m = loadBalagan('.');
+
+  it('knows what a shop item is made of, and offers no substitute that is a part of a main item or made from one', () => {
+    expect([...partsOf(data, 'item_hydras_breath')]).toContain('item_dragon_lance');
+    expect(partsOf(data, 'item_treads_of_ermacor').has('item_power_treads')).toBe(true);
+    for (const h of m.list) {
+      for (const lang of ['ru', 'en']) {
+        const html: string = renderBalaganHero(m, h.key, lang);
+        for (const panel of html.split('class="bz-panel"').slice(1)) {
+          const keys = (part: string) => [...part.matchAll(/data-card="c-([a-z0-9_]+)"/g)].map((x) => `item_${x[1]}`);
+          const [main, rest = ''] = panel.split('bz-shop six alt');
+          const mainKeys = keys(main.split('bz-shop six')[1] ?? ''), altKeys = keys(rest.split('</div>')[0]);
+          for (const a of altKeys) for (const k of mainKeys) {
+            expect(partsOf(data, k).has(a), `${h.key}: ${a} goes into ${k}`).toBe(false);
+            expect(partsOf(data, a).has(k), `${h.key}: ${a} is made from ${k}`).toBe(false);
+          }
+        }
+        // every item that opens a card has its card on the page
+        for (const id of new Set([...html.matchAll(/data-card="([^"]+)"/g)].map((x) => x[1]))) expect(html, `${h.key} ${id}`).toContain(`<template id="${id}">`);
+      }
+    }
+  });
 
   it('link every hero from the hub, in both languages', () => {
     for (const lang of ['ru', 'en']) {
