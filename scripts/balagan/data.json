@@ -1,6 +1,6 @@
 {
  "source": {
-  "build": "7031",
+  "build": "7034",
   "version": null,
   "mode": {
    "en": "Midway of Madness",
@@ -667,7 +667,6 @@
     "item_dark_carnival_relic_bone_guard",
     "item_dark_carnival_relic_curiosity",
     "item_dark_carnival_relic_bristleback",
-    "item_dark_carnival_relic_death_ward",
     "item_dark_carnival_relic_sun_beam",
     "item_dark_carnival_relic_unicycle"
    ],
@@ -2771,7 +2770,6 @@
     "item_dark_carnival_relic_admirals_cutlass",
     "item_dark_carnival_relic_jaw_of_the_vile",
     "item_dark_carnival_relic_nishai_totem",
-    "item_dark_carnival_relic_froglings",
     "item_dark_carnival_relic_proximity_mine",
     "item_dark_carnival_relic_deploy_turrets",
     "item_dark_carnival_relic_wisp_spirits",
@@ -2986,6 +2984,9 @@
     ],
     "bex_eldritch_grasp": [
      "item_dark_carnival_relic_fertile_wraps"
+    ],
+    "bex_shriek": [
+     "item_dark_carnival_relic_curse_whistle"
     ],
     "bex_howling_mass": [
      "item_dark_carnival_relic_engorgers_orb"
@@ -3932,10 +3933,10 @@
    "active": false,
    "en": [
     {
-     "t": "Gain 2 Raptors that orbit around you and dive bomb nearby enemies for 5 + 60% of your Strength as damage, rooting them for 0.8s."
+     "t": "Gain 2 Raptors that orbit around you and dive bomb nearby enemies for 5 + 75% of your Strength as damage, rooting them for 0.8s."
     }
    ],
-   "src": "4c3ad5099bf2",
+   "src": "9680d56430d4",
    "icon": "abilities/beastmaster_call_of_the_wild_hawk.png"
   },
   "item_dark_carnival_relic_bronze_legion_emblem": {
@@ -4140,10 +4141,10 @@
    "active": false,
    "en": [
     {
-     "t": "Your next attack deals 35 + 150% of your Strength as bonus damage and has 150% cleave damage in a 775 long and 550 wide area.\nCooldown: 13s"
+     "t": "Your next attack deals 35 + 150% of your Strength as bonus damage and has 150% cleave damage in a 775 long and 550 wide area.\nCooldown: 10s"
     }
    ],
-   "src": "adb458f32e97",
+   "src": "20bca51c50d2",
    "icon": "abilities/kunkka_tidebringer.png"
   },
   "item_dark_carnival_relic_aggrons_lucky_tibia": {
@@ -5232,10 +5233,10 @@
    "active": false,
    "en": [
     {
-     "t": "Headshot can be cast to fire Sniper's attack at every enemy in a 600 range cone in front of him. Each enemy hit takes a guaranteed Headshot with 10x slow and 50% of that multiplier as knockback.\n\nCooldown: 10s. Mana cost: 50."
+     "t": "Headshot can be cast to fire Sniper's attack at every enemy in a 600 range cone in front of him. Each enemy hit takes a guaranteed Headshot with 2x damage, 10x slow, and 50% of that multiplier as knockback.\n\nCooldown: 8s. Mana cost: 40."
     }
    ],
-   "src": "9305c20f7dcd",
+   "src": "8bb24d68ba81",
    "icon": null
   },
   "item_dark_carnival_relic_training_scope": {
@@ -5336,10 +5337,10 @@
    "active": false,
    "en": [
     {
-     "t": "Call Down can be learned at level 1.\n\nWhen Homing Missile hits its target, it calls in a single Call Down strike at the target's location with 30% of its damage and slow duration."
+     "t": "Call Down can be learned at level 1.\n\nWhen Homing Missile hits its target, it calls in a single Call Down strike at the target's location with 60% of its damage and slow duration."
     }
    ],
-   "src": "6007e5b15808",
+   "src": "6a0a1f256158",
    "icon": null
   },
   "item_dark_carnival_relic_napalm_array": {
@@ -5638,7 +5639,7 @@
      "t": "Astral Step can be learned at level 1.\n\nWhenever Void Spirit teleports, including Astral Step and Dissimilate, he leaves an Aether Remnant at the start and end of the teleport, each one facing the other. These remnants last 4 seconds and have 70% of Aether Remnant's damage and pull duration. Requires Aether Remnant to be learned."
     }
    ],
-   "src": "6c93523ae59d",
+   "src": "06ece7e096f1",
    "icon": null
   },
   "item_dark_carnival_relic_frostbound_compass": {
@@ -5895,10 +5896,10 @@
    "active": false,
    "en": [
     {
-     "t": "When Greater Bash ends, it has a chance to bash the same unit again equal to 60% of Greater Bash's chance to bash. This can chain indefinitely."
+     "t": "Greater Bash heals Spirit Breaker for 50% of the damage it deals.\n\nWhen Greater Bash ends, it has a chance to bash the same unit again equal to 60% of Greater Bash's chance to bash. This can chain indefinitely."
     }
    ],
-   "src": "dcaa975a44ee",
+   "src": "3b9ef9cd4c7c",
    "icon": null
   },
   "item_dark_carnival_relic_planeshifting_gauntlets": {
@@ -5908,10 +5909,10 @@
    "active": false,
    "en": [
     {
-     "t": "Nether Strike can be learned at level 1 and gains +1 max level.\n\nAfter casting Nether Strike, Spirit Breaker becomes ethereal for 6s and gains 40 attack speed. He can still attack while ethereal."
+     "t": "Nether Strike can be learned at level 1 and gains +1 max level.\n\nAfter casting Nether Strike, Spirit Breaker becomes ethereal for 6s and gains 75 attack speed, 75 movement speed, and 25% enhanced chance for random effects to occur. He can still attack while ethereal."
     }
    ],
-   "src": "775201fc5b97",
+   "src": "c90844a58301",
    "icon": null
   },
   "item_dark_carnival_relic_rampage_paws": {
@@ -6259,10 +6260,10 @@
    "active": false,
    "en": [
     {
-     "t": "Allies hit by Shriek are healed for Shriek's damage and gain 40% physical and magical lifesteal for 3s. Bex has the lifesteal buff while Shriek is active."
+     "t": "Allies hit by Shriek of Shuggoth are healed for its damage value and gain 40% physical and magical lifesteal for 3s. Bex also gains the lifesteal buff while Shriek of Shuggoth is active."
     }
    ],
-   "src": "3b41f98ff1be",
+   "src": "daea7c1ca005",
    "icon": "abilities/bex_shriek.png"
   },
   "item_dark_carnival_relic_engorgers_orb": {
@@ -9149,9 +9150,9 @@
     "pct": true,
     "by": [
      "3",
-     "4",
      "5",
-     "6"
+     "7",
+     "9"
     ]
    },
    {
@@ -12344,10 +12345,10 @@
     "ru": null,
     "pct": true,
     "by": [
-     "6",
-     "9",
-     "12",
-     "15"
+     "3",
+     "5",
+     "7",
+     "9"
     ]
    },
    {
@@ -16975,7 +16976,7 @@
    {
     "k": "impact_radius",
     "en": "RADIUS",
-    "ru": "РАДИУС",
+    "ru": "РАДИУС ПОПАДАНИЯ",
     "pct": false,
     "by": [
      "50",
@@ -17144,8 +17145,8 @@
    },
    {
     "k": "slow_pct",
-    "en": "SLOW",
-    "ru": "ЗАМЕДЛЕНИЕ ПЕРЕДВИЖЕНИЯ",
+    "en": "MOVEMENT SLOW",
+    "ru": null,
     "pct": true,
     "by": [
      "8",
@@ -18753,7 +18754,7 @@
     },
     "ru": {
      "name": "Талисман удачи",
-     "desc": "{instance_cost, plural, =1{Больше удачи.} other{Ещё больше удачи.}}"
+     "desc": "{instance_cost, plural, one {Больше удачи.} few {Ещё больше удачи.} many {Ещё больше удачи.} =1{Больше удачи.} other{Ещё больше удачи.}}"
     }
    },
    "legendary_augment_chance": {
