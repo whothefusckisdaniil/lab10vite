@@ -4,13 +4,13 @@ import { inNewYearSeason, newYearOn, sparksAlways } from './season';
 const day = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12);
 
 describe('New Year season', () => {
-  it('runs from 15 December to 16 January, both included', () => {
+  it('runs from 15 December to 15 January, both included', () => {
     expect(inNewYearSeason(day(2026, 12, 14))).toBe(false);
     expect(inNewYearSeason(day(2026, 12, 15))).toBe(true);
     expect(inNewYearSeason(day(2026, 12, 31))).toBe(true);
     expect(inNewYearSeason(day(2027, 1, 1))).toBe(true);
-    expect(inNewYearSeason(day(2027, 1, 16))).toBe(true);
-    expect(inNewYearSeason(day(2027, 1, 17))).toBe(false);
+    expect(inNewYearSeason(day(2027, 1, 15))).toBe(true);
+    expect(inNewYearSeason(day(2027, 1, 16))).toBe(false);
     expect(inNewYearSeason(day(2027, 6, 1))).toBe(false);
   });
 

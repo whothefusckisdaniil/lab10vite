@@ -130,7 +130,7 @@ export default function App() {
   const [details, setDetails] = useState<{ c: CandidateScore; lane: Exclude<PositionFilter, 'all'> } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  // 15 December – 16 January (or ?ny=1 to try it): snow, lights, a greeting
+  // 15 December – 15 January (or ?ny=1 to try it): snow, lights, a greeting
   const ny = useNewYear();
   const [snow, setSnow] = useSnowSetting();
   useEffect(() => {

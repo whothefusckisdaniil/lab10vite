@@ -285,6 +285,7 @@ table.duel td { height: 44px; }
 @media (prefers-reduced-motion: reduce) { .ny-garland i { animation: none; } }
 /* the sticky filters and the section menu sit a little lower, under the lights */
 html.ny .filters, html.ny .secnav { top: calc(var(--head-h) + 6px); }
+.ny-snow { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 40; }
 
 /* "The meta for you" (/heroes): the player's form, their picks, their rows lit in the table */
 .mymeta { margin: 0 0 18px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(135deg, rgba(255, 180, 58, 0.09), rgba(255, 180, 58, 0) 55%), var(--surface); }

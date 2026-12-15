@@ -1193,7 +1193,7 @@ html { scrollbar-gutter: stable; }
   .mm-burst { display: none; }
 }
 
-/* ---------- New Year (15 December – 16 January; src/season) ---------- */
+/* ---------- New Year (15 December – 15 January; src/season) ---------- */
 .ny-snow {
   position: fixed;
   inset: 0;
