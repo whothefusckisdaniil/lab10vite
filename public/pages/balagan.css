@@ -552,3 +552,25 @@ main.wrap { position: relative; z-index: 0; isolation: isolate; }
 /* phones and tablets: the same picture, still */
 @media (max-width: 767px), (hover: none) { .bg-fx > * { animation: none !important; will-change: auto; } .bg-spark { display: none; } }
 .bz-banner + .bz-find, .bz-banner + .bz-plan { margin-top: 20px; }
+
+/* the filters' select: our own chevron inside the field, not the browser's at its edge */
+.bz-find select { -webkit-appearance: none; appearance: none; padding-right: 46px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239AA4B5' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 18px center; background-size: 14px 14px; cursor: pointer; }
+.bz-find select:hover { border-color: #3a4558; }
+
+/* a relic opens as a card over the dimmed page (RELIC_JS) */
+html.bz-dlg .bz-relic .chev { display: none; }
+html.bz-lock { overflow: hidden; }
+.bz-modal { width: min(760px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0; border: 0; background: none; color: var(--ink); overflow: visible; }
+.bz-modal::backdrop { background: rgba(6, 8, 12, .62); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.bz-modal[open] { animation: bzPop .18s ease-out; }
+.bz-modal[open]::backdrop { animation: bzFade .18s ease-out; }
+@keyframes bzPop { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+@keyframes bzFade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bz-modal[open], .bz-modal[open]::backdrop { animation: none; } }
+.bz-relic.bz-modal-card { position: relative; max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; border-color: rgba(255, 180, 58, .45); box-shadow: 0 0 0 1px rgba(255, 180, 58, .15), 0 30px 80px -20px rgba(0, 0, 0, .8), 0 18px 50px -28px rgba(255, 180, 58, .55); background: linear-gradient(170deg, rgba(192, 75, 255, .08), transparent 40%), var(--surface); }
+.bz-modal-card .bz-mtop { display: flex; flex-direction: column; gap: 10px; padding: 18px 64px 16px 20px; }
+.bz-modal-card .hd b { font-size: 20px; }
+.bz-modal-card .bz-relic-body { padding: 16px 20px 22px; }
+.bz-modal-card .x { position: absolute; top: 12px; right: 12px; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .08); color: var(--ink); cursor: pointer; }
+.bz-modal-card .x:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .3); }
+.bz-modal-card .x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

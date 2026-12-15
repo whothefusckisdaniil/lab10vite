@@ -394,6 +394,18 @@ function augTable(m, a, lang) {
   return `<div class="bz-augwrap"><table class="bz-aug"><caption>${abilIcon(m, a, 24)}${esc(ab.name)}</caption><thead><tr><th scope="col">${lang === 'ru' ? 'Что усиливает' : 'Bonus'}</th>${R.map((r, i) => `<th scope="col" class="r${i}">${esc(r)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(m.label(row, lang))}</td>${row.by.map((v, i) => `<td class="r${i}">${esc(augValue(row, v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
+/** A relic opens as a card over the dimmed page (a modal <dialog>), not as a drop-down that moves the grid; a click outside the card, × or Esc closes it. Without JS (or <dialog>) the <details> opens in place. */
+const RELIC_JS = `<script>(function(){var rs=document.querySelectorAll('.bz-relic');if(!rs.length||!window.HTMLDialogElement)return;var H=document.documentElement,ru=H.lang==='ru',last=null;H.classList.add('bz-dlg');
+var d=document.createElement('dialog');d.className='bz-modal';d.setAttribute('aria-labelledby','bz-modal-t');document.body.appendChild(d);
+d.addEventListener('click',function(e){if(e.target===d||e.target.closest('.x'))d.close();});
+d.addEventListener('close',function(){H.classList.remove('bz-lock');if(last)last.focus();});
+[].forEach.call(rs,function(r){var s=r.querySelector('summary');s.addEventListener('click',function(e){e.preventDefault();last=s;
+var c=document.createElement('div');c.className='bz-relic bz-modal-card';var top=document.createElement('div');top.className='bz-mtop';
+var hd=r.querySelector('.hd').cloneNode(true),ch=hd.querySelector('.chev');if(ch)ch.remove();var b=hd.querySelector('b');if(b)b.id='bz-modal-t';top.appendChild(hd);
+var st=r.querySelector('.bz-stats');if(st)top.appendChild(st.cloneNode(true));c.appendChild(top);c.appendChild(r.querySelector('.bz-relic-body').cloneNode(true));
+var x=document.createElement('button');x.type='button';x.className='x';x.setAttribute('aria-label',ru?'Закрыть':'Close');x.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';c.appendChild(x);[].forEach.call(c.querySelectorAll('img'),function(i){i.loading='eager';});
+d.replaceChildren(c);H.classList.add('bz-lock');d.showModal();x.focus();});});})();</script>`;
+
 /** The build switcher: one panel at a time, the choice kept in the URL's #b-<ability>. Without JS every panel shows. */
 const PICK_JS = `<script>(function(){var bs=[].slice.call(document.querySelectorAll('.bz-pick [role=tab]'));if(!bs.length)return;document.documentElement.classList.add('bz-js');
 function show(id,push){var ok=false;bs.forEach(function(b){var on=b.getAttribute('aria-controls')===id;if(on)ok=true;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1;document.getElementById(b.getAttribute('aria-controls')).hidden=!on;});if(ok&&push)history.replaceState(null,'','#'+id);return ok;}
@@ -659,7 +671,7 @@ ${m.stats ? `<p class="bz-src">${esc(statsNote(m, lang))}</p>` : ''}
 ${tabs(lang, BALAGAN)}
 ${BG_FX}
 </main>`;
-  return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script: PICK_JS + MINI_JS, image: `${SITE}/heroes/${h.key}.webp`, imageAlt: h.name, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]]), faqLd(faq)] });
+  return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script: PICK_JS + MINI_JS + RELIC_JS, image: `${SITE}/heroes/${h.key}.webp`, imageAlt: h.name, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]]), faqLd(faq)] });
 }
 
 /* ------------------------------------------------------------------ */
