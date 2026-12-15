@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { decodeTiers, fitIcons, readTierQuery, tierTexts, withTierHead, TIERS } from '../api/_lib/tierlist.js';
 // @ts-expect-error a plain .mjs module served as is
 import { encodeTiers } from '../public/pages/tierlist.mjs';
+// @ts-expect-error plain .mjs build scripts
+import { loadHeroData, renderHeroesIndex } from './seo/heroes.mjs';
 
 const list = { S: [8, 1, 145], A: [14], B: [], C: [155, 74], D: [2] };
 
@@ -22,7 +24,8 @@ describe('a shared tier list for link-preview bots', () => {
   });
 
   it('puts the list into the meta page head', () => {
-    const page = readFileSync('dist/pages/ru/heroes.html', 'utf8');
+    // the meta page as the build writes it (rendered here: the dataset refresh tests before it builds, so there is no dist/ yet)
+    const page = renderHeroesIndex(loadHeroData(process.cwd()), 'ru');
     const q = readTierQuery(new URL(`https://x/?lang=ru&rank=legend&pos=1&tl=${encodeTiers(list)}`))!;
     const names: Record<number, string> = { 8: 'Juggernaut', 1: 'Anti-Mage', 145: 'Kez' };
     const html = withTierHead(page, q, (id) => names[id]);

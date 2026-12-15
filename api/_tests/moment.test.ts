@@ -22,10 +22,16 @@ function fightId() {
     .find((e) => e.kind === 'fight')!.id;
 }
 
-const later = <T,>(ms: number, v: T) => new Promise<T>((r) => setTimeout(() => r(v), ms));
+/** How many slow requests (the page, the match) were in flight at once, at most. */
+const flight = { now: 0, max: 0 };
+const later = <T,>(ms: number, v: T) => {
+  flight.now += 1; flight.max = Math.max(flight.max, flight.now);
+  return new Promise<T>((r) => setTimeout(() => { flight.now -= 1; r(v); }, ms));
+};
 
 /** The page and the match each take `ms`; heroes are instant. */
 function stubFetch(ms: number, match: unknown = raw) {
+  flight.now = 0; flight.max = 0;
   vi.stubGlobal('fetch', vi.fn((u: string) => {
     if (u.endsWith('.html')) return later(ms, new Response(PAGE));
     if (u.endsWith('/data/heroes.json')) return Promise.resolve(Response.json(heroes));
@@ -39,10 +45,9 @@ afterEach(() => { vi.unstubAllGlobals(); });
 describe('shared moment page for preview bots', () => {
   it('loads the page and the match at the same time, not one after the other', async () => {
     stubFetch(400);
-    const t0 = Date.now();
     const res = await GET(new Request(`https://lastpick.pro/api/moment?lang=en&match=${raw.match_id ?? 7000000001}&event=${fightId()}`));
-    const took = Date.now() - t0;
-    expect(took).toBeLessThan(700);
+    // both were in flight together (no timing bound: that depends on the machine)
+    expect(flight.max).toBe(2);
     const html = await res.text();
     expect(html).toMatch(/<title>[^<]*fight[^<]*— LASTPICK<\/title>/i);
     expect(html).toContain('noindex');
