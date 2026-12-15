@@ -80,7 +80,7 @@ export function makeBalagan({ data, ru, heroes, ruNames, stats = null }) {
   const list = data.heroes.map((h) => {
     const base = byKey.get(h.key);
     const name = base?.name ?? h.key;
-    return { ...h, name, ru: ruNames[h.key]?.ru ?? name, slug: heroSlug(name), melee: base?.attackType === 'Melee', attr: base?.primaryAttr ?? null };
+    return { ...h, name, ru: ruNames[h.key]?.ru ?? name, slug: heroSlug(name), melee: base?.attackType === 'Melee', attr: base?.primaryAttr ?? null, roles: base?.roles ?? [] };
   }).sort((a, b) => a.name.localeCompare(b.name));
   const hero = new Map(list.map((h) => [h.key, h]));
   // which heroes can be offered each souvenir and relic
@@ -106,7 +106,7 @@ export function makeBalagan({ data, ru, heroes, ruNames, stats = null }) {
   for (const h of list) for (const a of h.abilities) abilHero[a] ??= h.key;
   const summed = stats ? sumDays(Object.values(stats.days ?? {})) : {};
   const itemInfo = (k) => data.items[k] ?? data.antiques[k] ?? stats?.items?.[k] ?? null;
-  for (const h of list) h.st = heroStats(h, summed[h.key], stats?.heroes?.[h.key], itemInfo, data, text);
+  for (const h of list) { h.st = heroStats(h, summed[h.key], stats?.heroes?.[h.key], itemInfo, data, text); h.styles = heroStyles(summed[h.key], h.roles); }
   return { data, list, hero, souvOf, relicOf, abilOf, abilHero, text, label, itemInfo, stats, build: data.source.build };
 }
 
@@ -146,6 +146,38 @@ function heroStats(h, S, day, itemInfo, data, text) {
   const ok = abil.filter((a) => builds[a].n >= MIN_RUNS);
   const top = ok.length ? ok.reduce((x, y) => (builds[y].wr > builds[x].wr ? y : x)) : null;
   return { builds, order: abil, top, runs: S?.n ?? 0, wins: S?.w ?? 0, day: day ?? null, sampled: total };
+}
+
+/**
+ * How a hero is played, for the Strange Exchange plan: damage always; survival
+ * and support when the hero's runs end with such items (on average at least
+ * STYLE_SHARE of them a run), and whether the damage is attacks or spells.
+ * With fewer than STYLE_RUNS runs: the hero's Dota roles (Durable, Support,
+ * Carry, Nuker).
+ */
+const IS = (s) => new Set(s.split(' ').map((x) => `item_${x}`));
+const STYLE_ITEMS = {
+  sup: IS('guardian_greaves pipe vladmir boots_of_bearing dc_boots_of_bearing arcane_boots glimmer_cape force_staff solar_crest mekansm pavise dc_tranquil_boots ancient_janggo holy_locket spirit_vessel urn_of_shadows lotus_orb crellas_crozier'),
+  tank: IS('shivas_guard assault vanguard crimson_guard platemail heart blade_mail black_king_bar eternal_shroud hood_of_defiance lotus_orb abyssal_blade heavens_halberd sange_and_yasha kaya_and_sange sange dc_vambrace dc_giants_ring'),
+  atk: IS('greater_crit lesser_crit mjollnir maelstrom satanic butterfly desolator mask_of_madness moon_shard dragon_lance monkey_king_bar bfury skadi echo_sabre falcon_blade hurricane_pike daedalus bloodthorn silver_edge armlet power_treads'),
+  spell: IS('octarine_core kaya aether_lens dc_spell_prism bloodstone yasha_and_kaya kaya_and_sange veil_of_discord dagon dagon_2 dagon_3 dagon_4 dagon_5 ethereal_blade witch_blade devastator phylactery'),
+};
+export const STYLE_RUNS = 12;
+export const STYLE_SHARE = 0.5;
+export function heroStyles(S, roles = []) {
+  const c = { sup: 0, tank: 0, atk: 0, spell: 0 };
+  let n = 0;
+  for (const B of Object.values(S?.builds ?? {})) {
+    n += B.n;
+    for (const [k, [x]] of Object.entries(B.items)) for (const g of Object.keys(c)) if (STYLE_ITEMS[g].has(k)) c[g] += x;
+  }
+  if (n >= STYLE_RUNS) {
+    const dmg = c.atk >= c.spell * 1.5 ? 'atk' : c.spell >= c.atk * 1.5 ? 'spell' : 'mix';
+    return { list: ['dmg', c.tank / n >= STYLE_SHARE && 'tank', c.sup / n >= STYLE_SHARE && 'sup'].filter(Boolean), dmg, by: 'runs', n };
+  }
+  const has = (r) => roles.includes(r);
+  const dmg = has('Carry') && !has('Nuker') ? 'atk' : has('Nuker') && !has('Carry') ? 'spell' : 'mix';
+  return { list: ['dmg', has('Durable') && 'tank', has('Support') && 'sup'].filter(Boolean), dmg, by: 'roles', n };
 }
 
 /** The hero's share of won runs over the last day, against the mode's. */
@@ -481,7 +513,7 @@ ${crumbsHtml(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]])}
 <nav class="bz-jump" aria-label="${esc(ru ? 'На странице' : 'On this page')}"><a href="#build">${esc(ru ? 'Сборка' : 'Build')}</a><a href="#relics">${esc(ru ? 'Реликвии' : 'Antiques')}</a>${augs ? `<a href="#augments">${esc(ru ? 'Примочки' : 'Augments')}</a>` : ''}<a href="#souvenirs">${esc(ru ? 'Сувениры' : 'Souvenirs')}</a></nav>
 </div>
 </div>
-${miniPlan(m, lang)}
+${miniPlan(m, h, lang)}
 ${tabs(lang, BALAGAN)}
 <section id="build" class="bz-buildsec">
 <h2>${esc(ru ? 'Выбери сувенир — под него сборка' : 'Pick a souvenir — the build follows')}</h2>
@@ -565,47 +597,87 @@ ${tabs(lang, 'relics')}
 /* /balagan/upgrades                                                  */
 /* ------------------------------------------------------------------ */
 
-/** The tree's branches as the planner shows them (top row first), its node order (the ?u= bits) and the presets. */
-function planBase(m, lang) {
+/**
+ * The tree's branches: `rows` as the game shows them (Power on top, Fortune at
+ * the bottom), `order` the node order of a plan link's ?u= bits (kept as it
+ * was, so old links still open the same plan).
+ */
+function planBase(m) {
   const tr = m.data.tree;
   const N = new Map(tr.nodes.map((n) => [n.key, n]));
-  const branches = [...tr.branches].sort((a, b) => N.get(b.start).y - N.get(a.start).y);
-  const ru = lang === 'ru';
-  const presets = ru
-    ? [['fight', 'Урон', ['Атака', 'Заклинания', 'Мощь']], ['eco', 'Экономика', ['Лавка', 'Скидки', 'Везение', 'Ресурсы']], ['tank', 'Выживание', ['Выживание', 'Мощь', 'Ресурсы']]]
-    : [['fight', 'Damage', ['Attack', 'Spells', 'Power']], ['eco', 'Economy', ['Shop', 'Discounts', 'Fortune', 'Resources']], ['tank', 'Survival', ['Survival', 'Power', 'Resources']]];
-  const byName = Object.fromEntries(branches.map((b) => [ru ? b.ru : b.en, b.start]));
-  return { tr, N, branches, order: branches.flatMap((b) => b.nodes), presets, presetBranches: Object.fromEntries(presets.map(([k, , names]) => [k, names.map((x) => byName[x]).filter(Boolean)])) };
+  const rows = [...tr.branches].sort((a, b) => N.get(a.start).y - N.get(b.start).y);
+  const order = [...rows].reverse().flatMap((b) => b.nodes);
+  const byEn = Object.fromEntries(rows.map((b) => [b.en, b.start]));
+  return { tr, N, rows, order, byEn };
 }
 
-/** The tree at the top of a hero page: my points and a preset → which nodes of which branches, and a link to the full planner. */
-function miniPlan(m, lang) {
+/** Which branches each way of playing fills, in turn; damage by what the hero hits with. */
+const STYLE_BRANCHES = {
+  atk: ['Attack', 'Power', 'Resources'],
+  spell: ['Spells', 'Power', 'Resources'],
+  mix: ['Attack', 'Spells', 'Power'],
+  tank: ['Survival', 'Resources', 'Power'],
+  sup: ['Spells', 'Survival', 'Resources'],
+};
+
+/** Why a hero has fewer than three ways: «На Sniper играют только в урон» and where that comes from. */
+function styleNote(h, lang) {
   const ru = lang === 'ru';
-  const P = planBase(m, lang);
+  const S = h.styles;
+  const name = h.name;
+  const W = ru ? { dmg: 'урон', tank: 'выживание', sup: 'саппорт' } : { dmg: 'damage', tank: 'survival', sup: 'support' };
+  const missing = ['tank', 'sup'].filter((x) => !S.list.includes(x));
+  if (!missing.length) return '';
+  const src = S.by === 'runs' ? (ru ? ` — по ${num(S.n, lang)} забегам` : ` — from ${num(S.n, lang)} runs`) : (ru ? ' — по ролям героя, забегов пока мало' : ' — by the hero\'s roles, few runs yet');
+  const has = S.list.map((x) => W[x]);
+  return ru
+    ? `На ${name} играют только ${has.length === 1 ? 'в урон' : `в ${has.join(' и ')}`}: ${missing.map((x) => W[x]).join(' и ')} на нём почти не собирают${src}.`
+    : `${name} is played for ${has.join(' and ')} only: hardly anyone builds ${missing.map((x) => W[x]).join(' or ')} on it${src}.`;
+}
+
+/**
+ * The tree at the top of a hero page, compact and in the game's order: the
+ * way to play (damage, survival, support — those the hero is played with),
+ * my points → the nodes bought, and a link to the same plan in the planner.
+ */
+function miniPlan(m, h, lang) {
+  const ru = lang === 'ru';
+  const P = planBase(m);
   const total = P.tr.nodes.reduce((a, n) => a + n.cost, 0);
+  const S = h.styles;
+  const L = ru ? { dmg: 'Урон', tank: 'Выживание', sup: 'Саппорт' } : { dmg: 'Damage', tank: 'Survival', sup: 'Support' };
+  const branchesOf = (st) => STYLE_BRANCHES[st === 'dmg' ? S.dmg : st].map((x) => P.byEn[x]).filter(Boolean);
   const js = {
     order: P.order,
     c: Object.fromEntries(P.order.map((k) => [k, P.N.get(k).cost])),
-    seq: Object.fromEntries(P.branches.map((b) => [b.start, b.nodes])),
-    name: Object.fromEntries(P.branches.map((b) => [b.start, ru ? b.ru : b.en])),
-    color: Object.fromEntries(P.branches.map((b) => [b.start, b.color])),
-    tip: Object.fromEntries(P.order.map((k) => { const n = P.N.get(k); return [k, `${P.tr.types[n.type][lang].name}: ${n[lang]}`]; })),
-    presets: P.presetBranches,
+    seq: Object.fromEntries(P.rows.map((b) => [b.start, b.nodes])),
+    presets: Object.fromEntries(S.list.map((st) => [st, branchesOf(st)])),
     url: pageUrl(`${BALAGAN}/upgrades`, lang),
-    none: ru ? 'Не хватает очков даже на первый узел' : 'Not enough points for a first node',
+    spent: ru ? ['потрачено', 'из', 'осталось'] : ['spent', 'of', 'left'],
   };
-  return `<div class="bz-mini" data-total="${total}"><div class="bar"><b class="ttl">${esc(ru ? 'Странный обмен' : 'Strange Exchange')}</b><label>${esc(ru ? 'Мои очки' : 'My points')} <input type="number" class="have" min="0" max="${total}" inputmode="numeric" value="20" /></label><span class="seg" role="radiogroup" aria-label="${esc(ru ? 'Упор' : 'Focus')}">${P.presets.map(([k, l], i) => `<button type="button" role="radio" data-p="${k}" aria-checked="${i ? 'false' : 'true'}">${esc(l)}</button>`).join('')}</span><a class="open" href="${pageUrl(`${BALAGAN}/upgrades`, lang)}">${esc(ru ? 'Весь план →' : 'Full plan →')}</a></div><div class="rows" aria-live="polite"></div><script type="application/json" class="bz-mini-data">${JSON.stringify(js).replace(/</g, '\\u003c')}</script></div>`;
+  const tree = P.rows.map((b) => `<div class="tr" data-b="${esc(b.start)}" style="--c:${esc(b.color)}"><span class="nm">${esc(ru ? b.ru : b.en)}</span><span class="ln">${b.nodes.map((k) => {
+    const n = P.N.get(k);
+    return `<i class="n${n.size > 5 ? ' big' : ''}" data-k="${esc(k)}" title="${esc(`${P.tr.types[n.type][lang].name}: ${n[lang]} (${n.cost})`)}">${n.cost}</i>`;
+  }).join('')}</span><b class="cnt"></b></div>`).join('');
+  const note = styleNote(h, lang);
+  return `<div class="bz-mini" data-total="${total}">
+<div class="bz-mini-side"><b class="ttl">${esc(ru ? 'Странный обмен' : 'Strange Exchange')}</b><small class="dim">${esc(ru ? `Прокачка перед матчем под ${h.name}` : `Upgrades before the match for ${h.name}`)}</small>
+<span class="seg" role="radiogroup" aria-label="${esc(ru ? 'Как играть' : 'How to play')}">${S.list.map((st, i) => `<button type="button" role="radio" data-p="${st}" aria-checked="${i ? 'false' : 'true'}">${esc(L[st])}</button>`).join('')}</span>
+${note ? `<p class="note">${esc(note)}</p>` : ''}
+<label>${esc(ru ? 'Мои очки' : 'My points')} <input type="number" class="have" min="0" max="${total}" inputmode="numeric" value="8" /> <span class="spent"></span></label>
+<a class="open" href="${pageUrl(`${BALAGAN}/upgrades`, lang)}">${esc(ru ? 'Открыть в планировщике →' : 'Open in the planner →')}</a></div>
+<div class="bz-tree" aria-live="polite">${tree}</div>
+<script type="application/json" class="bz-mini-data">${JSON.stringify(js).replace(/</g, '\\u003c')}</script></div>`;
 }
 
-/** The mini planner: fill the preset's branches in turn while the points last; the link opens the same plan in the planner. */
-const MINI_JS = `<script>(function(){var w=document.querySelector('.bz-mini');if(!w)return;var D=JSON.parse(w.querySelector('.bz-mini-data').textContent),have=w.querySelector('.have'),rows=w.querySelector('.rows'),open=w.querySelector('.open'),p='fight';
+/** The mini planner: fill the style's branches in turn, node by node, while the points last; the link opens the same plan. */
+const MINI_JS = `<script>(function(){var w=document.querySelector('.bz-mini');if(!w)return;var D=JSON.parse(w.querySelector('.bz-mini-data').textContent),have=w.querySelector('.have'),open=w.querySelector('.open'),sp=w.querySelector('.spent'),p=Object.keys(D.presets)[0];
 try{var hv=localStorage.getItem('lp.bz.have');if(hv)have.value=hv;}catch(e){}
 function enc(on){var b=[],i;for(i=0;i<D.order.length;i+=6){var v=0,j;for(j=0;j<6;j++)if(on[D.order[i+j]])v|=1<<j;b.push('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[v]);}return b.join('').replace(/A+$/,'');}
-function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
-function draw(){var left=Math.max(0,parseInt(have.value,10)||0),on={},idx={},bs=D.presets[p],more=true,cnt={};bs.forEach(function(b){idx[b]=0;cnt[b]=0;});
-while(more){more=false;bs.forEach(function(b){var k=D.seq[b][idx[b]];if(k&&D.c[k]<=left){on[k]=1;left-=D.c[k];idx[b]++;cnt[b]++;more=true;}});}
-var used=bs.filter(function(b){return cnt[b];});
-rows.innerHTML=used.length?used.map(function(b){return '<div class="br" style="--c:'+D.color[b]+'"><span class="nm">'+esc(D.name[b])+'</span><span class="dots">'+D.seq[b].map(function(k,i){return '<i'+(i<cnt[b]?' class="on"':'')+' title="'+esc(D.tip[k])+' ('+D.c[k]+')">'+D.c[k]+'</i>';}).join('')+'</span></div>';}).join('')+(left?'<div class="left">'+left+'</div>':''):'<div class="none">'+esc(D.none)+'</div>';
+function draw(){var cap=Math.max(0,parseInt(have.value,10)||0),left=cap,on={},idx={},bs=D.presets[p],more=true;bs.forEach(function(b){idx[b]=0;});
+while(more){more=false;bs.forEach(function(b){var k=D.seq[b][idx[b]];if(k&&D.c[k]<=left){on[k]=1;left-=D.c[k];idx[b]++;more=true;}});}
+w.querySelectorAll('.tr').forEach(function(r){var b=r.getAttribute('data-b'),n=0;r.querySelectorAll('.n').forEach(function(x){var o=!!on[x.getAttribute('data-k')];x.classList.toggle('on',o);if(o)n++;});r.classList.toggle('lit',n>0);r.querySelector('.cnt').textContent=n?n+'/'+D.seq[b].length:'';});
+sp.textContent=D.spent[0]+' '+(cap-left)+' '+D.spent[1]+' '+cap+(left?', '+D.spent[2]+' '+left:'');
 var e=enc(on);open.href=D.url+(e?'?u='+e:'');}
 w.querySelectorAll('[data-p]').forEach(function(b){b.addEventListener('click',function(){p=b.getAttribute('data-p');w.querySelectorAll('[data-p]').forEach(function(x){x.setAttribute('aria-checked',x===b?'true':'false');});draw();});});
 have.addEventListener('input',function(){try{localStorage.setItem('lp.bz.have',have.value);}catch(e){}draw();});draw();})();</script>`;
@@ -617,11 +689,12 @@ export function renderBalaganUpgrades(m, lang) {
   const tr = m.data.tree;
   const N = new Map(tr.nodes.map((n) => [n.key, n]));
   const total = tr.nodes.reduce((a, n) => a + n.cost, 0);
-  // the rows as in the game: from the top of the tree down
+  // the rows as in the game (Power on top); a plan link's bits keep the old order (Fortune first)
   const branches = [...tr.branches].sort((a, b) => N.get(b.start).y - N.get(a.start).y);
+  const shown = [...branches].reverse();
   const title = ru ? 'Странный обмен — планировщик прокачки Балагана безумия' : 'Strange Exchange — Midway of Madness upgrade planner';
   const description = ru ? `Спланируй «Странный обмен» перед матчем: ${tr.nodes.length} улучшений в 8 ветках (Лавка, Ресурсы, Мощь, Скидки, Везение, Выживание, Атака, Заклинания), итоговые бонусы и ссылка на свой план.` : `Plan the Strange Exchange before a match: ${tr.nodes.length} upgrades in 8 branches, the total bonuses and a link to your plan.`;
-  const rows = branches.map((b) => `<div class="bz-branch" style="--c:${esc(b.color)}"><h3><i></i>${esc(ru ? b.ru : b.en)} <small>${esc(String(b.nodes.reduce((a, k) => a + N.get(k).cost, 0)))} ${esc(ru ? 'очк.' : 'pts')}</small></h3><div class="bz-nodes">${b.nodes.map((k) => {
+  const rows = shown.map((b) => `<div class="bz-branch" style="--c:${esc(b.color)}"><h3><i></i>${esc(ru ? b.ru : b.en)} <small>${esc(String(b.nodes.reduce((a, k) => a + N.get(k).cost, 0)))} ${esc(ru ? 'очк.' : 'pts')}</small></h3><div class="bz-nodes">${b.nodes.map((k) => {
     const n = N.get(k);
     const ty = tr.types[n.type][lang];
     return `<button type="button" class="bz-node${n.size > 5 ? ' big' : ''}" data-k="${esc(k)}" aria-pressed="false" aria-label="${esc(`${ty.name}: ${n[lang]} (${n.cost})`)}"><span class="dot">${n.cost}</span><span class="nm">${esc(ty.name)}</span></button>`;
@@ -657,7 +730,7 @@ ${tabs(lang, 'upgrades')}
 ${rows}
 <section><h2>${esc(ru ? 'Что даёт план' : 'What the plan gives')}</h2><ul class="bz-sum"><li class="empty">${esc(js.text.none)}</li></ul></section>
 </div>
-<section><h2>${esc(ru ? 'Ветки' : 'Branches')}</h2><dl class="bz-terms">${branches.map((b) => `<div><dt>${esc(ru ? b.ru : b.en)}</dt><dd>${esc([...new Set(b.nodes.map((k) => tr.types[N.get(k).type][lang].name))].join(', '))}</dd></div>`).join('')}</dl></section>
+<section><h2>${esc(ru ? 'Ветки' : 'Branches')}</h2><dl class="bz-terms">${shown.map((b) => `<div><dt>${esc(ru ? b.ru : b.en)}</dt><dd>${esc([...new Set(b.nodes.map((k) => tr.types[N.get(k).type][lang].name))].join(', '))}</dd></div>`).join('')}</dl></section>
 <p class="bz-src">${esc(t.src(m.build))}</p>
 </main>`;
   const script = `<script>window.__BZ=${JSON.stringify(js).replace(/</g, '\\u003c')};</script><script>${PLANNER_JS}</script>`;

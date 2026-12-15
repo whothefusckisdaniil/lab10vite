@@ -279,23 +279,40 @@ html:not(.bz-js) .bz-pick { display: none; }
 @media (max-width: 560px) { .bz-shop.six { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* mini Strange Exchange planner on a hero page */
-.bz-mini { margin: 0 0 18px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); display: grid; gap: 8px; }
-.bz-mini .bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
-.bz-mini .ttl { font-size: 14px; }
+/* the Strange Exchange at the top of a hero page: the controls, and the tree as in the game, small */
+.bz-mini { margin: 0 0 18px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); display: grid; grid-template-columns: minmax(0, 300px) auto; gap: 12px 22px; align-items: start; justify-content: start; }
+.bz-mini-side { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.bz-mini .ttl { font-size: 15px; }
+.bz-mini .dim { font-size: 12px; margin-top: -6px; }
+.bz-mini .note { margin: 0; font-size: 12px; line-height: 1.35; color: var(--muted); }
 .bz-mini label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .bz-mini input { width: 64px; min-height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); padding: 0 8px; font: inherit; }
-.bz-mini .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.bz-mini .seg button { min-height: 34px; padding: 0 12px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.bz-mini .spent { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bz-mini .seg { display: inline-flex; width: max-content; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.bz-mini .seg button { min-height: 34px; padding: 0 11px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .bz-mini .seg button[aria-checked="true"] { background: var(--accent); color: #090B0F; }
-.bz-mini .open { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none; }
-.bz-mini .rows { display: flex; flex-wrap: wrap; gap: 6px 18px; }
-.bz-mini .br { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
-.bz-mini .br .nm { color: var(--ink); font-weight: 600; min-width: 0; }
-.bz-mini .dots { display: inline-flex; gap: 3px; }
-.bz-mini .dots i { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 9px; font-weight: 800; color: var(--muted); border: 1.5px solid color-mix(in srgb, var(--c) 45%, transparent); }
-.bz-mini .dots i.on { background: var(--c); border-color: var(--c); color: #090B0F; }
-.bz-mini .left, .bz-mini .none { font-size: 12px; color: var(--muted); align-self: center; }
-html:not(.bz-js) .bz-mini .rows, html:not(.bz-js) .bz-mini .seg, html:not(.bz-js) .bz-mini label { display: none; }
+.bz-mini .open { font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none; }
+.bz-tree { display: grid; gap: 4px; padding: 8px 10px; border-radius: 12px; background: radial-gradient(120% 140% at 60% 0%, rgba(120, 40, 60, .22), transparent 60%), var(--surface-2); border: 1px solid var(--line); }
+.bz-tree .tr { display: grid; grid-template-columns: 88px auto 30px; align-items: center; gap: 8px; }
+.bz-tree .nm { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: right; white-space: nowrap; }
+.bz-tree .tr.lit .nm { color: var(--ink); }
+.bz-tree .ln { position: relative; display: flex; align-items: center; gap: 7px; }
+.bz-tree .ln::before { content: ""; position: absolute; left: 10px; right: 12px; top: 50%; height: 2px; margin-top: -1px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.bz-tree .n { position: relative; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 800; color: var(--muted); background: #12151c; border: 1.5px solid color-mix(in srgb, var(--c) 40%, #2a2f3a); }
+.bz-tree .n.big { width: 28px; height: 28px; font-size: 11px; }
+.bz-tree .n.on { background: radial-gradient(circle at 40% 35%, #fff6d8, var(--c) 70%); border-color: #ffe7a6; color: #090B0F; box-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent), 0 0 2px #fff; }
+.bz-tree .cnt { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  .bz-mini { grid-template-columns: minmax(0, 1fr); }
+  .bz-tree { justify-self: stretch; overflow-x: auto; }
+  .bz-tree .tr { grid-template-columns: 74px auto 26px; gap: 6px; }
+  .bz-tree .nm { font-size: 10px; letter-spacing: .03em; }
+  .bz-tree .ln { gap: 4px; }
+  .bz-tree .n { width: 20px; height: 20px; font-size: 9px; }
+  .bz-tree .n.big { width: 24px; height: 24px; font-size: 10px; }
+  .bz-tree { padding: 8px 6px; }
+}
+html:not(.bz-js) .bz-mini .seg, html:not(.bz-js) .bz-mini label { display: none; }
 .bz-chip.wr b { font-size: 14px; }
 .bz-chip.wr small { color: var(--muted); font-weight: 600; }
 .bz-chip.wr.up b { color: var(--pos); }

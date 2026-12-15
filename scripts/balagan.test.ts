@@ -7,7 +7,7 @@ import { fill, values } from './balagan/import.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { addPlayer, buildOf, idMaps, sumDays } from './balagan/stats.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { balaganSlugs, loadBalagan, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
+import { balaganSlugs, heroStyles, loadBalagan, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
 
 const data = JSON.parse(readFileSync('scripts/balagan/data.json', 'utf8'));
 const ru = JSON.parse(readFileSync('scripts/balagan/ru.json', 'utf8'));
@@ -93,6 +93,27 @@ describe('the Midway of Madness pages', () => {
     expect(html).toContain('Все предметы лавки героя (13)');
     expect(html).toContain('Pelt of the Old Wolf');
     expect(html).not.toMatch(/<span>[a-z0-9]+_[a-z0-9_]+<\/span>/);
+  });
+
+  it('show the Strange Exchange on a hero page as the game does, for the ways the hero is played', () => {
+    const html = renderBalaganHero(m, 'legion_commander', 'ru');
+    const mini = html.slice(html.indexOf('class="bz-mini"'), html.indexOf('</div>\n<script', html.indexOf('class="bz-mini"')));
+    expect((mini.match(/class="n[ "]/g) ?? []).length).toBe(64);
+    // rows top to bottom as in the game
+    const rows = [...mini.matchAll(/<span class="nm">([^<]+)<\/span>/g)].map((x) => x[1]);
+    expect(rows).toEqual(['Мощь', 'Ресурсы', 'Атака', 'Заклинания', 'Выживание', 'Лавка', 'Скидки', 'Везение']);
+    expect(mini).toContain('data-p="dmg"');
+  });
+
+  it('tell the ways a hero is played from the items its runs end with, else from its roles', () => {
+    const build = (n: number, items: Record<string, number>) => ({ builds: { a: { n, w: 0, items: Object.fromEntries(Object.entries(items).map(([k, x]) => [k, [x, 0]])), orders: {}, slots: [] } } });
+    expect(heroStyles(build(40, { item_greater_crit: 30, item_satanic: 20 }))).toMatchObject({ list: ['dmg'], dmg: 'atk', by: 'runs' });
+    expect(heroStyles(build(40, { item_guardian_greaves: 25, item_octarine_core: 30 }))).toMatchObject({ list: ['dmg', 'sup'], dmg: 'spell' });
+    expect(heroStyles(build(40, { item_assault: 15, item_crimson_guard: 10, item_pipe: 5 })).list).toEqual(['dmg', 'tank']);
+    expect(heroStyles(undefined, ['Support', 'Nuker'])).toMatchObject({ list: ['dmg', 'sup'], dmg: 'spell', by: 'roles' });
+    // a damage-only hero says so
+    const m2 = makeBalagan({ data, ru, heroes: JSON.parse(readFileSync('public/data/heroes.json', 'utf8')), ruNames: {}, stats: { heroes: {}, items: {}, days: { d: { runs: 1, heroes: { sniper: { n: 40, w: 20, ...build(40, { item_greater_crit: 30 }) } } } } } });
+    expect(renderBalaganHero(m2, 'sniper', 'ru')).toContain('На Sniper играют только в урон: выживание и саппорт на нём почти не собирают — по 40 забегам.');
   });
 
   it('render the planner, the catalogs and the guide', () => {
