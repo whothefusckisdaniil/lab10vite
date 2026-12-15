@@ -52,10 +52,13 @@ jobs:
       - name: Import the mode from the game files
         run: node scripts/balagan/import.mjs --missing | tee import.log
 
-      - name: Sample a day of runs (OpenDota)
+      - name: Sample a day of runs (OpenDota, STRATZ)
         # a failed sample keeps yesterday's statistics
         continue-on-error: true
-        run: node scripts/balagan/stats.mjs --matches 800 --souvenirs 150 --minutes 70
+        env:
+          # items and leveling of many more runs (400 requests of 100 runs; the token's day allows 15,000)
+          STRATZ_API_TOKEN: ${{ secrets.STRATZ_API_TOKEN }}
+        run: node scripts/balagan/stats.mjs --matches 800 --souvenirs 150 --stratz 400 --minutes 70
 
       - name: Anything new?
         id: diff
@@ -81,7 +84,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           msg="chore(balagan): refresh Midway of Madness data and run statistics ($(date -u +%F))"
-          git add scripts/balagan/data.json scripts/balagan/stats.json
+          git add scripts/balagan/data.json scripts/balagan/stats.json scripts/balagan/queue.json
           git commit -m "$msg"
           for attempt in 1 2 3; do
             if git push origin HEAD:main; then exit 0; fi
@@ -90,12 +93,14 @@ jobs:
             # statistics on it (only this workflow writes stats.json) and import
             # the game files again with main's own importer.
             cp scripts/balagan/stats.json "$RUNNER_TEMP/stats.json"
+            cp scripts/balagan/queue.json "$RUNNER_TEMP/queue.json" 2>/dev/null || true
             git fetch origin main
             git reset --hard origin/main
             # the days since the launch are kept from both (main's may have come from a backfill)
             node -e 'const fs=require("fs"),f="scripts/balagan/stats.json";const run=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/stats.json","utf8"));const main=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):{};const t={...(main.totals||{})};for(const[d,v]of Object.entries(run.totals||{}))if(!t[d]||(v.at||0)>=(t[d].at||0))t[d]=v;run.totals=t;fs.writeFileSync(f,JSON.stringify(run)+"\n")'
+            cp "$RUNNER_TEMP/queue.json" scripts/balagan/queue.json 2>/dev/null || true
             node scripts/balagan/import.mjs || git checkout -- scripts/balagan/data.json
-            git add scripts/balagan/data.json scripts/balagan/stats.json
+            git add scripts/balagan/data.json scripts/balagan/stats.json scripts/balagan/queue.json
             if git diff --cached --quiet; then echo "Nothing new over main."; exit 0; fi
             git commit -m "$msg"
           done

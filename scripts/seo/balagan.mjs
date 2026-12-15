@@ -111,12 +111,15 @@ export function makeBalagan({ data, ru, heroes, ruNames, stats = null }) {
   };
   const abilHero = {};
   for (const h of list) for (const a of h.abilities) abilHero[a] ??= h.key;
-  const summed = stats ? sumDays(Object.values(stats.days ?? {})) : {};
-  const itemInfo = (k) => data.items[k] ?? data.antiques[k] ?? stats?.items?.[k] ?? null;
-  for (const h of list) { h.st = heroStats(h, summed[h.key], stats?.heroes?.[h.key], itemInfo, data, text); h.styles = heroStyles(summed[h.key], h.roles); h.points = pointsOf(summed[h.key]?.bp); }
   const sums = stats?.totals ? sumTotals(stats.totals) : null;
   const totals = sums?.n ? { ...sums, shift: modeShift(sums.days) } : null;
-  return { data, list, hero, souvOf, relicOf, abilOf, abilHero, text, label, itemInfo, stats, totals, build: data.source.build };
+  // builds, items and leveling only from the days after the mode last changed (the day itself mixes both)
+  const since = totals?.shift ? totals.shift.day : '';
+  const useDays = Object.entries(stats?.days ?? {}).filter(([d]) => d > since).map(([, v]) => v);
+  const summed = stats ? sumDays(useDays) : {};
+  const itemInfo = (k) => data.items[k] ?? data.antiques[k] ?? stats?.items?.[k] ?? null;
+  for (const h of list) { h.st = heroStats(h, summed[h.key], stats?.heroes?.[h.key], itemInfo, data, text); h.styles = heroStyles(summed[h.key], h.roles); h.points = pointsOf(summed[h.key]?.bp); }
+  return { data, list, hero, souvOf, relicOf, abilOf, abilHero, text, label, itemInfo, stats, totals, sampleDays: useDays, build: data.source.build };
 }
 
 /**
@@ -298,14 +301,14 @@ function heroWr(m, h, lang) {
 
 /** Where the win rates come from: the sample's size, days and date. */
 function statsNote(m, lang) {
-  const days = Object.values(m.stats.days ?? {});
+  const days = m.sampleDays ?? Object.values(m.stats.days ?? {});
   const runs = days.reduce((a, d) => a + (d.runs ?? 0), 0);
   const date = new Date(m.stats.updated).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const T = m.totals;
   const all = T ? (lang === 'ru' ? ` Всего с запуска (${dayName(T.from, lang)}) — ${num(T.n, lang)} ${runsWord(T.n)}.` : ` ${num(T.n, lang)} runs since the launch (${dayName(T.from, lang)}).`) : '';
   return lang === 'ru'
-    ? `Доли побед героев — по всем забегам за последние сутки (OpenDota).${all} Сборки, предметы и прокачка — по выборке из ${num(runs, lang)} разобранных забегов за ${days.length} дн., обновлено ${date.replace(/\.$/, '')}. Сборка забега — способность, которая первой получила 4-е очко; сувениры Steam в данных матча не отдаёт.`
-    : `Heroes' win rates come from every run of the last day (OpenDota).${all} Builds, items and leveling come from a sample of ${num(runs, lang)} parsed runs over ${days.length} days, updated ${date}. A run's build is the ability that got its 4th point first; Steam's match data has no souvenirs.`;
+    ? `Доли побед героев — по всем забегам за последние сутки (OpenDota).${all} Сборки, предметы и прокачка — по ${runsRu(runs)} за ${days.length} дн.${m.totals?.shift ? ` после ${dayName(m.totals.shift.day, lang)}` : ''} (OpenDota и STRATZ), обновлено ${date.replace(/\.$/, '')}. Сборка забега — способность, которая первой получила 4-е очко; сувениры Steam в данных матча не отдаёт.`
+    : `Heroes' win rates come from every run of the last day (OpenDota).${all} Builds, items and leveling come from ${num(runs, lang)} runs over ${days.length} days${m.totals?.shift ? ` since ${dayName(m.totals.shift.day, lang)}` : ''} (OpenDota and STRATZ), updated ${date}. A run's build is the ability that got its 4th point first; Steam's match data has no souvenirs.`;
 }
 
 /** "BONUS ATTACK SPEED" → "Bonus attack speed"; sentence case kept. */

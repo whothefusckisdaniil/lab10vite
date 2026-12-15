@@ -251,6 +251,101 @@ async function fillTotals(totals, heroKey, { now, until, max = 40 }) {
   return got;
 }
 
+/* ------------------------------------------------------------------ */
+/* Many more runs' items and leveling, from STRATZ                       */
+/* ------------------------------------------------------------------ */
+
+/*
+ * OpenDota gives one run per call (a couple of thousand a day, free). STRATZ
+ * has the same runs, items and leveling identical, 100 to a request — but
+ * only ~30 hours after they end. So each run of this script queues the ids
+ * of a share of the last hours' runs (OpenDota's explorer is fast on recent
+ * runs, slow on old ones), and reads from STRATZ the queued hours that are
+ * old enough. The queue is scripts/balagan/queue.json, ids delta-coded.
+ */
+const STRATZ = 'https://api.stratz.com/graphql';
+const QUEUE = path.join(HERE, 'queue.json');
+/** One run in QUEUE_MOD is queued (~65,000 a day at 1.3 million runs; 400 requests twice a day read 80,000). */
+export const QUEUE_MOD = 20;
+const LAG = 30 * 3600; // STRATZ has a run ~30 hours after it
+const KEEP = DAYS * 86400; // a queued hour older than the statistics' window is dropped, read or not
+
+/** Sorted ids → "first,delta,delta…" in base 36. */
+export function encodeIds(ids) {
+  const s = [...ids].sort((a, b) => a - b);
+  return s.map((x, i) => (i ? x - s[i - 1] : x).toString(36)).join(',');
+}
+export function decodeIds(str) {
+  let x = 0;
+  return str ? str.split(',').map((d, i) => (x = i ? x + parseInt(d, 36) : parseInt(d, 36))) : [];
+}
+
+/** A STRATZ match's player in OpenDota's shape (what addPlayer reads): win, final items, ability upgrades in order. */
+export function stratzPlayer(m, p) {
+  const out = { hero_id: p.heroId, win: p.isRadiant === m.didRadiantWin ? 1 : 0 };
+  for (let i = 0; i < 6; i++) out[`item_${i}`] = p[`item${i}Id`] ?? 0;
+  for (let i = 0; i < 3; i++) out[`backpack_${i}`] = p[`backpack${i}Id`] ?? 0;
+  out.ability_upgrades_arr = [...(p.abilities ?? [])].sort((a, b) => (a.time ?? 0) - (b.time ?? 0) || (a.level ?? 0) - (b.level ?? 0)).map((a) => a.abilityId);
+  return out;
+}
+
+/** Queues the runs started since the queue's last hour (at most 36 hours back), in 6-hour parts. */
+export async function queueRuns(queue, { now, end = Math.floor((now - 3600) / 3600) * 3600, back = 36 * 3600, mod = QUEUE_MOD, until = Infinity }) {
+  // whole hours up to `end` (an hour back by default: the runs have ended)
+  let from = Math.max(queue.at ?? 0, end - back);
+  while (from < end && Date.now() < until) {
+    const to = Math.min(end, from + 6 * 3600);
+    const rows = await od(`${OD}/explorer?sql=${encodeURIComponent(`select match_id, start_time from public_matches where game_mode=${MODE} and start_time >= ${from} and start_time < ${to} and match_id % ${mod} = 0`)}`, { tries: 2 }).then((d) => d.rows).catch(() => null);
+    if (!rows) { console.warn(`queue: no answer for ${isoDay(from)} ${new Date(from * 1000).getUTCHours()}h`); break; }
+    const byHour = {};
+    for (const r of rows) (byHour[Math.floor(r.start_time / 3600) * 3600] ??= []).push(Number(r.match_id));
+    for (const [h, ids] of Object.entries(byHour)) queue.h[h] = encodeIds([...decodeIds(queue.h[h] ?? ''), ...ids]);
+    queue.at = to;
+    from = to;
+    console.log(`queue: +${rows.length} runs`);
+  }
+}
+
+/**
+ * Reads the queued hours that STRATZ has by now, newest first, 100 runs to a
+ * request, at most `budget` requests; adds each run's players to the day it
+ * was played. A run STRATZ doesn't have (an abandoned one) is let go.
+ */
+async function readStratz(queue, days, { now, until, budget, token, heroById, maps }) {
+  let asked = 0, runs = 0;
+  // the newest hours STRATZ has first (they matter most; an old hour left unread is dropped after the window)
+  for (const h of Object.keys(queue.h).map(Number).sort((a, b) => b - a)) {
+    if (h < now - KEEP) { delete queue.h[h]; continue; }
+    if (h + 3600 > now - LAG) continue;
+    if (asked >= budget || Date.now() >= until) break;
+    let ids = decodeIds(queue.h[h]);
+    while (ids.length && asked < budget && Date.now() < until) {
+      const batch = ids.slice(0, 100);
+      const q = `{ ${batch.map((id, i) => `m${i}: match(id: ${id}) { id didRadiantWin players { heroId isRadiant item0Id item1Id item2Id item3Id item4Id item5Id backpack0Id backpack1Id backpack2Id abilities { abilityId time level } } }`).join(' ')} }`;
+      let j = null;
+      for (let t = 0; t < 3 && !j; t++) {
+        asked++;
+        const r = await fetch(STRATZ, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'User-Agent': 'STRATZ_API' }, body: JSON.stringify({ query: q }) }).catch(() => null);
+        if (r?.ok) j = await r.json().catch(() => null);
+        else if (r?.status === 429) await sleep(60_000);
+        else await sleep(5_000);
+        await sleep(450); // under 150 a minute
+      }
+      if (!j?.data) { console.warn('stratz: no answer, stopping'); return { asked, runs }; }
+      const day = (days[isoDay(h)] ??= { runs: 0, heroes: {} });
+      for (const m of Object.values(j.data)) {
+        if (!m?.players?.length) continue;
+        day.runs++; day.stratz = (day.stratz ?? 0) + 1; runs++;
+        for (const p of m.players) { const hero = heroById.get(p.heroId); if (hero) addPlayer(day, stratzPlayer(m, p), hero, maps); }
+      }
+      ids = ids.slice(100);
+    }
+    if (ids.length) { queue.h[h] = encodeIds(ids); break; }
+    delete queue.h[h];
+  }
+  return { asked, runs };
+}
+
 async function main() {
   const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
   const budget = Number(arg('--matches', process.env.BALAGAN_MATCHES ?? 800));
@@ -285,6 +380,24 @@ async function main() {
   const heroes = {};
   for (const r of wr) { const h = heroById.get(Number(r.h)); if (h) heroes[h.key] = { n: Number(r.n), w: Number(r.w) }; }
   const total = wr.reduce((a, r) => [a[0] + Number(r.n), a[1] + Number(r.w)], [0, 0]);
+
+  // many more runs' items and leveling: queue the recent runs, read from STRATZ the ones it has by now
+  const queue = existsSync(QUEUE) ? JSON.parse(readFileSync(QUEUE, 'utf8')) : { at: 0, h: {} };
+  const token = process.env.STRATZ_API_TOKEN;
+  const pre = { ...prev.days };
+  if (token) {
+    // --queue-from 2026-12-03 queues the older days once, one run in 100 (there are many of them); then the last 36 hours as usual
+    // a gap left by an explorer that didn't answer is caught up the same way on the next run, older than 36 hours or not
+    const qf = arg('--queue-from', null);
+    if (qf && !queue.at) queue.at = Date.parse(`${qf}T00:00:00Z`) / 1000;
+    const old = Math.floor((now - 36 * 3600) / 3600) * 3600;
+    if (queue.at && queue.at < old) await queueRuns(queue, { now, end: old, back: Infinity, mod: Number(arg('--queue-mod', 100)), until });
+    if (!queue.at || queue.at >= old) await queueRuns(queue, { now, until });
+    const r = await readStratz(queue, pre, { now, until, budget: Number(arg('--stratz', process.env.BALAGAN_STRATZ ?? 400)), token, heroById, maps });
+    console.log(`stratz: ${r.runs} runs in ${r.asked} requests; ${Object.values(queue.h).reduce((a, s) => a + decodeIds(s).length, 0)} queued`);
+    writeFileSync(QUEUE, `${JSON.stringify(queue)}\n`);
+  } else console.warn('no STRATZ_API_TOKEN: only the OpenDota sample');
+  prev.days = pre;
 
   // a sample of finished runs from the last day, spread by match id
   const salt = Math.floor(Math.random() * 97);

@@ -5,7 +5,7 @@ import { parseKV1, parseKV3, locTokens } from './balagan/kv.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { fill, values } from './balagan/import.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { addPlayer, buildOf, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket, sumTotals, totalsTodo, TOTALS_FROM } from './balagan/stats.mjs';
+import { addPlayer, buildOf, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket, sumTotals, totalsTodo, TOTALS_FROM, encodeIds, decodeIds, stratzPlayer } from './balagan/stats.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { modeShift, partsOf, balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
 
@@ -67,6 +67,23 @@ describe('the Midway of Madness data', () => {
       expect(t.ru).toHaveLength(v.en.length);
       t.ru.forEach((b: { h?: string; t: string }, i: number) => expect(nums(`${b.h ?? ''} ${b.t}`), k).toBe(nums(`${v.en[i].h ?? ''} ${v.en[i].t}`)));
     }
+  });
+});
+
+describe('runs from STRATZ', () => {
+  it('keeps the queue small: sorted ids as base-36 deltas', () => {
+    const ids = [9141010015, 9141009960, 9141010200, 9141009960 + 36];
+    const s = encodeIds(ids);
+    expect(s.split(',').slice(1)).toEqual(['10', 'j', '55']);
+    expect(decodeIds(s)).toEqual([...ids].sort((a, b) => a - b));
+    expect(decodeIds('')).toEqual([]);
+  });
+
+  it('reads a STRATZ player as OpenDota\'s: the result, final items and leveling in time order', () => {
+    const m = { didRadiantWin: false, players: [] };
+    const p = { heroId: 104, isRadiant: true, item0Id: 50, item1Id: null, item2Id: 162, item3Id: 0, item4Id: 0, item5Id: 0, backpack0Id: 8, abilities: [{ abilityId: 7, time: 300, level: 3 }, { abilityId: 5, time: 10, level: 1 }, { abilityId: 6, time: 120, level: 2 }] };
+    expect(stratzPlayer(m, p)).toEqual({ hero_id: 104, win: 0, item_0: 50, item_1: 0, item_2: 162, item_3: 0, item_4: 0, item_5: 0, backpack_0: 8, backpack_1: 0, backpack_2: 0, ability_upgrades_arr: [5, 6, 7] });
+    expect(stratzPlayer({ didRadiantWin: true }, p).win).toBe(1);
   });
 });
 
