@@ -118,6 +118,9 @@ export function makeBalagan({ data, ru, heroes, ruNames, stats = null }) {
   const useDays = Object.entries(stats?.days ?? {}).filter(([d]) => d > since).map(([, v]) => v);
   const summed = stats ? sumDays(useDays) : {};
   const itemInfo = (k) => data.items[k] ?? data.antiques[k] ?? stats?.items?.[k] ?? null;
+  // a souvenir of the hero that names the ability, the one it was filed under first (a souvenir may name two)
+  const names = (s, a) => { const n = data.abilities[a]?.name?.toLowerCase().replace(/\s*\(.*\)$/, ''); return !!n && text(s, 'en').blocks.some((b) => `${b.h ?? ''} ${b.t}`.toLowerCase().includes(n)); };
+  for (const h of list) h.forAbility = Object.fromEntries(Object.keys(h.byAbility).map((a) => [a, [...h.byAbility[a], ...h.souvenirs.filter((s) => !h.byAbility[a].includes(s) && names(s, a))]]));
   for (const h of list) { h.st = heroStats(h, summed[h.key], stats?.heroes?.[h.key], itemInfo, data, text); h.styles = heroStyles(summed[h.key], h.roles); h.points = pointsOf(summed[h.key]?.bp); }
   return { data, list, hero, souvOf, relicOf, abilOf, abilHero, text, label, itemInfo, stats, totals, sampleDays: useDays, build: data.source.build };
 }
@@ -170,14 +173,14 @@ function heroStats(h, S, day, itemInfo, data, text) {
     const byWin = w >= 10;
     const items = B ? Object.entries(B.items).filter(([k]) => big(k)).map(([k, [nn, ww]]) => ({ k, n: nn, w: ww, pct: byWin ? ww / w : nn / n, byWin })).sort((x, y) => y.pct - x.pct || y.n - x.n) : [];
     const orders = B ? Object.entries(B.orders).filter(([o]) => o.split('>').length >= 2).map(([o, [nn, ww]]) => ({ o: o.split('>'), n: nn, w: ww })).sort((x, y) => y.n - x.n) : [];
-    const slots = (B?.slots ?? []).map((s) => Object.entries(s).sort((x, y) => y[1] - x[1])[0]?.[0] ?? null);
+    const slots = levelSlots(B?.slots ?? []);
     // more souvenirs: the next abilities' own, then the hero's that name this ability
     const next = (orders[0]?.o ?? []).filter((x) => x !== a && h.byAbility[x]?.length).map((x) => h.byAbility[x][0]);
     const name = data.abilities[a]?.name?.toLowerCase() ?? '';
     const own = [...h.souvenirs, ...h.flex].filter((s) => !Object.values(h.byAbility).flat().includes(s));
     const names = own.filter((s) => text(s, 'en').blocks.some((b) => b.t.toLowerCase().includes(name)));
     const more = [...new Set([...next, ...names, ...abil.filter((x) => x !== a).map((x) => h.byAbility[x][0]), ...own])].slice(0, 3);
-    builds[a] = { n, w, wr: n ? w / n : null, pick: total ? n / total : null, items: items.slice(0, 16), orders: orders.slice(0, 3), slots, more, takes: takesAfter(S, h.byAbility[a]) };
+    builds[a] = { n, w, wr: n ? w / n : null, pick: total ? n / total : null, items: items.slice(0, 16), orders: orders.slice(0, 3), slots, more, takes: takesAfter(S, h.byAbility[a]), style: buildStyle(B) };
   }
   // a build with no runs (or no statistics at all): the shop's own items, most expensive first
   const shop = [...h.items].sort((x, y) => (itemInfo(y)?.cost ?? 0) - (itemInfo(x)?.cost ?? 0)).map((k) => ({ k }));
@@ -221,6 +224,60 @@ export function heroStyles(S, roles = []) {
   const dmg = has('Carry') && !has('Nuker') ? 'atk' : has('Nuker') && !has('Carry') ? 'spell' : 'mix';
   const share = { atk: dmg === 'spell' ? 0.1 : 0.45, spell: dmg === 'atk' ? 0.1 : 0.45, tank: has('Durable') ? 0.3 : 0.1, sup: has('Support') ? 0.3 : 0.05 };
   return { list: ['dmg', has('Durable') && 'tank', has('Support') && 'sup'].filter(Boolean), dmg, by: 'roles', n, share };
+}
+
+/**
+ * The leveling, point by point: at each hero level the ability most runs took there, among those the game allows —
+ * an ability's r-th point needs hero level 2r − 1 (no ability twice at levels 1–2, nor three times by level 4).
+ * The most common ability per point on its own can make an order nobody can play.
+ */
+export function levelSlots(slots) {
+  const rank = {};
+  return slots.map((s, i) => {
+    const a = Object.entries(s).sort((x, y) => y[1] - x[1]).map(([k]) => k).find((k) => (rank[k] ?? 0) + 1 <= Math.ceil((i + 1) / 2)) ?? null;
+    if (a) rank[a] = (rank[a] ?? 0) + 1;
+    return a;
+  });
+}
+
+/** What a build's runs end with, by kind of item (attack, spells, survival, allies) as shares; null under STYLE_RUNS runs. */
+function buildStyle(B) {
+  if (!B || B.n < STYLE_RUNS) return null;
+  const c = { sup: 0, tank: 0, atk: 0, spell: 0 };
+  for (const [k, [x]] of Object.entries(B.items)) for (const g of Object.keys(c)) if (STYLE_ITEMS[g].has(k)) c[g] += x;
+  const all = c.atk + c.spell + c.tank + c.sup;
+  return all ? Object.fromEntries(Object.entries(c).map(([k, x]) => [k, x / all])) : null;
+}
+
+/** What a shared souvenir works on, from its English text: attack, spells, survival, allies (counts of telling words); {} for gold and the shop. */
+const SOUV_WORDS = {
+  atk: /\b(attacks?|attacking|critical|crit|lifesteal|cleave|evasion|agility|attack speed)\b/g,
+  spell: /\b(abilit(y|ies)|cast(s|ing)?|spells?|magical|mana|intelligence|debuffs?|ultimate)\b/g,
+  tank: /\b(taking damage|take damage|damage taken|receiving|max health|health regeneration|armor|barrier|block(s)?|dispel|status resistance|strength|dying)\b/g,
+  sup: /\b(all(y|ies|ied)|heal(s|ing)?)\b/g,
+};
+export function souvStyle(text) {
+  const t = text.toLowerCase();
+  return Object.fromEntries(Object.entries(SOUV_WORDS).map(([g, re]) => [g, (t.match(re) ?? []).length]).filter(([, n]) => n));
+}
+
+/**
+ * Shared souvenirs (any hero can be offered them) that suit a build: by what it works on against what the build's
+ * runs end with (their items), the hero's melee or ranged; best 3, each with the kind that matched most.
+ */
+export function sharedFor(m, h, style, skip = []) {
+  const D = m.data;
+  return h.flex
+    .filter((k) => !skip.includes(k) && D.souvenirs[k] && (D.souvenirs[k].melee == null || D.souvenirs[k].melee === h.melee))
+    .map((k) => {
+      const v = souvStyle(m.text(k, 'en').blocks.map((b) => `${b.h ?? ''} ${b.t}`).join(' '));
+      const all = Object.values(v).reduce((a, x) => a + x, 0) || 1;
+      const by = Object.entries(v).map(([g, x]) => [g, (style[g] ?? 0) * (x / all)]).sort((a, b) => b[1] - a[1]);
+      return { k, score: by.reduce((a, [, x]) => a + x, 0), kind: by[0]?.[0] ?? null };
+    })
+    .filter((x) => x.score > 0.15)
+    .sort((a, b) => b.score - a.score || a.k.localeCompare(b.k))
+    .slice(0, 3);
 }
 
 /** Fewer runs with the Strange Exchange points known than this, and the hero page does not tell them. */
@@ -639,14 +696,19 @@ export function renderBalaganHero(m, key, lang) {
     const ab = D.abilities[a];
     const B = st.builds[a];
     const rows = D.augments[a] ?? [];
-    const souv = h.byAbility[a].map((s) => `<div class="bz-souv">${souvIcon(m, s, 48)}<div><b>${esc(D.souvenirs[s].name)}</b><small class="dim">${esc(ru ? `сборка через ${ab.name}` : `build around ${ab.name}`)}</small>${blocksHtml(m.text(s, lang), lang)}</div></div>`).join('');
+    const forA = h.forAbility?.[a] ?? h.byAbility[a];
+    const souv = `<p class="dim bz-tk">${esc(ru ? `Усиливают ${ab.name} — её эта сборка качает первой.` : `They power up ${ab.name}, the ability this build maxes first.`)}</p>${forA.map((s, i) => `<div class="bz-souv">${souvIcon(m, s, 48)}<div><b>${esc(D.souvenirs[s].name)}</b><small class="dim">${esc(i ? (ru ? `тоже про ${ab.name}` : `also for ${ab.name}`) : (ru ? `сборка через ${ab.name}` : `build around ${ab.name}`))}</small>${blocksHtml(m.text(s, lang), lang)}</div></div>`).join('')}`;
+    // shared souvenirs that suit the build (by what its runs end with), not those the replays already list below
+    const KIND = ru ? { atk: 'на атаку', spell: 'на способности', tank: 'на живучесть', sup: 'на союзников' } : { atk: 'attack', spell: 'abilities', tank: 'survival', sup: 'allies' };
+    const shared = sharedFor(m, h, B.style ?? h.styles?.share ?? {}, B.takes?.list?.map((x) => x.k) ?? []);
+    const sharedHtml = shared.length ? `<p class="dim bz-tk">${esc(ru ? 'Если своих не выпало, из общих (их предлагают всем героям) подойдут:' : 'If yours don\'t come up, of the shared ones (offered to every hero) these suit it:')}</p><div class="bz-msouvs">${shared.map((x) => `<a class="bz-msouv" href="${pageUrl(`${BALAGAN}/souvenirs`, lang)}#${esc(x.k.replace(/^item_dark_carnival_relic_/, 's-'))}">${souvIcon(m, x.k, 32)}<span><b>${esc(D.souvenirs[x.k].name)}</b><small>${esc(KIND[x.kind] ?? '')}</small></span></a>`).join('')}</div>` : '';
     // what runs that took this souvenir first took after it (the replays' metadata); without enough of them, the souvenirs that suit the build
     const tk = B.takes;
     const souvLink = (s, note) => `<a class="bz-msouv" href="${pageUrl(`${BALAGAN}/souvenirs`, lang)}#${esc(s.replace(/^item_dark_carnival_relic_/, 's-'))}">${souvIcon(m, s, 32)}<span><b>${esc(D.souvenirs[s]?.name ?? s)}</b><small>${note}</small></span></a>`;
     const takes = tk ? (tk.list.length
       ? `<p class="dim bz-tk">${esc(ru ? `После ${D.souvenirs[h.byAbility[a][0]].name} чаще всего добирают эти, и с ними побеждают не реже — по ${runsRu(tk.runs)}:` : `After ${D.souvenirs[h.byAbility[a][0]].name}, runs most often add these, and win with them no less (${num(tk.runs, lang)} runs):`)}</p><div class="bz-msouvs">${tk.list.map((x) => souvLink(x.k, `${esc(ru ? 'берут' : 'taken')} <b>${esc(pct(x.pct))}</b> · <span class="${x.wr >= tk.wins / tk.runs + 0.02 ? 'up' : x.wr <= tk.wins / tk.runs - 0.02 ? 'down' : ''}">${esc(ru ? 'побед' : 'wins')} ${esc(pct(x.wr))}</span>`)).join('')}</div>`
       : `<p class="dim bz-tk">${esc(ru ? `К ${D.souvenirs[h.byAbility[a][0]].name} нет сувенира, который стоит брать: другие после него берут редко или с ними проигрывают чаще — по ${runsRu(tk.runs)}.` : `No souvenir is worth adding to ${D.souvenirs[h.byAbility[a][0]].name}: runs rarely take one after it, or lose more with it (${num(tk.runs, lang)} runs).`)}</p>`) : '';
-    const more = tk ? '' : B.more.map((s) => { const on = m.abilOf[s]; return `<a class="bz-msouv" href="${pageUrl(`${BALAGAN}/souvenirs`, lang)}#${esc(s.replace(/^item_dark_carnival_relic_/, 's-'))}">${souvIcon(m, s, 32)}<span><b>${esc(D.souvenirs[s]?.name ?? s)}</b><small>${esc(on ? D.abilities[on.ability].name : (ru ? 'сувенир героя' : 'hero souvenir'))}</small></span></a>`; }).join('');
+    const more = tk ? '' : B.more.filter((s) => !(h.forAbility?.[a] ?? []).includes(s)).map((s) => { const on = m.abilOf[s]; return `<a class="bz-msouv" href="${pageUrl(`${BALAGAN}/souvenirs`, lang)}#${esc(s.replace(/^item_dark_carnival_relic_/, 's-'))}">${souvIcon(m, s, 32)}<span><b>${esc(D.souvenirs[s]?.name ?? s)}</b><small>${esc(on ? D.abilities[on.ability].name : (ru ? 'сувенир героя' : 'hero souvenir'))}</small></span></a>`; }).join('');
     const augs = rows.length
       ? `<table class="bz-aug mini"><thead><tr><th scope="col">${esc(ru ? 'Что усиливает' : 'Bonus')}</th>${R.map((r, j) => `<th scope="col" class="r${j}">${esc(r)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(m.label(row, lang))}</td>${row.by.map((v, j) => `<td class="r${j}">${esc(augValue(row, v))}</td>`).join('')}</tr>`).join('')}</tbody></table>`
       : `<p class="dim">${esc(ru ? 'Примочек на эту способность нет.' : 'No augments for this ability.')}</p>`;
@@ -660,7 +722,7 @@ export function renderBalaganHero(m, key, lang) {
     return `<section class="bz-panel" id="b-${esc(a)}" role="tabpanel" aria-labelledby="t-${esc(a)}">
 <div class="bz-pgrid">
 <div class="bz-pcol">
-${step(++n, ru ? 'Сувенир' : 'Souvenir')}${souv}
+${step(++n, ru ? 'Сувениры под эту сборку' : 'Souvenirs for this build')}${souv}${sharedHtml}
 ${takes ? `${step(++n, ru ? 'Если выпадут — бери' : 'If they come up, take')}${takes}` : more ? `${step(++n, ru ? 'Ещё сувениры к сборке' : 'More souvenirs for the build')}<p class="dim bz-tk">${esc(ru ? 'Забегов с этим сувениром пока мало — подходят по способностям:' : 'Few runs with this souvenir yet; these suit the abilities:')}</p><div class="bz-msouvs">${more}</div>` : ''}
 ${ord || lvl ? `${step(++n, ru ? 'Прокачка способностей' : 'Skill order')}${ord}${lvl}` : ''}
 </div>

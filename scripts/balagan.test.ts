@@ -7,7 +7,7 @@ import { fill, values } from './balagan/import.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { addPlayer, buildOf, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket, sumTotals, totalsTodo, TOTALS_FROM, encodeIds, decodeIds, stratzPlayer } from './balagan/stats.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { modeShift, partsOf, balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
+import { levelSlots, souvStyle, sharedFor, modeShift, partsOf, balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
 
 const data = JSON.parse(readFileSync('scripts/balagan/data.json', 'utf8'));
 const ru = JSON.parse(readFileSync('scripts/balagan/ru.json', 'utf8'));
@@ -67,6 +67,34 @@ describe('the Midway of Madness data', () => {
       expect(t.ru).toHaveLength(v.en.length);
       t.ru.forEach((b: { h?: string; t: string }, i: number) => expect(nums(`${b.h ?? ''} ${b.t}`), k).toBe(nums(`${v.en[i].h ?? ''} ${v.en[i].t}`)));
     }
+  });
+});
+
+describe('what a hero page suggests', () => {
+  it('levels only as the game allows: an ability\'s r-th point needs hero level 2r − 1', () => {
+    // the most common ability at every point is A, which nobody can play
+    const slots = [{ A: 9, B: 1 }, { A: 8, B: 5 }, { A: 7, C: 6 }, { A: 6, B: 2 }, { A: 9 }, { A: 5, C: 4 }];
+    expect(levelSlots(slots)).toEqual(['A', 'B', 'A', 'B', 'A', 'C']);
+    const m = loadBalagan('.');
+    for (const h of m.list) for (const B of Object.values<{ slots: (string | null)[] }>(h.st.builds)) {
+      const rank: Record<string, number> = {};
+      B.slots.forEach((a, i) => { if (!a) return; rank[a] = (rank[a] ?? 0) + 1; expect(rank[a], `${h.key} point ${i + 1}`).toBeLessThanOrEqual(Math.ceil((i + 1) / 2)); });
+    }
+  });
+
+  it('tells what a shared souvenir works on, and offers those that suit the build', () => {
+    expect(souvStyle('Your attacks have a 15% chance to critically strike.')).toEqual({ atk: 1 });
+    expect(souvStyle('After an ability is cast, it has a 25% chance to be refreshed.')).toEqual({ spell: 2 });
+    expect(souvStyle('The first 2 shop re-rolls each stage are free.')).toEqual({});
+    const m = loadBalagan('.');
+    const largo = m.hero.get('largo');
+    // Stomping Metronome names Frogstomp too, not only Amphibian Rhapsody
+    expect(largo.forAbility.largo_frogstomp ?? Object.values(largo.forAbility).find((x: string[]) => x.includes('item_dark_carnival_relic_frogling_flippers'))).toContain('item_dark_carnival_relic_stomping_metronome');
+    const atk = sharedFor(m, m.hero.get('sniper'), { atk: 1 });
+    expect(atk.length).toBe(3);
+    for (const x of atk) expect(x.kind).toBe('atk');
+    // a melee-only souvenir is not offered to a ranged hero
+    expect(sharedFor(m, m.hero.get('sniper'), { atk: 0.5, spell: 0.5 }).map((x: { k: string }) => x.k)).not.toContain('item_dark_carnival_relic_admirals_cutlass');
   });
 });
 
