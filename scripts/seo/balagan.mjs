@@ -162,7 +162,7 @@ function shiftText(m, lang) {
  * souvenirs that name the ability). Without statistics: the game's shop.
  */
 /** Items whose main effect is the same: a build takes one of each group (the most popular), never two. */
-export const ONE_OF = [['item_vladmir', 'item_satanic', 'item_mask_of_madness', 'item_lifesteal']];
+export const ONE_OF = [['item_vladmir', 'item_ristuls_devotion', 'item_satanic', 'item_mask_of_madness', 'item_lifesteal']]; // attack lifesteal; Ristul's Devotion is the mode's Vladmir upgrade
 export function oneOfEach(items) {
   const taken = new Set();
   return items.filter(({ k }) => {
