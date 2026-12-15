@@ -23,9 +23,12 @@ on:
 permissions:
   contents: read
 
-# Same group as the dataset refresh: never two pushes at the same time.
+# Its own queue: a run takes over an hour, and in the dataset refresh's queue
+# it held the meta and the builds back (a waiting run there is dropped when the
+# next one comes). It only commits scripts/balagan/, and its push pulls first
+# when main has moved, as the meta's does.
 concurrency:
-  group: dota-dataset-update
+  group: balagan-update
   cancel-in-progress: false
 
 jobs:

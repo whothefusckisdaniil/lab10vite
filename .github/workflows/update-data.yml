@@ -162,7 +162,12 @@ jobs:
             exit 1
           fi
           git commit -m "chore(data): refresh Dota dataset ($(date -u +%F))"
-          git push origin HEAD:main
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            git pull --rebase origin main
+          done
+          echo "::error::Could not push after 3 attempts."
+          exit 1
 
       - name: Report semantic no-op
         if: steps.fingerprint.outputs.semantically_changed == 'false'
@@ -179,4 +184,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git commit -m "chore(data): add hero portraits ($(date -u +%F))"
-          git push origin HEAD:main
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            git pull --rebase origin main
+          done
+          echo "::error::Could not push after 3 attempts."
+          exit 1
