@@ -5,9 +5,9 @@ import { parseKV1, parseKV3, locTokens } from './balagan/kv.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { fill, values } from './balagan/import.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { addPlayer, buildOf, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket } from './balagan/stats.mjs';
+import { addPlayer, buildOf, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket, sumTotals, totalsTodo, TOTALS_FROM } from './balagan/stats.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { partsOf, balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
+import { modeShift, partsOf, balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
 
 const data = JSON.parse(readFileSync('scripts/balagan/data.json', 'utf8'));
 const ru = JSON.parse(readFileSync('scripts/balagan/ru.json', 'utf8'));
@@ -67,6 +67,38 @@ describe('the Midway of Madness data', () => {
       expect(t.ru).toHaveLength(v.en.length);
       t.ru.forEach((b: { h?: string; t: string }, i: number) => expect(nums(`${b.h ?? ''} ${b.t}`), k).toBe(nums(`${v.en[i].h ?? ''} ${v.en[i].t}`)));
     }
+  });
+});
+
+describe('runs since the launch', () => {
+  it('fetches every complete day once, and again when it was read too soon after its end', () => {
+    const day = (d: string) => Date.parse(`${d}T00:00:00Z`) / 1000;
+    const now = day('2026-12-04') + 3600; // Dec 4, 01:00 UTC: Dec 1–3 are complete
+    expect(TOTALS_FROM).toBe('2026-12-01');
+    expect(totalsTodo({}, now)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
+    const done = { n: 0, w: 0, heroes: {}, at: day('2026-12-03') + 86400 * 2 };
+    const early = { n: 4, w: 2, heroes: {}, at: day('2026-12-04') + 600 }; // Dec 3 read 10 minutes after it ended
+    expect(totalsTodo({ '2026-12-01': done, '2026-12-02': done, '2026-12-03': early }, now)).toEqual(['2026-12-03']);
+  });
+
+  it('sums the heroes over the days and counts a run once (4 heroes in it)', () => {
+    const T = sumTotals({
+      '2026-12-02': { n: 0, w: 0, heroes: {} },
+      '2026-12-03': { n: 8, w: 4, heroes: { axe: [2, 1], lina: [6, 3] } },
+      '2026-12-04': { n: 4, w: 0, heroes: { axe: [4, 0] } },
+    });
+    expect(T).toMatchObject({ n: 3, from: '2026-12-03', to: '2026-12-04', heroes: { axe: [6, 1], lina: [6, 3] } });
+    expect(T.w).toBeCloseTo(4 / 12);
+    expect(T.days).toEqual([{ d: '2026-12-03', n: 2, w: 0.5 }, { d: '2026-12-04', n: 1, w: 0 }]);
+  });
+
+  it('finds the day the mode got harder, and nothing in noise', () => {
+    const days = ['03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map((d, i) => ({ d: `2026-12-${d}`, n: 100, w: i < 6 ? 0.56 : i === 6 ? 0.45 : 0.33 }));
+    const S = modeShift(days);
+    expect(S?.day).toBe('2026-12-09');
+    expect(S?.before).toBeCloseTo(0.56);
+    expect(S?.after).toBeCloseTo(0.33);
+    expect(modeShift(days.map((x, i) => ({ ...x, w: 0.4 + (i % 2) * 0.03 })))).toBeNull();
   });
 });
 

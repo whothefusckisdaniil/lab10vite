@@ -92,7 +92,8 @@ jobs:
             cp scripts/balagan/stats.json "$RUNNER_TEMP/stats.json"
             git fetch origin main
             git reset --hard origin/main
-            cp "$RUNNER_TEMP/stats.json" scripts/balagan/stats.json
+            # the days since the launch are kept from both (main's may have come from a backfill)
+            node -e 'const fs=require("fs"),f="scripts/balagan/stats.json";const run=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/stats.json","utf8"));const main=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):{};const t={...(main.totals||{})};for(const[d,v]of Object.entries(run.totals||{}))if(!t[d]||(v.at||0)>=(t[d].at||0))t[d]=v;run.totals=t;fs.writeFileSync(f,JSON.stringify(run)+"\n")'
             node scripts/balagan/import.mjs || git checkout -- scripts/balagan/data.json
             git add scripts/balagan/data.json scripts/balagan/stats.json
             if git diff --cached --quiet; then echo "Nothing new over main."; exit 0; fi

@@ -175,6 +175,82 @@ export function sumDays(days) {
   return out;
 }
 
+/* ------------------------------------------------------------------ */
+/* Every run since the mode's launch: per UTC day, per hero              */
+/* ------------------------------------------------------------------ */
+
+/** The first day asked for; the days before the mode's launch come back empty and are kept so. */
+export const TOTALS_FROM = '2026-12-01';
+const DAY = 86400;
+const isoDay = (t) => new Date(t * 1000).toISOString().slice(0, 10);
+
+/** The complete UTC days still to fetch: never fetched, or fetched within 6 hours of their end (OpenDota was still adding runs). */
+export function totalsTodo(totals, now) {
+  const out = [];
+  for (let a = Date.parse(`${TOTALS_FROM}T00:00:00Z`) / 1000; a + DAY <= now; a += DAY) {
+    const t = totals[isoDay(a)];
+    if (!t || (t.at ?? 0) < a + DAY + 6 * 3600) out.push(isoDay(a));
+  }
+  return out;
+}
+
+/** Adds up a hero's [runs, wins] over the days → { n, w, heroes: { key: [n, w] }, from, to, days: [{ d, n, w }] }; runs are the hero rows ÷ 4. */
+export function sumTotals(totals) {
+  const days = Object.keys(totals ?? {}).sort().filter((d) => totals[d].n > 0);
+  const heroes = {};
+  let rows = 0, wins = 0;
+  const list = days.map((d) => {
+    const T = totals[d];
+    for (const [k, [n, w]] of Object.entries(T.heroes)) { const y = (heroes[k] ??= [0, 0]); y[0] += n; y[1] += w; }
+    rows += T.n; wins += T.w;
+    return { d, n: Math.round(T.n / 4), w: T.n ? T.w / T.n : 0 };
+  });
+  return { n: Math.round(rows / 4), w: rows ? wins / rows : 0, heroes, from: days[0] ?? null, to: days.at(-1) ?? null, days: list };
+}
+
+/**
+ * One UTC day's runs by hero from the SQL explorer. It gives up on a query
+ * after ~15 s, and the older days are slower: a whole day, else in 6-hour,
+ * then 2-hour parts; each part tried 3 times. null when it still fails.
+ */
+async function dayTotals(date, heroKey) {
+  const a = Date.parse(`${date}T00:00:00Z`) / 1000;
+  const part = async (from, to) => {
+    for (let i = 0; i < 3; i++) {
+      const d = await od(`${OD}/explorer?sql=${encodeURIComponent(`select h, count(*) n, sum(case when radiant_win then 1 else 0 end) w from public_matches, unnest(radiant_team) h where game_mode=${MODE} and start_time >= ${from} and start_time < ${to} group by h`)}`, { tries: 2 }).catch(() => null);
+      if (d?.rows) return d.rows;
+      await sleep(4_000);
+    }
+    throw new Error(`explorer gave up on ${date}`);
+  };
+  for (const step of [DAY, 6 * 3600, 2 * 3600]) {
+    try {
+      const rows = [];
+      for (let t = a; t < a + DAY; t += step) rows.push(...await part(t, t + step));
+      const out = { n: 0, w: 0, heroes: {}, at: Math.floor(Date.now() / 1000) };
+      for (const r of rows) {
+        const n = Number(r.n), w = Number(r.w);
+        out.n += n; out.w += w;
+        const k = heroKey(Number(r.h));
+        if (k) { const y = (out.heroes[k] ??= [0, 0]); y[0] += n; y[1] += w; }
+      }
+      return out;
+    } catch { /* smaller parts */ }
+  }
+  return null;
+}
+
+/** Fetches the missing days (at most `max`, oldest first, until `until`) into totals; returns how many came. */
+async function fillTotals(totals, heroKey, { now, until, max = 40 }) {
+  let got = 0;
+  for (const d of totalsTodo(totals, now).slice(0, max)) {
+    if (Date.now() > until) break;
+    const t = await dayTotals(d, heroKey);
+    if (t) { totals[d] = t; got++; console.log(`totals ${d}: ${Math.round(t.n / 4)} runs, ${t.n ? Math.round((t.w / t.n) * 1000) / 10 : 0}% won`); } else console.warn(`totals ${d}: no answer`);
+  }
+  return got;
+}
+
 async function main() {
   const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
   const budget = Number(arg('--matches', process.env.BALAGAN_MATCHES ?? 800));
@@ -192,6 +268,17 @@ async function main() {
 
   const prev = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : { days: {} };
   const now = Math.floor(Date.now() / 1000);
+
+  // every run since the launch, day by day (kept for good; the days still missing are fetched, 15 minutes at most)
+  const totals = { ...(prev.totals ?? {}) };
+  const heroKey = (id) => heroById.get(id)?.key ?? null;
+  await fillTotals(totals, heroKey, { now, until: Math.min(until, Date.now() + Number(arg('--totals-minutes', 15)) * 60_000) });
+  if (process.argv.includes('--totals-only')) {
+    writeFileSync(OUT, `${JSON.stringify({ ...prev, totals })}\n`);
+    const T = sumTotals(totals);
+    console.log(`balagan totals: ${T.n} runs from ${T.from} to ${T.to}; ${totalsTodo(totals, now).length} days still missing`);
+    return;
+  }
 
   // every run of the last day: the heroes' win rates
   const wr = await sql(`select h, count(*) n, sum(case when radiant_win then 1 else 0 end) w from public_matches, unnest(radiant_team) h where game_mode=${MODE} and start_time > ${now - 86400} group by h`);
@@ -246,7 +333,7 @@ async function main() {
   const seen = new Set(Object.values(days).flatMap((d) => Object.values(d.heroes).flatMap((h) => Object.values(h.builds).flatMap((b) => Object.keys(b.items)))));
   const items = {};
   for (const k of [...seen].sort()) { const x = odItems[k.replace(/^item_/, '')]; if (x?.dname) items[k] = { name: x.dname, cost: x.cost ?? 0, icon: x.img ? `items/${x.img.split('/').pop().split('?')[0]}` : null }; }
-  const out = { updated: new Date().toISOString(), runsDay: Math.round(total[0] / 4), winPct: total[0] ? total[1] / total[0] : 0, heroes, items, days };
+  const out = { updated: new Date().toISOString(), runsDay: Math.round(total[0] / 4), winPct: total[0] ? total[1] / total[0] : 0, heroes, items, days, totals };
   writeFileSync(OUT, `${JSON.stringify(out)}\n`);
   console.log(`balagan stats: ${ok} runs sampled today (${souv} with souvenirs), ${Object.values(days).reduce((a, d) => a + d.runs, 0)} in ${Object.keys(days).length} days; ${Math.round(total[0] / 4)} runs in the last day`);
 }

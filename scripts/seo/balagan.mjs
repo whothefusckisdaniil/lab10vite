@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { absUrl, esc, frame, pageUrl, SITE } from './render.mjs';
 import { heroSlug, parseRuNames } from './heroes.mjs';
-import { sumDays } from '../balagan/stats.mjs';
+import { sumDays, sumTotals } from '../balagan/stats.mjs';
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react';
 const CSS_HREF = (() => { try { return `/pages/balagan.css?v=${createHash('sha256').update(readFileSync(new URL('../../public/pages/balagan.css', import.meta.url))).digest('hex').slice(0, 10)}`; } catch { return '/pages/balagan.css'; } })();
@@ -114,7 +114,38 @@ export function makeBalagan({ data, ru, heroes, ruNames, stats = null }) {
   const summed = stats ? sumDays(Object.values(stats.days ?? {})) : {};
   const itemInfo = (k) => data.items[k] ?? data.antiques[k] ?? stats?.items?.[k] ?? null;
   for (const h of list) { h.st = heroStats(h, summed[h.key], stats?.heroes?.[h.key], itemInfo, data, text); h.styles = heroStyles(summed[h.key], h.roles); h.points = pointsOf(summed[h.key]?.bp); }
-  return { data, list, hero, souvOf, relicOf, abilOf, abilHero, text, label, itemInfo, stats, build: data.source.build };
+  const sums = stats?.totals ? sumTotals(stats.totals) : null;
+  const totals = sums?.n ? { ...sums, shift: modeShift(sums.days) } : null;
+  return { data, list, hero, souvOf, relicOf, abilOf, abilHero, text, label, itemInfo, stats, totals, build: data.source.build };
+}
+
+/**
+ * The day the mode's win rate moved most (an update that made it harder or easier): the runs-weighted share of wins
+ * on the days before it against the days after it (the day itself mixes both). null under 8 points or with too few days.
+ */
+export function modeShift(days) {
+  const avg = (xs) => { const n = xs.reduce((a, x) => a + x.n, 0); return n ? xs.reduce((a, x) => a + x.w * x.n, 0) / n : 0; };
+  let best = null;
+  for (let k = 2; k < days.length - 1; k++) {
+    const before = avg(days.slice(Math.max(0, k - 3), k)), after = avg(days.slice(k + 1, k + 4));
+    if (!best || Math.abs(after - before) > Math.abs(best.after - best.before)) best = { k, before, after };
+  }
+  if (!best || Math.abs(best.after - best.before) < 0.08) return null;
+  return { day: days[best.k].d, before: avg(days.slice(0, best.k)), after: avg(days.slice(best.k + 1)) };
+}
+
+/** "2026-12-03" → "3 декабря" / "December 3". */
+const dayName = (d, lang) => new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-US', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+/** 15 213 004 → "15,2 млн" / "15.2M". */
+const big = (n, lang) => (n >= 1e6 ? (lang === 'ru' ? `${(n / 1e6).toFixed(1).replace('.', ',')} млн` : `${(n / 1e6).toFixed(1)}M`) : num(n, lang));
+/** The win rate's change, said once: "9 декабря режим стал сложнее: до этого побеждали в 55% забегов, после — в 33%." */
+function shiftText(m, lang) {
+  const S = m.totals?.shift;
+  if (!S) return '';
+  const harder = S.after < S.before, ru = lang === 'ru', p = (x) => `${Math.round(x * 100)}%`;
+  return ru
+    ? `${dayName(S.day, lang)} режим стал ${harder ? 'сложнее' : 'проще'}: до этого побеждали в ${p(S.before)} забегов, после — в ${p(S.after)}. Поэтому доли побед здесь — за последние сутки, а не за всё время.`
+    : `On ${dayName(S.day, lang)} the mode got ${harder ? 'harder' : 'easier'}: runs were won ${p(S.before)} of the time before, ${p(S.after)} after. That is why the win rates here are of the last day, not of all time.`;
 }
 
 /**
@@ -256,10 +287,13 @@ const CARD_ICON = {
 /** The hero's share of won runs over the last day, against the mode's. */
 function heroWr(m, h, lang) {
   const d = m.stats?.heroes?.[h.key];
-  if (!d || d.n < 1000) return '';
+  const T = m.totals?.heroes?.[h.key];
+  // every run with the hero since the launch, beside the last day's win rate
+  const all = T ? `<span class="bz-chip runs" title="${esc(lang === 'ru' ? `с ${dayName(m.totals.from, lang)} по ${dayName(m.totals.to, lang)}, побед за это время ${Math.round((T[1] / T[0]) * 100)}%` : `${dayName(m.totals.from, lang)} to ${dayName(m.totals.to, lang)}, ${Math.round((T[1] / T[0]) * 100)}% won over that time`)}"><b>${esc(num(T[0], lang))}</b> ${esc(lang === 'ru' ? `${runsWord(T[0])} с запуска` : 'runs since launch')}</span>` : '';
+  if (!d || d.n < 1000) return all;
   const wr = d.w / d.n, avg = m.stats.winPct;
   const cls = wr >= avg + 0.02 ? ' up' : wr <= avg - 0.02 ? ' down' : '';
-  return `<span class="bz-chip wr${cls}" title="${esc(lang === 'ru' ? `${num(d.n, lang)} забегов за сутки` : `${num(d.n, lang)} runs in the last day`)}">${esc(lang === 'ru' ? 'Побед' : 'Wins')} <b>${Math.round(wr * 100)}%</b> <small>${esc(lang === 'ru' ? `в среднем ${Math.round(avg * 100)}%` : `avg ${Math.round(avg * 100)}%`)}</small></span>`;
+  return `<span class="bz-chip wr${cls}" title="${esc(lang === 'ru' ? `за последние сутки, ${num(d.n, lang)} ${runsWord(d.n)}` : `over the last day, ${num(d.n, lang)} runs`)}">${esc(lang === 'ru' ? 'Побед за сутки' : 'Wins, last day')} <b>${Math.round(wr * 100)}%</b> <small>${esc(lang === 'ru' ? `в среднем ${Math.round(avg * 100)}%` : `avg ${Math.round(avg * 100)}%`)}</small></span>${all}`;
 }
 
 /** Where the win rates come from: the sample's size, days and date. */
@@ -267,9 +301,11 @@ function statsNote(m, lang) {
   const days = Object.values(m.stats.days ?? {});
   const runs = days.reduce((a, d) => a + (d.runs ?? 0), 0);
   const date = new Date(m.stats.updated).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const T = m.totals;
+  const all = T ? (lang === 'ru' ? ` Всего с запуска (${dayName(T.from, lang)}) — ${num(T.n, lang)} ${runsWord(T.n)}.` : ` ${num(T.n, lang)} runs since the launch (${dayName(T.from, lang)}).`) : '';
   return lang === 'ru'
-    ? `Доли побед, предметы и прокачка — по ${num(runs, lang)} забегам за ${days.length} дн. (выборка матчей OpenDota), обновлено ${date}. Сборка забега — способность, которая первой получила 4-е очко; сувениры Steam в данных матча не отдаёт.`
-    : `Win rates, items and leveling come from ${num(runs, lang)} runs over ${days.length} days (a sample of OpenDota matches), updated ${date}. A run's build is the ability that got its 4th point first; Steam's match data has no souvenirs.`;
+    ? `Доли побед героев — по всем забегам за последние сутки (OpenDota).${all} Сборки, предметы и прокачка — по выборке из ${num(runs, lang)} разобранных забегов за ${days.length} дн., обновлено ${date.replace(/\.$/, '')}. Сборка забега — способность, которая первой получила 4-е очко; сувениры Steam в данных матча не отдаёт.`
+    : `Heroes' win rates come from every run of the last day (OpenDota).${all} Builds, items and leveling come from a sample of ${num(runs, lang)} parsed runs over ${days.length} days, updated ${date}. A run's build is the ability that got its 4th point first; Steam's match data has no souvenirs.`;
 }
 
 /** "BONUS ATTACK SPEED" → "Bonus attack speed"; sentence case kept. */
@@ -324,7 +360,8 @@ const heroHref = (h, lang) => pageUrl(`${BALAGAN}/${h.slug}`, lang);
 /** «1 забегу», «3 забегам», «25 забегам» — after «по». */
 const runsRu = (n) => `${Number(n).toLocaleString('ru-RU')} ${n % 10 === 1 && n % 100 !== 11 ? 'забегу' : 'забегам'}`;
 /** «1 забег», «3 забега», «25 забегов». */
-const runsN = (n) => { const a = n % 10, b = n % 100; return `${Number(n).toLocaleString('ru-RU')} ${a === 1 && b !== 11 ? 'забег' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'забега' : 'забегов'}`; };
+const runsWord = (n) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'забег' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'забега' : 'забегов'; };
+const runsN = (n) => `${Number(n).toLocaleString('ru-RU')} ${runsWord(n)}`;
 const num = (n, lang) => Number(n).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US');
 
 function blocksHtml(t, lang) {
@@ -485,7 +522,7 @@ export function renderBalaganHub(m, lang) {
     [Object.keys(m.data.souvenirs).length, ru ? 'сувениров' : 'souvenirs'],
     [Object.keys(m.data.antiques).length, ru ? 'реликвий' : 'antiques'],
     [m.data.tree.nodes.length, ru ? 'улучшений' : 'upgrades'],
-    [m.data.rounds.length, ru ? 'раундов' : 'rounds'],
+    m.totals ? [big(m.totals.n, lang), ru ? `забегов с ${dayName(m.totals.from, lang)}` : `runs since ${dayName(m.totals.from, lang)}`] : [m.data.rounds.length, ru ? 'раундов' : 'rounds'],
   ];
   const cards = [
     ['upgrades', ru ? 'Планировщик «Странного обмена»' : 'Strange Exchange planner', ru ? 'Распредели очки по 8 веткам до матча и поделись ссылкой' : 'Spend your points across the 8 branches and share the link'],
@@ -512,7 +549,7 @@ export function renderBalaganHub(m, lang) {
   // the five heroes that win most right now (enough runs only)
   const best = m.list.map((h) => [h, rate(h)]).filter(([, r]) => r).sort((a, b) => b[1].wr - a[1].wr).slice(0, 5);
   const collage = (best.length >= 3 ? best.map(([h]) => h) : free).slice(0, 3);
-  const bestHtml = best.length >= 3 ? `<section class="bz-best"><h2>${esc(ru ? 'Чаще всех побеждают сейчас' : 'Winning most right now')}</h2><p class="dim">${esc(ru ? `Доля выигранных забегов за сутки; в среднем по режиму — ${Math.round(m.stats.winPct * 100)}%.` : `Share of runs won over the last day; the mode's average is ${Math.round(m.stats.winPct * 100)}%.`)}</p><ol class="bz-podium">${best.map(([h, r], i) => `<li><a href="${heroHref(h, lang)}"><b class="pl">${i + 1}</b><img src="/heroes/${esc(h.key)}.webp" alt="" width="256" height="144" loading="lazy" decoding="async" /><span class="nm">${esc(heroName(h, lang))}</span><span class="wr">${Math.round(r.wr * 100)}%<small>${esc(ru ? runsN(r.n) : `${num(r.n, lang)} runs`)}</small></span></a></li>`).join('')}</ol></section>` : '';
+  const bestHtml = best.length >= 3 ? `<section class="bz-best"><h2>${esc(ru ? 'Чаще всех побеждают сейчас' : 'Winning most right now')}</h2><p class="dim">${esc(ru ? `Доля выигранных забегов за последние сутки (${num(m.stats.runsDay, lang)} ${runsWord(m.stats.runsDay)}); в среднем по режиму — ${Math.round(m.stats.winPct * 100)}%.` : `Share of runs won over the last day (${num(m.stats.runsDay, lang)} runs); the mode's average is ${Math.round(m.stats.winPct * 100)}%.`)}${shiftText(m, lang) ? ` ${esc(shiftText(m, lang))}` : ''}</p><ol class="bz-podium">${best.map(([h, r], i) => `<li><a href="${heroHref(h, lang)}"><b class="pl">${i + 1}</b><img src="/heroes/${esc(h.key)}.webp" alt="" width="256" height="144" loading="lazy" decoding="async" /><span class="nm">${esc(heroName(h, lang))}</span><span class="wr">${Math.round(r.wr * 100)}%<small>${esc(ru ? runsN(r.n) : `${num(r.n, lang)} runs`)}</small></span></a></li>`).join('')}</ol></section>` : '';
   const chips = [['', ru ? 'Все' : 'All'], ['free', ru ? 'Бесплатные' : 'Free'], ['melee', ru ? 'Ближние' : 'Melee'], ['ranged', ru ? 'Дальние' : 'Ranged']];
   const body = `<main class="wrap wide">
 <div class="hero bz-banner bz-banner-hub">
