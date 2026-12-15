@@ -3017,7 +3017,7 @@
   "legion_commander_gladiators_unite": {
    "name": "Gladiators, Unite!",
    "base": "legion_commander_gladiators_unite",
-   "icon": null
+   "icon": "abilities/legion_commander_duel.png"
   },
   "hoodwink_acorn_shot": {
    "name": "Acorn Shot",
@@ -3067,7 +3067,7 @@
   "muerta_spectral_blast": {
    "name": "Spectral Blast",
    "base": "muerta_spectral_blast",
-   "icon": null
+   "icon": "abilities/muerta_pierce_the_veil.png"
   },
   "muerta_pierce_the_veil": {
    "name": "Pierce the Veil",
@@ -3147,7 +3147,7 @@
   "venomancer_snakekiss": {
    "name": "Snakekiss",
    "base": "venomancer_snakekiss",
-   "icon": null
+   "icon": "abilities/venomancer_poison_sting.png"
   },
   "venomancer_plague_ward": {
    "name": "Plague Ward",
@@ -3622,7 +3622,7 @@
   "arc_warden_summon_runes_dc": {
    "name": "Runic Infusion",
    "base": "arc_warden_summon_runes",
-   "icon": null
+   "icon": "items/bottle.png"
   },
   "arc_warden_tempest_double_dc": {
    "name": "Tempest Double",
@@ -6263,7 +6263,7 @@
     }
    ],
    "src": "3b41f98ff1be",
-   "icon": null
+   "icon": "abilities/bex_shriek.png"
   },
   "item_dark_carnival_relic_engorgers_orb": {
    "name": "Engorger's Orb",
@@ -6690,7 +6690,7 @@
     }
    ],
    "src": "89bcafcf0121",
-   "icon": null
+   "icon": "items/radiance.png"
   },
   "item_dc_apex": {
    "name": "Apex",
@@ -7301,7 +7301,7 @@
     }
    ],
    "src": "0bb50fee4a9b",
-   "icon": null
+   "icon": "items/dagon_5.png"
   }
  },
  "items": {

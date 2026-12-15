@@ -189,19 +189,8 @@ html:not(.bz-js) .bz-pick { display: none; }
 .bz-shop { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 .bz-relics { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
 .bz-relic { border-radius: 14px; border: 1px solid var(--line); background: var(--surface); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-.bz-relic header { display: flex; gap: 10px; align-items: center; }
-.bz-relic header b { display: block; font-size: 15px; line-height: 1.25; }
-.bz-relic header small { display: block; font-size: 12px; }
-.bz-relic .bz-stats, .bz-relic .bz-recipe { margin: 0; }
-.bz-relic details summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
-.bz-relic details[open] summary { color: var(--ink); }
-.bz-relic details .bz-text { font-size: 13px; }
 @media (max-width: 560px) { .bz-panel { padding: 12px; } .bz-shop { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bz-buy b { font-size: 13px; } .bz-ptitle { font-size: 18px; } }
 .bz-relics { align-items: start; }
-.bz-relic details summary { list-style: none; gap: 6px; }
-.bz-relic details summary::-webkit-details-marker { display: none; }
-.bz-relic details summary::before { content: '▸'; font-size: 11px; transition: transform .12s; }
-.bz-relic details[open] summary::before { transform: rotate(90deg); }
 @media (max-width: 560px) {
   .bz-aug.mini thead tr, .bz-aug.mini tbody tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .bz-aug.mini thead th:first-child { display: none; }
@@ -458,9 +447,6 @@ html.ny main h2::before { background: linear-gradient(135deg, #F6F9FF, var(--ice
 .bz-tree { justify-self: center; padding: 10px 14px; }
 .bz-tree .ln { gap: 10px; }
 @media (max-width: 720px) { .bz-mini { grid-template-columns: minmax(0, 1fr); } .bz-tree { justify-self: stretch; padding: 8px 6px; } .bz-tree .ln { gap: 4px; } }
-/* antiques: columns, so a tall recipe leaves no hole */
-.bz-relics { display: block; columns: 3 290px; column-gap: 10px; }
-.bz-relic { break-inside: avoid; margin-bottom: 10px; }
 /* "show more": a button, not a bare link */
 details.bz-more summary { list-style: none; display: inline-flex; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; }
 details.bz-more summary::-webkit-details-marker { display: none; }
@@ -478,3 +464,63 @@ html.ny .bz-plan-bar { top: calc(var(--head-h, 60px) + 68px); }
 .bz-item, .bz-relic { transition: border-color .12s ease; }
 .bz-item:hover, .bz-relic:hover { border-color: #3a4558; }
 .bz-item, .bz-relic { background: linear-gradient(170deg, rgba(192, 75, 255, .05), transparent 40%), var(--surface); }
+
+/* icons fill their frame */
+.ic { position: relative; }
+.ic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ic.item.s48 { width: 66px; height: 48px; border-radius: 10px; }
+
+/* a hero's antiques: cards of one size, a click opens one the whole row wide */
+.bz-relics { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: stretch; grid-auto-flow: row dense; }
+.bz-relic { display: block; padding: 0; gap: 0; margin: 0; border-radius: 16px; overflow: hidden; }
+.bz-relic > summary { list-style: none; display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 212px; padding: 14px 16px; cursor: pointer; }
+.bz-relic > summary::-webkit-details-marker { display: none; }
+.bz-relic > summary::before { content: none; }
+.bz-relic .hd { display: flex; align-items: center; gap: 12px; }
+.bz-relic .hd .nm { flex: 1; min-width: 0; }
+.bz-relic .hd b { display: block; font-size: 17px; line-height: 1.25; color: var(--ink); }
+.bz-relic .hd small { display: block; font-size: 14px; margin-top: 2px; }
+.bz-relic .chev { flex: none; width: 9px; height: 9px; margin-right: 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-3px); transition: transform .15s; }
+.bz-relic[open] .chev { transform: rotate(225deg) translate(-3px, 0); border-color: var(--accent); }
+.bz-relic span.bz-stats { display: flex; flex-direction: column; gap: 3px; margin: 0; font-size: 15px; line-height: 1.4; color: var(--pos); }
+.bz-relic .more { margin-top: auto; font-size: 13px; font-weight: 700; color: var(--accent); }
+.bz-relic[open] .more { display: none; }
+.bz-relic:hover { border-color: #3a4558; }
+.bz-relic[open] { grid-column: 1 / -1; border-color: rgba(255, 180, 58, .45); box-shadow: 0 0 0 1px rgba(255, 180, 58, .15), 0 18px 40px -28px rgba(255, 180, 58, .5); }
+.bz-relic[open] > summary { min-height: 0; height: auto; }
+.bz-relic-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 28px; padding: 4px 16px 18px; border-top: 1px solid var(--line); padding-top: 14px; margin: 0 0 0; }
+.bz-relic-body .bz-sub { margin-bottom: 8px; text-transform: uppercase; letter-spacing: .05em; font-size: 12px; }
+.bz-relic-body .bz-recipe { margin: 0; gap: 8px; }
+.bz-relic-body .bz-recipe .row { font-size: 15px; color: var(--ink); gap: 8px; }
+.bz-relic-body .bz-recipe .or { font-size: 12px; }
+.bz-relic-body .bz-text { font-size: 15px; line-height: 1.6; }
+@media (max-width: 640px) { .bz-relic-body { grid-template-columns: 1fr; } .bz-relic > summary { min-height: 0; } }
+/* bigger text in the catalogues and the build too */
+.bz-item h3 { font-size: 16px; }
+.bz-text { font-size: 15px; }
+.bz-stats { font-size: 14px; }
+.bz-recipe .row { font-size: 14px; }
+.bz-buy b { font-size: 15px; }
+
+/* the mini planner: nodes to click, what the plan gives beside the tree */
+.bz-mini-main { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; min-width: 0; }
+.bz-mini .bz-tree { justify-self: start; }
+.bz-tree button.n { padding: 0; margin: 0; font-family: inherit; line-height: 1; cursor: pointer; transition: transform .1s ease, border-color .1s ease; }
+.bz-tree button.n:hover { transform: scale(1.12); border-color: var(--c); color: var(--ink); }
+.bz-tree button.n:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bz-mini .lbl { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: -4px; }
+.bz-mini .spent.over { color: var(--neg); }
+.bz-pts { margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(255, 180, 58, .07); border: 1px solid rgba(255, 180, 58, .22); font-size: 13px; line-height: 1.45; color: var(--ink); }
+.bz-pts span { white-space: nowrap; }
+.bz-pts span.best b { color: var(--pos); }
+.bz-pts small { color: var(--muted); }
+.bz-msum-wrap { min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(9, 11, 15, .3); }
+.bz-msum-wrap .bz-sub { display: block; margin-bottom: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.bz-msum { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.bz-msum li { display: flex; gap: 8px; align-items: baseline; margin: 0; font-size: 13px; line-height: 1.35; color: var(--ink); }
+.bz-msum li i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); transform: translateY(-1px); }
+.bz-msum .empty { color: var(--muted); }
+@media (max-width: 1100px) { .bz-mini-main { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) { .bz-mini .bz-tree { justify-self: stretch; } }
+.bz-msum-wrap { max-height: 292px; overflow-y: auto; scrollbar-width: thin; }
+@media (max-width: 1100px) { .bz-msum-wrap { max-height: 260px; } }

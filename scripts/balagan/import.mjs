@@ -318,12 +318,17 @@ async function main() {
 
   /* pictures on the game's CDN */
   // relics that are old items under another name keep that item's picture
-  const PIC_ALIAS = { item_necronomicon_4: 'book_of_the_dead', item_necronomicon_3: 'necronomicon_3', item_dc_khanda: 'angels_demise' };
+  const PIC_ALIAS = { item_necronomicon_4: 'book_of_the_dead', item_necronomicon_3: 'necronomicon_3', item_dc_khanda: 'angels_demise', item_dc_devils_will: 'dagon_5', item_dc_vermillion_robe: 'radiance' };
   // a regular item with the same English name (Arcanist's Armor is the old item_force_field)
   const itemByName = new Map();
   for (const [k, v] of abilEn) { const m = /^dota_tooltip_ability_item_([a-z0-9_]+)$/.exec(k); if (m && !itemByName.has(v.trim().toLowerCase())) itemByName.set(v.trim().toLowerCase(), m[1]); }
   const pics = (key, name) => [`items/${PIC_ALIAS[key] ?? key.replace(/^item_(dc_)?/, '')}.png`, ...(itemByName.has(name?.toLowerCase()) ? [`items/${itemByName.get(name.toLowerCase())}.png`] : [])];
   const abilPic = (a) => `abilities/${abilities[a].base}.png`;
+  // the mode's own abilities have no picture on the CDN: the closest regular one
+  const ABIL_PIC = {
+    legion_commander_gladiators_unite: 'abilities/legion_commander_duel.png', muerta_spectral_blast: 'abilities/muerta_pierce_the_veil.png',
+    venomancer_snakekiss: 'abilities/venomancer_poison_sting.png', arc_warden_summon_runes: 'items/bottle.png',
+  };
   /*
    * A souvenir's picture (the game's own are not public): the regular Dota
    * ability or item it repeats — by its key (relic_counter_helix →
@@ -338,7 +343,7 @@ async function main() {
     gatling_core: 'abilities/troll_warlord_fervor', jaw_of_the_vile: 'items/vladmir', side_gunner: 'abilities/gyrocopter_flak_cannon', spectral_prowlers: 'abilities/spectre_spectral_dagger',
     clasureme_cloak: 'items/manta', stormcrafters_armor: 'items/blade_mail', shopkeepers_favor: 'items/hand_of_midas', trample_hooves: 'abilities/centaur_stampede',
     wild_raptors: 'abilities/beastmaster_call_of_the_wild_hawk', mark: 'abilities/bounty_hunter_track', nishai_totem: 'abilities/earthshaker_aftershock', oyo_malt_draught: 'abilities/brewmaster_drunken_brawler',
-    old_pebble: 'abilities/tiny_grow', froglings: 'items/ward_observer', healing_hammer: 'abilities/omniknight_hammer_of_purity', trick_hatchets: 'abilities/troll_warlord_whirling_axes_ranged',
+    old_pebble: 'abilities/tiny_grow', curse_whistle: 'abilities/bex_shriek', froglings: 'items/ward_observer', healing_hammer: 'abilities/omniknight_hammer_of_purity', trick_hatchets: 'abilities/troll_warlord_whirling_axes_ranged',
   };
   const vanillaAbil = [...abilEn.keys()].map((k) => /^dota_tooltip_ability_([a-z0-9_]+)$/.exec(k)?.[1]).filter((k) => k && !k.includes('relic') && !k.startsWith('special_bonus') && !k.startsWith('item_'));
   const souvPics = (key) => {
@@ -347,12 +352,12 @@ async function main() {
   };
   const have = await exists([
     ...Object.keys(items).flatMap((k) => pics(k, items[k].name)), ...Object.keys(antiques).flatMap((k) => pics(k, antiques[k].name)),
-    ...Object.keys(abilities).map(abilPic), ...Object.keys(souvenirs).flatMap(souvPics),
+    ...Object.keys(abilities).map(abilPic), ...Object.values(ABIL_PIC), ...Object.keys(souvenirs).flatMap(souvPics),
   ]);
   const first = (list) => list.find((p) => have.get(p)) ?? null;
   for (const [k, v] of Object.entries(items)) v.icon = first(pics(k, v.name));
   for (const [k, v] of Object.entries(antiques)) v.icon = first(pics(k, v.name));
-  for (const [k, v] of Object.entries(abilities)) v.icon = have.get(abilPic(k)) ? abilPic(k) : null;
+  for (const [k, v] of Object.entries(abilities)) v.icon = have.get(abilPic(k)) ? abilPic(k) : (have.get(ABIL_PIC[v.base]) ? ABIL_PIC[v.base] : null);
   for (const [k, v] of Object.entries(souvenirs)) v.icon = first(souvPics(k));
 
   /* the upgrade tree («Странный обмен») */

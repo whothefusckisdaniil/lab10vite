@@ -106,7 +106,7 @@ export function makeBalagan({ data, ru, heroes, ruNames, stats = null }) {
   for (const h of list) for (const a of h.abilities) abilHero[a] ??= h.key;
   const summed = stats ? sumDays(Object.values(stats.days ?? {})) : {};
   const itemInfo = (k) => data.items[k] ?? data.antiques[k] ?? stats?.items?.[k] ?? null;
-  for (const h of list) { h.st = heroStats(h, summed[h.key], stats?.heroes?.[h.key], itemInfo, data, text); h.styles = heroStyles(summed[h.key], h.roles); }
+  for (const h of list) { h.st = heroStats(h, summed[h.key], stats?.heroes?.[h.key], itemInfo, data, text); h.styles = heroStyles(summed[h.key], h.roles); h.points = pointsOf(summed[h.key]?.bp); }
   return { data, list, hero, souvOf, relicOf, abilOf, abilHero, text, label, itemInfo, stats, build: data.source.build };
 }
 
@@ -173,11 +173,33 @@ export function heroStyles(S, roles = []) {
   }
   if (n >= STYLE_RUNS) {
     const dmg = c.atk >= c.spell * 1.5 ? 'atk' : c.spell >= c.atk * 1.5 ? 'spell' : 'mix';
-    return { list: ['dmg', c.tank / n >= STYLE_SHARE && 'tank', c.sup / n >= STYLE_SHARE && 'sup'].filter(Boolean), dmg, by: 'runs', n };
+    // what the hero's runs end with, by kind: the share of all such items
+    const all = c.atk + c.spell + c.tank + c.sup || 1;
+    const share = Object.fromEntries(Object.entries(c).map(([k, x]) => [k, x / all]));
+    return { list: ['dmg', c.tank / n >= STYLE_SHARE && 'tank', c.sup / n >= STYLE_SHARE && 'sup'].filter(Boolean), dmg, by: 'runs', n, share };
   }
   const has = (r) => roles.includes(r);
   const dmg = has('Carry') && !has('Nuker') ? 'atk' : has('Nuker') && !has('Carry') ? 'spell' : 'mix';
-  return { list: ['dmg', has('Durable') && 'tank', has('Support') && 'sup'].filter(Boolean), dmg, by: 'roles', n };
+  const share = { atk: dmg === 'spell' ? 0.1 : 0.45, spell: dmg === 'atk' ? 0.1 : 0.45, tank: has('Durable') ? 0.3 : 0.1, sup: has('Support') ? 0.3 : 0.05 };
+  return { list: ['dmg', has('Durable') && 'tank', has('Support') && 'sup'].filter(Boolean), dmg, by: 'roles', n, share };
+}
+
+/** Fewer runs with the Strange Exchange points known than this, and the hero page does not tell them. */
+export const POINT_RUNS = 8;
+/** The points ranges the win rates are told for. */
+const POINT_RANGES = [[0, 29], [30, 59], [60, 89], [90, 999]];
+/**
+ * The Strange Exchange points of a hero's runs (replay metadata, in steps of
+ * 10): the median, and the win rate in each range with runs enough.
+ */
+export function pointsOf(bp) {
+  const rows = Object.entries(bp ?? {}).map(([k, [n, w]]) => [Number(k), n, w]).sort((a, b) => a[0] - b[0]);
+  const n = rows.reduce((a, r) => a + r[1], 0);
+  if (n < POINT_RUNS) return null;
+  let acc = 0, median = 0;
+  for (const [lo, x] of rows) { acc += x; if (acc >= n / 2) { median = lo + 5; break; } }
+  const ranges = POINT_RANGES.map(([lo, hi]) => { const r = rows.filter(([k]) => k >= lo && k <= hi); const x = r.reduce((a, y) => a + y[1], 0); return { lo, hi, n: x, wr: x ? r.reduce((a, y) => a + y[2], 0) / x : 0 }; }).filter((r) => r.n >= 3);
+  return { n, median, ranges };
 }
 
 /** Fewer runs that took the souvenir first than this, and what is taken after it is not told. */
@@ -285,6 +307,7 @@ const souvIcon = (m, key, size = 40) => {
   return badge(s?.name ?? '?', size, 'souv');
 };
 const relicIcon = (m, key, size = 40) => {
+  // size 48 is drawn as 66 × 48
   const r = m.data.antiques[key];
   return r?.icon ? `<span class="ic item s${size}">${cdnImg(r.icon, Math.round(size * 1.375), size)}</span>` : badge(r?.name ?? '?', size, 'relic item');
 };
@@ -559,10 +582,12 @@ ${step(++n, ru ? `Примочки на ${ab.name}` : `Augments for ${ab.name}`)
 
   const shopKeys = [...h.items].sort((x, y) => ((D.items[y] ?? D.antiques[y])?.cost ?? 0) - ((D.items[x] ?? D.antiques[x])?.cost ?? 0));
   const shop = shopKeys.map((k) => { const it = D.items[k] ?? D.antiques[k]; return `<div class="bz-buy">${D.antiques[k] ? relicIcon(m, k, 40) : itemIcon(it, 40)}<span><b>${esc(it?.name ?? k)}</b>${it?.cost ? `<small class="gold">${esc(num(it.cost, lang))}</small>` : ''}</span></div>`; }).join('');
+  // one size for every antique: the icon, the name, the price and the bonuses; a click opens the recipe and the effect, the whole row wide
   const relicTile = (k) => {
     const r = D.antiques[k];
     const tx = m.text(k, lang);
-    return `<article class="bz-relic" id="${esc(k.replace(/^item_(dc_)?/, 'r-'))}"><header>${relicIcon(m, k, 40)}<div><b>${esc(r.name)}</b>${r.cost ? `<small class="gold">${esc(num(r.cost, lang))} ${esc(t.gold)}</small>` : ''}</div></header>${statsHtml(r, lang)}${recipeHtml(m, k, lang)}${tx.blocks.length ? `<details><summary>${esc(ru ? 'Эффект' : 'Effect')}</summary>${blocksHtml(tx, lang)}</details>` : ''}</article>`;
+    const stats = statsHtml(r, lang).replace('<ul class="bz-stats">', '<span class="bz-stats">').replace('</ul>', '</span>').replace(/<li>/g, '<span>').replace(/<\/li>/g, '</span>');
+    return `<details class="bz-relic" id="${esc(k.replace(/^item_(dc_)?/, 'r-'))}"><summary><span class="hd">${relicIcon(m, k, 48)}<span class="nm"><b>${esc(r.name)}</b>${r.cost ? `<small class="gold">${esc(num(r.cost, lang))} ${esc(t.gold)}</small>` : ''}</span><i class="chev" aria-hidden="true"></i></span>${stats}<span class="more">${esc(ru ? 'Рецепт и эффект' : 'Recipe and effect')}</span></summary><div class="bz-relic-body"><div><div class="bz-sub">${esc(ru ? 'Рецепт' : 'Recipe')}</div>${recipeHtml(m, k, lang)}</div>${tx.blocks.length ? `<div><div class="bz-sub">${esc(ru ? 'Эффект' : 'Effect')}</div>${blocksHtml(tx, lang)}</div>` : ''}</div></details>`;
   };
   const augs = h.abilities.map((a) => augTable(m, a, lang)).filter(Boolean).join('\n');
   const others = m.list.filter((x) => x.key !== h.key).map((x) => `<a href="${heroHref(x, lang)}"><img src="/heroes/${esc(x.key)}.webp" alt="" width="256" height="144" loading="lazy" decoding="async" /><span>${esc(heroName(x, lang))}</span></a>`).join('');
@@ -599,7 +624,7 @@ ${panels}
 </section>
 <section id="relics">
 <h2>${esc(ru ? `Реликвии героя (${relics.length})` : `Antiques (${relics.length})`)}</h2>
-<p class="dim">${esc(ru ? 'Лавка предлагает только реликвии из набора героя: купи готовую или собери из предметов по рецепту — рецепт под каждой.' : 'The shop only offers antiques from the hero\'s set: buy one ready or build it from items — the recipe is under each.')}</p>
+<p class="dim">${esc(ru ? 'Лавка предлагает только реликвии из набора героя: купи готовую или собери из предметов по рецепту. Нажми на реликвию — откроются рецепт и эффект.' : 'The shop only offers antiques from the hero\'s set: buy one ready or build it from items. Open one for its recipe and effect.')}</p>
 <div class="bz-relics">${relics.map(relicTile).join('')}</div>
 <details class="bz-more"><summary>${esc(ru ? `Все предметы лавки героя (${h.items.length})` : `Every item in the hero's shop (${h.items.length})`)}</summary><div class="bz-shop">${shop}</div></details>
 </section>
@@ -687,14 +712,35 @@ function planBase(m) {
   return { tr, N, rows, order, byEn };
 }
 
-/** Which branches each way of playing fills, in turn; damage by what the hero hits with. */
-const STYLE_BRANCHES = {
-  atk: ['Attack', 'Power', 'Resources'],
-  spell: ['Spells', 'Power', 'Resources'],
-  mix: ['Attack', 'Spells', 'Power'],
-  tank: ['Survival', 'Resources', 'Power'],
-  sup: ['Spells', 'Survival', 'Resources'],
-};
+/**
+ * How much each branch gets in a way of playing, from what the hero's runs end
+ * with (heroStyles' share): a hero who ends with attack items gets more of
+ * Attack, one with armor more of Survival, so no two heroes get one plan.
+ * Branch → weight; the points go where spent / weight is lowest.
+ */
+export function styleWeights(S, st, all = false) {
+  const sh = S.share;
+  const top = Math.max(sh.atk, sh.spell, 0.01);
+  const a = sh.atk / top, sp = sh.spell / top, t = Math.min(1, sh.tank * 2.5), u = Math.min(1, sh.sup * 2.5);
+  const w = st === 'tank' ? { Survival: 1, Resources: 0.5, Power: 0.45, Attack: 0.35 * a, Spells: 0.35 * sp }
+    : st === 'sup' ? { Spells: 0.3 + 0.4 * sp, Survival: 0.5, Resources: 0.6, Shop: 0.25 + 0.2 * u, Discounts: 0.2 }
+    : { Attack: a, Spells: sp, Power: 0.35 + 0.15 * Math.max(a, sp), Resources: 0.25, Survival: 0.45 * t };
+  return Object.fromEntries(Object.entries(w).map(([k, v]) => [k, Math.round(v * 100) / 100]).filter(([, v]) => all || v >= 0.12));
+}
+
+/**
+ * Where the rest goes, once the plan's branches are full or a point is left
+ * over: the most useful for this hero first — the way of playing's weight
+ * where it has one, else how much the branch usually helps (REST_WEIGHTS) —
+ * so the points never sit unspent while something useful can be bought.
+ */
+export function restWeights(S, st) {
+  const own = styleWeights(S, st, true);
+  return Object.fromEntries(Object.entries(REST_WEIGHTS).map(([en, base]) => [en, Math.round((0.7 * (own[en] ?? 0) + 0.3 * base) * 100) / 100]));
+}
+
+/** Where the points go once the plan's own branches are full, or when a point is left over: every branch, by how much it usually helps. */
+const REST_WEIGHTS = { Power: 0.6, Resources: 0.55, Survival: 0.5, Attack: 0.45, Spells: 0.45, Fortune: 0.3, Shop: 0.3, Discounts: 0.25 };
 
 /** Why a hero has fewer than three ways: «На Sniper играют только в урон» and where that comes from. */
 function styleNote(h, lang) {
@@ -711,10 +757,29 @@ function styleNote(h, lang) {
     : `${name} is played for ${has.join(' and ')} only: hardly anyone builds ${missing.map((x) => W[x]).join(' or ')} on it${src}.`;
 }
 
+/** "атака 48%, выживание 25%": what the plan is built from, in words. */
+function shareText(S, lang) {
+  const ru = lang === 'ru';
+  const W = ru ? { atk: 'атака', spell: 'заклинания', tank: 'выживание', sup: 'поддержка' } : { atk: 'attack', spell: 'spells', tank: 'survival', sup: 'support' };
+  return Object.entries(S.share).filter(([, x]) => x >= 0.05).sort((x, y) => y[1] - x[1]).map(([k, x]) => `${W[k]} ${Math.round(x * 100)}%`).join(', ');
+}
+
+/** The runs' Strange Exchange points: the usual number and the win rate by how many. */
+function pointsLine(h, lang) {
+  const P = h.points;
+  if (!P) return '';
+  const ru = lang === 'ru';
+  const rng = (r) => (r.hi > 150 ? `${r.lo}+` : r.lo ? `${r.lo}–${r.hi}` : (ru ? `до ${r.hi + 1}` : `under ${r.hi + 1}`));
+  const best = P.ranges.length > 1 ? Math.max(...P.ranges.map((r) => r.wr)) : -1;
+  return `<p class="bz-pts">${esc(ru ? `На ${h.name} обычно вложено около ${P.median} очков.` : `${h.name} runs usually have about ${P.median} points in.`)}${P.ranges.length ? ` ${esc(ru ? 'Побед' : 'Wins')}: ${P.ranges.map((r) => `<span${r.wr === best ? ' class="best"' : ''}>${esc(rng(r))} — <b>${Math.round(r.wr * 100)}%</b></span>`).join(' · ')}` : ''} <small>(${esc(ru ? `по ${runsRu(P.n)}` : `${num(P.n, lang)} runs`)})</small></p>`;
+}
+
 /**
- * The tree at the top of a hero page, compact and in the game's order: the
- * way to play (damage, survival, support — those the hero is played with),
- * my points → the nodes bought, and a link to the same plan in the planner.
+ * The tree at the top of a hero page, compact and in the game's order. A way
+ * to play (those the hero is played with) fills it from the hero's own runs
+ * (styleWeights); every node can be clicked to make the plan one's own, and
+ * what it gives is summed under the tree. The link opens the same plan in the
+ * planner.
  */
 function miniPlan(m, h, lang) {
   const ru = lang === 'ru';
@@ -722,41 +787,71 @@ function miniPlan(m, h, lang) {
   const total = P.tr.nodes.reduce((a, n) => a + n.cost, 0);
   const S = h.styles;
   const L = ru ? { dmg: 'Урон', tank: 'Выживание', sup: 'Саппорт' } : { dmg: 'Damage', tank: 'Survival', sup: 'Support' };
-  const branchesOf = (st) => STYLE_BRANCHES[st === 'dmg' ? S.dmg : st].map((x) => P.byEn[x]).filter(Boolean);
   const js = {
     order: P.order,
-    c: Object.fromEntries(P.order.map((k) => [k, P.N.get(k).cost])),
+    nodes: Object.fromEntries(P.order.map((k) => { const n = P.N.get(k); return [k, { c: n.cost, v: n.value, t: n.type }]; })),
     seq: Object.fromEntries(P.rows.map((b) => [b.start, b.nodes])),
-    presets: Object.fromEntries(S.list.map((st) => [st, branchesOf(st)])),
+    color: Object.fromEntries(P.rows.map((b) => [b.start, b.color])),
+    types: Object.fromEntries(Object.entries(P.tr.types).map(([k, v]) => [k, { n: v[lang].name, d: v[lang].desc }])),
+    presets: Object.fromEntries(S.list.map((st) => [st, Object.fromEntries(Object.entries(styleWeights(S, st)).map(([en, w]) => [P.byEn[en], w]).filter(([b]) => b))])),
+    rest: Object.fromEntries(S.list.map((st) => [st, Object.fromEntries(Object.entries(restWeights(S, st)).map(([en, w]) => [P.byEn[en], w]).filter(([b]) => b))])),
+    lang,
     url: pageUrl(`${BALAGAN}/upgrades`, lang),
-    spent: ru ? ['потрачено', 'из', 'осталось'] : ['spent', 'of', 'left'],
+    text: ru ? { spent: ['потрачено', 'из', 'осталось'], none: 'Ничего не выбрано', all: 'куплено всё дерево', dear: 'не на что: каждый следующий узел дороже' } : { spent: ['spent', 'of', 'left'], none: 'Nothing picked', all: 'the whole tree is bought', dear: 'nothing to spend on: every next node costs more' },
   };
   const tree = P.rows.map((b) => `<div class="tr" data-b="${esc(b.start)}" style="--c:${esc(b.color)}"><span class="nm">${esc(ru ? b.ru : b.en)}</span><span class="ln">${b.nodes.map((k) => {
     const n = P.N.get(k);
-    return `<i class="n${n.size > 5 ? ' big' : ''}" data-k="${esc(k)}" title="${esc(`${P.tr.types[n.type][lang].name}: ${n[lang]} (${n.cost})`)}">${n.cost}</i>`;
+    return `<button type="button" class="n${n.size > 5 ? ' big' : ''}" data-k="${esc(k)}" title="${esc(`${P.tr.types[n.type][lang].name}: ${n[lang]} (${n.cost})`)}" aria-pressed="false">${n.cost}</button>`;
   }).join('')}</span><b class="cnt"></b></div>`).join('');
   const note = styleNote(h, lang);
+  const from = S.by === 'runs'
+    ? (ru ? `Заготовки — по предметам, с которыми ${h.name} заканчивает забеги: ${shareText(S, lang)}. Нажимай на узлы, чтобы собрать свой план.` : `The starting plans follow the items ${h.name} ends runs with: ${shareText(S, lang)}. Click the nodes to make it yours.`)
+    : (ru ? `Забегов на ${h.name} пока мало — заготовки по ролям героя. Нажимай на узлы, чтобы собрать свой план.` : `Few ${h.name} runs yet, so the starting plans follow the hero's roles. Click the nodes to make it yours.`);
   return `<div class="bz-mini" data-total="${total}">
 <div class="bz-mini-side"><b class="ttl">${esc(ru ? 'Странный обмен' : 'Strange Exchange')}</b><small class="dim">${esc(ru ? `Прокачка перед матчем под ${h.name}` : `Upgrades before the match for ${h.name}`)}</small>
-<span class="seg" role="radiogroup" aria-label="${esc(ru ? 'Как играть' : 'How to play')}">${S.list.map((st, i) => `<button type="button" role="radio" data-p="${st}" aria-checked="${i ? 'false' : 'true'}">${esc(L[st])}</button>`).join('')}</span>
+<span class="lbl">${esc(ru ? 'Заготовка' : 'Start from')}</span>
+<span class="seg" role="radiogroup" aria-label="${esc(ru ? 'Заготовка' : 'Start from')}">${S.list.map((st, i) => `<button type="button" role="radio" data-p="${st}" aria-checked="${i ? 'false' : 'true'}">${esc(L[st])}</button>`).join('')}</span>
 ${note ? `<p class="note">${esc(note)}</p>` : ''}
-<label>${esc(ru ? 'Мои очки' : 'My points')} <input type="number" class="have" min="0" max="${total}" inputmode="numeric" value="8" /> <span class="spent"></span></label>
+<p class="note">${esc(from)}</p>
+${pointsLine(h, lang)}
+<label>${esc(ru ? 'Мои очки' : 'My points')} <input type="number" class="have" min="0" max="${total}" inputmode="numeric" value="${h.points ? Math.min(total, h.points.median) : 8}" /> <span class="spent"></span></label>
 <a class="open" href="${pageUrl(`${BALAGAN}/upgrades`, lang)}">${esc(ru ? 'Открыть в планировщике →' : 'Open in the planner →')}</a></div>
-<div class="bz-tree" aria-live="polite">${tree}</div>
-<script type="application/json" class="bz-mini-data">${JSON.stringify(js).replace(/</g, '\\u003c')}</script></div>`;
+<div class="bz-mini-main"><div class="bz-tree" aria-live="polite">${tree}</div>
+<div class="bz-msum-wrap"><b class="bz-sub">${esc(ru ? 'Что даёт план' : 'What the plan gives')}</b><ul class="bz-msum"></ul></div></div>
+<script type="application/json" class="bz-mini-data">${JSON.stringify(js).replace(/</g, '\\u003c').replace(/\{(?=[a-z])/g, '\\u007b')}</script></div>`;
 }
 
-/** The mini planner: fill the style's branches in turn, node by node, while the points last; the link opens the same plan. */
-const MINI_JS = `<script>(function(){var w=document.querySelector('.bz-mini');if(!w)return;var D=JSON.parse(w.querySelector('.bz-mini-data').textContent),have=w.querySelector('.have'),open=w.querySelector('.open'),sp=w.querySelector('.spent'),p=Object.keys(D.presets)[0];
+/**
+ * The mini planner: a starting plan spends the points where a branch has had
+ * the least for its weight; a click on a node buys it (and the ones before it
+ * in its branch) or removes it (and the ones after); the sums of the plan
+ * under the tree; the link opens the same plan.
+ */
+const MINI_JS = `<script>(function(){var w=document.querySelector('.bz-mini');if(!w)return;var D=JSON.parse(w.querySelector('.bz-mini-data').textContent),have=w.querySelector('.have'),open=w.querySelector('.open'),sp=w.querySelector('.spent'),sum=w.querySelector('.bz-msum'),p=Object.keys(D.presets)[0],on={},br={};
+Object.keys(D.seq).forEach(function(b){D.seq[b].forEach(function(k,i){br[k]={b:b,i:i};});});
 try{var hv=localStorage.getItem('lp.bz.have');if(hv)have.value=hv;}catch(e){}
-function enc(on){var b=[],i;for(i=0;i<D.order.length;i+=6){var v=0,j;for(j=0;j<6;j++)if(on[D.order[i+j]])v|=1<<j;b.push('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[v]);}return b.join('').replace(/A+$/,'');}
-function draw(){var cap=Math.max(0,parseInt(have.value,10)||0),left=cap,on={},idx={},bs=D.presets[p],more=true;bs.forEach(function(b){idx[b]=0;});
-while(more){more=false;bs.forEach(function(b){var k=D.seq[b][idx[b]];if(k&&D.c[k]<=left){on[k]=1;left-=D.c[k];idx[b]++;more=true;}});}
-w.querySelectorAll('.tr').forEach(function(r){var b=r.getAttribute('data-b'),n=0;r.querySelectorAll('.n').forEach(function(x){var o=!!on[x.getAttribute('data-k')];x.classList.toggle('on',o);if(o)n++;});r.classList.toggle('lit',n>0);r.querySelector('.cnt').textContent=n?n+'/'+D.seq[b].length:'';});
-sp.textContent=D.spent[0]+' '+(cap-left)+' '+D.spent[1]+' '+cap+(left?', '+D.spent[2]+' '+left:'');
-var e=enc(on);open.href=D.url+(e?'?u='+e:'');}
-w.querySelectorAll('[data-p]').forEach(function(b){b.addEventListener('click',function(){p=b.getAttribute('data-p');w.querySelectorAll('[data-p]').forEach(function(x){x.setAttribute('aria-checked',x===b?'true':'false');});draw();});});
-have.addEventListener('input',function(){try{localStorage.setItem('lp.bz.have',have.value);}catch(e){}draw();});draw();})();</script>`;
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+function pl(t,n){return t.replace(/\\{([a-z_]+), plural, ((?:[^{}]*\\{[^{}]*\\})+)\\}/g,function(m,k,f){var o={},r=/(=?\\w+)\\{([^{}]*)\\}/g,x;while((x=r.exec(f)))o[x[1]]=x[2];if(o['='+n]!==undefined)return o['='+n];var c=new Intl.PluralRules(D.lang).select(n);return o[c]!==undefined?o[c]:(o.other||'');}).replace(/\\{s:instance_amount\\}/g,String(Math.round(n*100)/100)).replace(/\\{[a-z]:[a-z_]+\\}/g,'').trim();}
+function enc(){var b=[],i;for(i=0;i<D.order.length;i+=6){var v=0,j;for(j=0;j<6;j++)if(on[D.order[i+j]])v|=1<<j;b.push('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[v]);}return b.join('').replace(/A+$/,'');}
+function cap(){return Math.max(0,parseInt(have.value,10)||0);}
+function grow(st,W,skip){for(;;){var best=null,bs=1e9;Object.keys(W).forEach(function(b){if(b===skip)return;var k=D.seq[b][st.idx[b]];if(!k||D.nodes[k].c>st.left)return;var sc=(st.got[b]+D.nodes[k].c)/W[b];if(sc<bs){bs=sc;best=b;}});if(!best)return;var k=D.seq[best][st.idx[best]];st.left-=D.nodes[k].c;st.got[best]+=D.nodes[k].c;st.idx[best]++;}}
+function copy(st){return{left:st.left,idx:Object.assign({},st.idx),got:Object.assign({},st.got)};}
+function fill(){var st={left:cap(),idx:{},got:{}},R=D.rest[p];Object.keys(D.seq).forEach(function(b){st.idx[b]=0;st.got[b]=0;});grow(st,D.presets[p]);grow(st,R);
+// a point left over: give back the last node of the least useful branch if the points then buy more elsewhere
+for(var t=0;t<6&&st.left>0;t++){var done=false;Object.keys(D.seq).sort(function(a,b){return (R[a]||0)-(R[b]||0);}).some(function(b){if(!st.idx[b])return false;var x=copy(st),k=D.seq[b][x.idx[b]-1];x.idx[b]--;x.left+=D.nodes[k].c;x.got[b]-=D.nodes[k].c;grow(x,R,b);if(x.left<st.left){st=x;done=true;}return done;});if(!done)break;}
+on={};Object.keys(D.seq).forEach(function(b){for(var i=0;i<st.idx[b];i++)on[D.seq[b][i]]=1;});}
+function cheapest(){var m=1e9;Object.keys(D.seq).forEach(function(b){var k=D.seq[b].filter(function(x){return !on[x];})[0];if(k&&D.nodes[k].c<m)m=D.nodes[k].c;});return m;}
+function draw(){var c=cap(),s=0;for(var k in on)s+=D.nodes[k].c;
+w.querySelectorAll('.tr').forEach(function(r){var b=r.getAttribute('data-b'),n=0;r.querySelectorAll('.n').forEach(function(x){var o=!!on[x.getAttribute('data-k')];x.classList.toggle('on',o);x.setAttribute('aria-pressed',o?'true':'false');if(o)n++;});r.classList.toggle('lit',n>0);r.querySelector('.cnt').textContent=n?n+'/'+D.seq[b].length:'';});
+var l=c-s,ch=cheapest();sp.textContent=D.text.spent[0]+' '+s+' '+D.text.spent[1]+' '+c+(l>0?', '+D.text.spent[2]+' '+l+(ch>l?' — '+(ch===1e9?D.text.all:D.text.dear):''):'');sp.classList.toggle('over',s>c);
+var tot={},ord=[];D.order.forEach(function(k){if(!on[k])return;var n=D.nodes[k];if(!tot[n.t]){tot[n.t]={v:0,b:br[k].b};ord.push(n.t);}tot[n.t].v+=n.v;});
+sum.innerHTML=ord.length?ord.map(function(t){return '<li style="--c:'+D.color[tot[t].b]+'"><i></i><span>'+esc(pl(D.types[t].d,tot[t].v))+'</span></li>';}).join(''):'<li class="empty">'+esc(D.text.none)+'</li>';
+var e=enc();open.href=D.url+(e?'?u='+e:'');}
+function pick(x){p=x;w.querySelectorAll('[data-p]').forEach(function(b){b.setAttribute('aria-checked',b.getAttribute('data-p')===x?'true':'false');});}
+w.querySelectorAll('[data-p]').forEach(function(b){b.addEventListener('click',function(){pick(b.getAttribute('data-p'));fill();draw();});});
+w.querySelector('.bz-tree').addEventListener('click',function(ev){var el=ev.target.closest('.n');if(!el)return;var k=el.getAttribute('data-k'),b=br[k],seq=D.seq[b.b],i;
+if(on[k]){for(i=b.i;i<seq.length;i++)delete on[seq[i]];}else{for(i=0;i<=b.i;i++)on[seq[i]]=1;}pick(null);draw();});
+have.addEventListener('input',function(){try{localStorage.setItem('lp.bz.have',have.value);}catch(e){}if(p)fill();draw();});fill();draw();})();</script>`;
 
 export function renderBalaganUpgrades(m, lang) {
   const t = T[lang];
@@ -794,6 +889,9 @@ export function renderBalaganUpgrades(m, lang) {
     : [['eco', 'Economy', ['Shop', 'Discounts', 'Fortune', 'Resources']], ['fight', 'Damage', ['Attack', 'Spells', 'Power']], ['tank', 'Survival', ['Survival', 'Power', 'Resources']]];
   const byName = Object.fromEntries(branches.map((b) => [ru ? b.ru : b.en, b.start]));
   js.presets = Object.fromEntries(presets.map(([k, , names]) => [k, names.map((x) => byName[x]).filter(Boolean)]));
+  // then every branch, so no point is left while something can be bought
+  const byEnAll = Object.fromEntries(branches.map((b) => [b.en, b.start]));
+  js.rest = Object.keys(REST_WEIGHTS).map((en) => byEnAll[en]).filter(Boolean);
   const body = `<main class="wrap wide">
 ${crumbsHtml(lang, [[t.mode, BALAGAN], [t.tabs.upgrades, slug]])}
 <div class="hero bz-banner"><p class="eyebrow">${esc(t.mode)}</p><h1>${esc(ru ? 'Странный обмен: планировщик прокачки' : 'Strange Exchange: upgrade planner')}</h1>
@@ -838,7 +936,7 @@ var n=D.nodes[k];info.innerHTML='<b>'+esc(D.types[n.t].n)+'</b> — '+esc(n.x)+'
 document.querySelector('.reset').addEventListener('click',function(){on={};sel=null;info.textContent=D.text.pick;draw();});
 [].forEach.call(document.querySelectorAll('[data-p]'),function(btn){btn.addEventListener('click',function(){on={};var cap=parseInt(have.value,10),left=cap>=0?cap:1e9,bs=D.presets[btn.getAttribute('data-p')];
 // fill the branches in turn, node by node, while the points last
-var idx={},more=true;bs.forEach(function(b){idx[b]=0;});while(more){more=false;bs.forEach(function(b){var k=D.seq[b][idx[b]];if(k&&D.nodes[k].c<=left){on[k]=1;left-=D.nodes[k].c;idx[b]++;more=true;}});}
+var idx={},more=true;Object.keys(D.seq).forEach(function(b){idx[b]=0;});[bs].concat(cap>=0?[D.rest]:[]).forEach(function(L){more=true;while(more){more=false;L.forEach(function(b){var k=D.seq[b][idx[b]];if(k&&D.nodes[k].c<=left){on[k]=1;left-=D.nodes[k].c;idx[b]++;more=true;}});}});
 draw();});});
 have.addEventListener('input',function(){try{localStorage.setItem('lp.bz.have',have.value);}catch(e){}draw();});
 try{var hv=localStorage.getItem('lp.bz.have');if(hv)have.value=hv;}catch(e){}

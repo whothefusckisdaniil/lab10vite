@@ -96,6 +96,8 @@ export function metaSouvenirs(file) {
   return players.map(([, P]) => ({
     abilities: (kvGet(P, 'ability_list') ?? []).map(([, a]) => kvGet(a, 'name')).filter(Boolean),
     souvenirs: (kvGet(P, 'item_list') ?? []).filter(([, it]) => kvGet(it, 'souvenir') === 1).map(([, it]) => kvGet(it, 'name')).filter(Boolean),
+    // the Strange Exchange points the player had spent (which nodes is not in the file)
+    points: typeof kvGet(P, 'active_blessing_points') === 'number' ? kvGet(P, 'active_blessing_points') : null,
   }));
 }
 
@@ -130,10 +132,15 @@ const bump = (o, k, win) => { const x = (o[k] ??= [0, 0]); x[0]++; if (win) x[1]
  *   sf: {first souvenir: [n, w]}, sc: {"first>taken after it": [n, w]} }
  * `souvenirs`: the player's souvenirs in the order taken, when the replay's metadata was read.
  */
-export function addPlayer(day, p, hero, maps, souvenirs = null) {
+/** Strange Exchange points in steps of POINT_STEP: "0" is 0–9, "10" is 10–19, … */
+export const POINT_STEP = 10;
+export const pointBucket = (x) => String(Math.min(150, Math.floor(x / POINT_STEP) * POINT_STEP));
+
+export function addPlayer(day, p, hero, maps, souvenirs = null, points = null) {
   const win = !!p.win;
   const H = (day.heroes[hero.key] ??= { n: 0, w: 0, builds: {} });
   H.n++; if (win) H.w++;
+  if (points != null) bump((H.bp ??= {}), pointBucket(points), win);
   if (souvenirs?.length) {
     const [first, ...rest] = souvenirs;
     bump((H.sf ??= {}), first, win);
@@ -155,9 +162,9 @@ export function addPlayer(day, p, hero, maps, souvenirs = null) {
 export function sumDays(days) {
   const out = {};
   for (const d of days) for (const [hk, H] of Object.entries(d.heroes ?? {})) {
-    const O = (out[hk] ??= { n: 0, w: 0, builds: {}, sf: {}, sc: {} });
+    const O = (out[hk] ??= { n: 0, w: 0, builds: {}, sf: {}, sc: {}, bp: {} });
     O.n += H.n; O.w += H.w;
-    for (const f of ['sf', 'sc']) for (const [k, [n, w]] of Object.entries(H[f] ?? {})) { const y = (O[f][k] ??= [0, 0]); y[0] += n; y[1] += w; }
+    for (const f of ['sf', 'sc', 'bp']) for (const [k, [n, w]] of Object.entries(H[f] ?? {})) { const y = (O[f][k] ??= [0, 0]); y[0] += n; y[1] += w; }
     for (const [bk, B] of Object.entries(H.builds)) {
       const X = (O.builds[bk] ??= { n: 0, w: 0, items: {}, orders: {}, slots: [] });
       X.n += B.n; X.w += B.w;
@@ -225,12 +232,12 @@ async function main() {
         const url = m.replay_url.replace(/\.dem\.bz2$/, '.meta.bz2');
         const r = await fetch(url, { signal: AbortSignal.timeout(20_000) }).catch(() => sleep(3_000).then(() => fetch(url, { signal: AbortSignal.timeout(20_000) })));
         const players = r.ok ? metaSouvenirs(Buffer.from(await r.arrayBuffer())) : null;
-        if (players) { byHero = new Map(players.map((x) => [heroOfAbilities(x.abilities)?.key, x.souvenirs])); souv++; }
+        if (players) { byHero = new Map(players.map((x) => [heroOfAbilities(x.abilities)?.key, x])); souv++; }
       } catch (e) { console.warn(`meta ${id}: ${e.message}`); }
     }
     day.runs++; ok++;
     if (byHero) day.souvRuns = (day.souvRuns ?? 0) + 1;
-    for (const p of m.players) { const h = heroById.get(p.hero_id); if (h) addPlayer(day, p, h, maps, byHero?.get(h.key) ?? null); }
+    for (const p of m.players) { const h = heroById.get(p.hero_id); if (h) { const x = byHero?.get(h.key); addPlayer(day, p, h, maps, x?.souvenirs ?? null, x?.points ?? null); } }
     if (ok % 100 === 0) console.log(`${ok} runs`);
   }
   const days = { ...prev.days, [date]: day };

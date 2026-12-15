@@ -5,9 +5,9 @@ import { parseKV1, parseKV3, locTokens } from './balagan/kv.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { fill, values } from './balagan/import.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { addPlayer, buildOf, idMaps, metaSouvenirs, parseVBKV, sumDays } from './balagan/stats.mjs';
+import { addPlayer, buildOf, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket } from './balagan/stats.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { balaganSlugs, heroStyles, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
+import { balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
 
 const data = JSON.parse(readFileSync('scripts/balagan/data.json', 'utf8'));
 const ru = JSON.parse(readFileSync('scripts/balagan/ru.json', 'utf8'));
@@ -211,8 +211,8 @@ describe('souvenirs from the replay metadata', () => {
 
   it('lists each player\'s souvenirs in the order taken', () => {
     expect(metaSouvenirs(file)).toEqual([
-      { abilities: ['legion_commander_overwhelming_odds_dc'], souvenirs: ['item_dark_carnival_relic_bronze_legion_emblem', 'item_dark_carnival_relic_goblins_greed'] },
-      { abilities: ['kunkka_torrent'], souvenirs: ['item_dark_carnival_relic_tiny_boat'] },
+      { abilities: ['legion_commander_overwhelming_odds_dc'], souvenirs: ['item_dark_carnival_relic_bronze_legion_emblem', 'item_dark_carnival_relic_goblins_greed'], points: null },
+      { abilities: ['kunkka_torrent'], souvenirs: ['item_dark_carnival_relic_tiny_boat'], points: null },
     ]);
     expect(metaSouvenirs(Buffer.from('no metadata here'))).toBeNull();
   });
@@ -248,4 +248,50 @@ describe('souvenirs from the replay metadata', () => {
     expect(html).toContain('побед <b>60%</b>');
     expect(html).toContain('5 забегов');
   });
+
+  describe('the Strange Exchange on a hero page', () => {
+    it('weights the branches by what the hero ends runs with, so heroes differ', () => {
+      const atk = { list: ['dmg'], share: { atk: 0.9, spell: 0.05, tank: 0.05, sup: 0 } };
+      const tanky = { list: ['dmg', 'tank'], share: { atk: 0.5, spell: 0.1, tank: 0.4, sup: 0 } };
+      expect(styleWeights(atk, 'dmg').Attack).toBe(1);
+      expect(styleWeights(atk, 'dmg').Survival).toBeUndefined();
+      expect(styleWeights(tanky, 'dmg').Survival).toBeGreaterThan(0.3);
+      expect(styleWeights(tanky, 'tank').Survival).toBe(1);
+      // the rest of the tree: a spell hero's leftover goes to Spells before the shop
+      const spell = { list: ['dmg'], share: { atk: 0.05, spell: 0.9, tank: 0.05, sup: 0 } };
+      const r = restWeights(spell, 'dmg');
+      expect(r.Spells).toBeGreaterThan(r.Shop);
+      expect(r.Spells).toBeGreaterThan(r.Attack);
+      expect(restWeights(atk, 'dmg').Attack).toBeGreaterThan(restWeights(atk, 'dmg').Spells);
+    });
+
+    it('tells the usual points and the win rate by them once there are runs enough', () => {
+      expect(pointBucket(54)).toBe('50');
+      expect(pointBucket(999)).toBe('150');
+      expect(pointsOf({ 10: [POINT_RUNS - 1, 1] })).toBeNull();
+      const P = pointsOf({ 10: [4, 1], 50: [5, 2], 90: [6, 4] });
+      expect(P).toMatchObject({ n: 15, median: 55 });
+      expect(P.ranges.map((r: { lo: number }) => r.lo)).toEqual([0, 30, 90]);
+    });
+
+    it('records the points of a run from its metadata', () => {
+      const day = { heroes: {} as Record<string, { bp?: Record<string, number[]> }> };
+      const hero = { key: 'x', abilities: [], byAbility: {} };
+      const maps = { ab: new Map(), it: new Map() };
+      addPlayer(day, { win: true }, hero, maps, null, 54);
+      addPlayer(day, { win: false }, hero, maps, null, 57);
+      addPlayer(day, { win: true }, hero, maps, null, null);
+      expect(day.heroes.x.bp).toEqual({ 50: [2, 1] });
+      expect(sumDays([day, day]).x.bp).toEqual({ 50: [4, 2] });
+    });
+
+    it('lets the nodes be clicked and sums the plan', () => {
+      const m = loadBalagan(process.cwd());
+      const html = renderBalaganHero(m, m.list[0].key, 'ru');
+      expect(html).toContain('<button type="button" class="n');
+      expect(html).toContain('Что даёт план');
+      expect(html).toContain('Нажимай на узлы');
+    });
+  });
 });
+
