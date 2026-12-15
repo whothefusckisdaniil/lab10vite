@@ -610,8 +610,13 @@ body {
     background: linear-gradient(180deg, var(--color-accent-2), var(--color-accent));
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 18px -8px rgba(255, 180, 58, 0.6);
   }
+  /* the Midway of Madness guide: the carnival's colours and a blinking light, so it is seen (as on the public pages) */
+  .nav-carn { position: relative; color: #ecd6ff; background: linear-gradient(135deg, rgba(192, 75, 255, 0.3), rgba(226, 69, 107, 0.22)); box-shadow: inset 0 0 0 1px rgba(192, 75, 255, 0.55); }
+  .nav-carn:hover { color: #fff; background: linear-gradient(135deg, rgba(192, 75, 255, 0.45), rgba(226, 69, 107, 0.32)); }
+  .nav-carn::after { content: ''; position: absolute; top: 3px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--color-accent); box-shadow: 0 0 0 2px #0d0f15, 0 0 8px var(--color-accent); animation: carnDot 1.6s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .nav-carn::after { animation: none; } }
   @media (max-width: 1023px) { .nav-item { padding: 0 10px; } }
-  /* small phones: four sections, the rank and the language fit in 360 px */
+  /* small phones: five sections, the rank and the language (only the one it switches to) fit in 360 px */
   @media (max-width: 399px) {
     .nav-seg { gap: 0; padding: 3px 2px; }
     .nav-item { padding: 0 7px; min-width: 30px; }
@@ -1093,6 +1098,7 @@ body {
 }
 
 @keyframes sweep { to { transform: translateX(100%); } }
+@keyframes carnDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.7); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pageIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .page-in { animation: pageIn 420ms var(--ease-out) both; }

@@ -458,9 +458,7 @@ details.bz-more[open] > summary { margin-bottom: 12px; }
 .bz-plancta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: 40px; padding: 20px 22px; border-radius: 18px; border: 1px solid rgba(255, 180, 58, .3); background: radial-gradient(80% 140% at 100% 0%, rgba(255, 180, 58, .14), transparent 60%), var(--surface); }
 .bz-plancta h2 { margin: 0 0 6px; }
 .bz-plancta p { margin: 0; max-width: 640px; }
-/* the planner's bar sits under the sticky menu */
-.bz-plan-bar { top: calc(var(--head-h, 60px) + 60px); }
-html.ny .bz-plan-bar { top: calc(var(--head-h, 60px) + 68px); }
+html.ny .bz-plan-bar { top: calc(var(--head-h, 60px) + 8px); }
 .bz-item, .bz-relic { transition: border-color .12s ease; }
 .bz-item:hover, .bz-relic:hover { border-color: #3a4558; }
 .bz-item, .bz-relic { background: linear-gradient(170deg, rgba(192, 75, 255, .05), transparent 40%), var(--surface); }
@@ -524,3 +522,33 @@ html.ny .bz-plan-bar { top: calc(var(--head-h, 60px) + 68px); }
 @media (max-width: 720px) { .bz-mini .bz-tree { justify-self: stretch; } }
 .bz-msum-wrap { max-height: 292px; overflow-y: auto; scrollbar-width: thin; }
 @media (max-width: 1100px) { .bz-msum-wrap { max-height: 260px; } }
+
+/* the guide's pages at the end of a page: not sticky, nothing on top of the content */
+.bz-tabs { position: static; margin: 36px 0 8px; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.ny .bz-tabs { top: auto; }
+
+/* the animated background (as the app's .bg-fx, src/index.css), in the carnival's colours */
+main.wrap { position: relative; z-index: 0; isolation: isolate; }
+.bg-fx { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: strict; }
+.bg-fx > * { position: absolute; will-change: transform, opacity; }
+.bg-glow { width: 80vmax; height: 80vmax; border-radius: 50%; }
+.bg-glow.a { top: -38vmax; right: -30vmax; background: radial-gradient(closest-side, rgba(192, 75, 255, 0.16), rgba(192, 75, 255, 0.05) 55%, transparent 100%); animation: bgDriftA 38s ease-in-out infinite alternate; }
+.bg-glow.b { bottom: -45vmax; left: -35vmax; background: radial-gradient(closest-side, rgba(255, 180, 58, 0.09), rgba(255, 180, 58, 0.03) 55%, transparent 100%); animation: bgDriftB 52s ease-in-out infinite alternate; }
+.bg-glow.c { top: 20vh; left: 30vw; width: 50vmax; height: 50vmax; background: radial-gradient(closest-side, rgba(226, 69, 107, 0.07), transparent 100%); animation: bgDriftA 44s ease-in-out infinite alternate-reverse; }
+.bg-grid { inset: -64px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M32 22 42 32 32 42 22 32Z' fill='none' stroke='%23C04BFF' stroke-opacity='0.1' stroke-width='1'/%3E%3C/svg%3E"); background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 90% 70% at 70% 0%, #000 0%, rgba(0, 0, 0, 0.35) 45%, transparent 75%); mask-image: radial-gradient(ellipse 90% 70% at 70% 0%, #000 0%, rgba(0, 0, 0, 0.35) 45%, transparent 75%); animation: bgGrid 48s linear infinite; }
+.bg-spark { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 12px rgba(255, 180, 58, 0.6); opacity: 0; transform: rotate(45deg); animation: bgSpark 10s ease-in-out infinite; }
+.bg-spark:nth-of-type(2n) { background: var(--carnival); box-shadow: 0 0 12px rgba(192, 75, 255, 0.7); }
+.bg-spark:nth-of-type(1) { top: 14%; left: 62%; animation-delay: 0s; }
+.bg-spark:nth-of-type(2) { top: 32%; left: 88%; animation-delay: 2s; }
+.bg-spark:nth-of-type(3) { top: 58%; left: 8%; animation-delay: 4s; }
+.bg-spark:nth-of-type(4) { top: 78%; left: 46%; animation-delay: 6s; }
+.bg-spark:nth-of-type(5) { top: 9%; left: 22%; animation-delay: 8s; }
+@keyframes bgDriftA { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-14vw, 10vh, 0) scale(1.12); } }
+@keyframes bgDriftB { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(16vw, -12vh, 0) scale(1.08); } }
+@keyframes bgGrid { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(64px, 64px, 0); } }
+@keyframes bgSpark { 0%, 100% { opacity: 0; transform: rotate(45deg) scale(0.6); } 12% { opacity: 0.55; transform: rotate(45deg) scale(1); } 28% { opacity: 0; transform: rotate(45deg) scale(0.6); } }
+@media (prefers-reduced-motion: reduce) { .bg-fx > * { animation: none !important; } .bg-spark { display: none; } }
+/* phones and tablets: the same picture, still */
+@media (max-width: 767px), (hover: none) { .bg-fx > * { animation: none !important; will-change: auto; } .bg-spark { display: none; } }
+.bz-banner + .bz-find, .bz-banner + .bz-plan { margin-top: 20px; }

@@ -400,6 +400,18 @@ function show(id,push){var ok=false;bs.forEach(function(b){var on=b.getAttribute
 bs.forEach(function(b,i){b.addEventListener('click',function(){show(b.getAttribute('aria-controls'),true);});b.addEventListener('keydown',function(e){var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();var n=bs[(i+d+bs.length)%bs.length];n.focus();n.click();});});
 var h=location.hash.slice(1);if(!(h&&h.indexOf('b-')===0&&show(h)))show(bs[0].getAttribute('aria-controls'));})();</script>`;
 
+/**
+ * The animated background of the guide's pages, as the app's (src/index.css
+ * .bg-fx) in the carnival's colours: purple and amber light drifting, the
+ * diamond grid sliding, small lights in turn. CSS only; still on phones and
+ * for reduced motion.
+ */
+const BG_FX = '<div class="bg-fx" aria-hidden="true"><div class="bg-glow a"></div><div class="bg-glow b"></div><div class="bg-glow c"></div><div class="bg-grid"></div><i class="bg-spark"></i><i class="bg-spark"></i><i class="bg-spark"></i><i class="bg-spark"></i><i class="bg-spark"></i></div>';
+
+/**
+ * The guide's pages, at the end of each one (not on top: the header's own
+ * "Midway" item leads to the guide, and the page starts with its content).
+ */
 const tabs = (lang, current) => `<nav class="bz-tabs" aria-label="${esc(T[lang].mode)}">${[BALAGAN, ...SUBS].map((s) => { const slug = s === BALAGAN ? BALAGAN : `${BALAGAN}/${s}`; return `<a href="${pageUrl(slug, lang)}"${s === current ? ' aria-current="page"' : ''}>${esc(T[lang].tabs[s])}</a>`; }).join('')}</nav>`;
 
 function crumbsLd(lang, trail) {
@@ -477,7 +489,6 @@ ${crumbsHtml(lang, [[t.mode, BALAGAN]])}
 <div class="bz-collage" aria-hidden="true">${collage.map((h) => `<img src="/heroes/${esc(h.key)}.webp" alt="" width="256" height="144" decoding="async" />`).join('')}</div>
 <div class="bz-facts">${facts.map(([n, l]) => `<div><b>${esc(String(n))}</b><span>${esc(l)}</span></div>`).join('')}</div>
 </div>
-${tabs(lang, BALAGAN)}
 ${bestHtml}
 <section id="heroes">
 <h2>${esc(ru ? 'Кем играешь?' : 'Who are you playing?')}</h2>
@@ -490,6 +501,8 @@ ${bestHtml}
 </section>
 ${faqHtml(lang, faq)}
 <p class="bz-src">${esc(t.src(m.build))}</p>
+${tabs(lang, BALAGAN)}
+${BG_FX}
 </main>`;
   // the hero search: by English and Russian name
   // the hero search (English and Russian name), the filter chips and the order
@@ -615,7 +628,6 @@ ${crumbsHtml(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]])}
 </div>
 </div>
 ${miniPlan(m, h, lang)}
-${tabs(lang, BALAGAN)}
 <section id="build" class="bz-buildsec">
 <h2>${esc(ru ? 'Выбери сувенир — под него сборка' : 'Pick a souvenir — the build follows')}</h2>
 <p class="dim">${esc(st.sampled ? (ru ? `Сувенир усиливает одну способность — ту, что качают первой. TOP — сборка с самой большой долей побед (по ${num(st.sampled, lang)} забегам ${h.name}).` : `A souvenir boosts one ability, the one maxed first. TOP is the build with the highest win rate (from ${num(st.sampled, lang)} ${h.name} runs).`) : (ru ? 'Сувенир усиливает одну способность — ту, что качают первой.' : 'A souvenir boosts one ability, the one maxed first.'))}</p>
@@ -644,6 +656,8 @@ ${faqHtml(lang, faq)}
 <section><h2>${esc(ru ? 'Другие герои' : 'Other heroes')}</h2><div class="bz-others">${others}</div></section>
 <p class="bz-src">${esc(t.src(m.build))}</p>
 ${m.stats ? `<p class="bz-src">${esc(statsNote(m, lang))}</p>` : ''}
+${tabs(lang, BALAGAN)}
+${BG_FX}
 </main>`;
   return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script: PICK_JS + MINI_JS, image: `${SITE}/heroes/${h.key}.webp`, imageAlt: h.name, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]]), faqLd(faq)] });
 }
@@ -664,11 +678,12 @@ export function renderBalaganSouvenirs(m, lang) {
 ${crumbsHtml(lang, [[t.mode, BALAGAN], [t.tabs.souvenirs, slug]])}
 <div class="hero bz-banner"><p class="eyebrow">${esc(t.mode)}</p><h1>${esc(ru ? `Сувениры (${n})` : `Souvenirs (${n})`)}</h1>
 <p class="lead">${esc(ru ? 'Сувенир действует до конца забега. Первый — бесплатный, на выбор из трёх, до начала забега; ещё — после боссов и в ограниченных предложениях лавки. У каждого героя свой набор: по сувениру на способность, свои и общие.' : 'A souvenir lasts for the whole run. The first one is free, a pick of three before the run; more come after the bosses and as limited offers in the shop. Each hero has a set: one for each ability, their own and shared ones.')}</p></div>
-${tabs(lang, 'souvenirs')}
 <div class="bz-find"><input type="search" placeholder="${esc(ru ? 'Поиск: название или эффект (вампиризм, барьер, крит…)' : 'Search: a name or an effect (lifesteal, barrier, crit…)')}" aria-label="${esc(ru ? 'Поиск сувенира' : 'Search souvenirs')}" autocomplete="off" />${heroSelect(m, lang)}<label class="bz-check"><input type="checkbox" /> ${esc(ru ? 'Только под способности' : 'Ability souvenirs only')}</label></div>
 <p class="bz-count">${esc(ru ? 'Найдено:' : 'Found:')} <b>${n}</b></p>
 <div class="bz-list">${keys.map((k) => souvenirCard(m, k, lang, { who: true })).join('')}</div>
 <p class="bz-src">${esc(t.src(m.build))}</p>
+${tabs(lang, 'souvenirs')}
+${BG_FX}
 </main>`;
   return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script: FILTER_JS, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [t.tabs.souvenirs, slug]])] });
 }
@@ -685,11 +700,12 @@ export function renderBalaganRelics(m, lang) {
 ${crumbsHtml(lang, [[t.mode, BALAGAN], [t.tabs.relics, slug]])}
 <div class="hero bz-banner"><p class="eyebrow">${esc(t.mode)}</p><h1>${esc(ru ? `Реликвии героя (${n})` : `Antiques (${n})`)}</h1>
 <p class="lead">${esc(ru ? 'Реликвии — предметы события из набора героя: лавка предлагает только их. Покупай готовой или собирай по рецепту из обычных предметов и доплаты. У части реликвий несколько рецептов на выбор.' : 'Antiques are the event\'s items from a hero\'s set: the shop only offers those. Buy one ready or build it from regular items plus a fee; some have several recipes to choose from.')}</p></div>
-${tabs(lang, 'relics')}
 <div class="bz-find"><input type="search" placeholder="${esc(ru ? 'Поиск по названию или эффекту' : 'Search by name or effect')}" aria-label="${esc(ru ? 'Поиск реликвии' : 'Search antiques')}" autocomplete="off" />${heroSelect(m, lang)}</div>
 <p class="bz-count">${esc(ru ? 'Найдено:' : 'Found:')} <b>${n}</b></p>
 <div class="bz-list">${keys.map((k) => relicCard(m, k, lang, { who: true })).join('')}</div>
 <p class="bz-src">${esc(t.src(m.build))}</p>
+${tabs(lang, 'relics')}
+${BG_FX}
 </main>`;
   return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script: FILTER_JS, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [t.tabs.relics, slug]])] });
 }
@@ -896,7 +912,6 @@ export function renderBalaganUpgrades(m, lang) {
 ${crumbsHtml(lang, [[t.mode, BALAGAN], [t.tabs.upgrades, slug]])}
 <div class="hero bz-banner"><p class="eyebrow">${esc(t.mode)}</p><h1>${esc(ru ? 'Странный обмен: планировщик прокачки' : 'Strange Exchange: upgrade planner')}</h1>
 <p class="lead">${esc(ru ? `Улучшения покупаются до матча за очки и действуют во всех забегах, на любом герое. Всего ${tr.nodes.length} узлов на ${total} очков — на всё не хватит, поэтому важно выбрать ветки. Очки покупаются за шестерёнки; каждое следующее дороже.` : `Upgrades are bought before a match with points and work in every run, on any hero. ${tr.nodes.length} nodes cost ${total} points in all — more than you will have, so pick your branches. Points are bought with Cogs, each one dearer than the last.`)}</p></div>
-${tabs(lang, 'upgrades')}
 <div class="bz-plan">
 <div class="bz-plan-bar"><span class="pts"><b class="spent">0</b> / <span class="cap">${total}</span></span><label>${esc(ru ? 'Мои очки' : 'My points')} <input type="number" class="have" min="0" max="${total}" inputmode="numeric" placeholder="${total}" /></label><span class="sp"></span><button type="button" class="reset">${esc(ru ? 'Сбросить' : 'Reset')}</button><button type="button" class="primary share">${esc(ru ? 'Ссылка на план' : 'Link to the plan')}</button></div>
 <div class="bz-presets"><span>${esc(ru ? 'Начать с:' : 'Start from:')}</span>${presets.map(([k, l]) => `<button type="button" data-p="${k}">${esc(l)}</button>`).join('')}</div>
@@ -906,6 +921,8 @@ ${rows}
 </div>
 <section><h2>${esc(ru ? 'Ветки' : 'Branches')}</h2><dl class="bz-terms">${shown.map((b) => `<div><dt>${esc(ru ? b.ru : b.en)}</dt><dd>${esc([...new Set(b.nodes.map((k) => tr.types[N.get(k).type][lang].name))].join(', '))}</dd></div>`).join('')}</dl></section>
 <p class="bz-src">${esc(t.src(m.build))}</p>
+${tabs(lang, 'upgrades')}
+${BG_FX}
 </main>`;
   const script = `<script>window.__BZ=${JSON.stringify(js).replace(/</g, '\\u003c')};</script><script>${PLANNER_JS}</script>`;
   return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [t.tabs.upgrades, slug]])] });
@@ -989,7 +1006,6 @@ export function renderBalaganGuide(m, lang) {
 ${crumbsHtml(lang, [[t.mode, BALAGAN], [t.tabs.guide, slug]])}
 <div class="hero bz-banner"><p class="eyebrow">${esc(t.act)}</p><h1>${esc(ru ? 'Как играть в «Балаган безумия»' : 'How to play Midway of Madness')}</h1>
 <p class="lead">${esc(ru ? 'Кооперативный roguelike для 4 игроков: команда проходит раунды с врагами и боссами, между раундами закупается в лавке за кулисами и собирает сувениры, реликвии и примочки. Цель — одолеть Кольяччи, Короля кукол.' : 'A four-player co-op roguelike: the team fights through rounds of enemies and bosses, shops backstage between rounds and collects souvenirs, antiques and augments. The goal: defeat Cogliacci, the Puppet King.')}</p></div>
-${tabs(lang, 'guide')}
 <section><h2>${esc(ru ? `Забег: ${D.rounds.length} раундов` : `The run: ${D.rounds.length} rounds`)}</h2>
 <div class="bz-rounds">${stages.map((s) => `<ol>${s.map((r) => `<li${boss(r) ? ' class="boss"' : ''}>${esc(ru ? r.ru : r.en)}</li>`).join('')}</ol>`).join('')}</div>
 <p class="dim">${esc(ru ? 'Финалы этапов — бои с боссами. Смерти в сайдшоу не отнимают жизни.' : 'Each stage ends with a boss. Deaths in a sideshow do not cost lives.')}</p></section>
@@ -998,6 +1014,8 @@ ${tabs(lang, 'guide')}
 <section><h2>${esc(ru ? 'С чего начать' : 'Where to start')}</h2><ol><li>${esc(ru ? `Возьми бесплатного героя: ${m.list.filter((h) => h.free).map((h) => h.name).join(', ')}.` : `Take a free hero: ${m.list.filter((h) => h.free).map((h) => h.name).join(', ')}.`)}</li><li>${esc(ru ? 'Открой его страницу в гайде и выбери сборку через способность — под неё бери сувенир у Помятыша.' : 'Open the hero\'s page here and pick a build around one ability — take its souvenir from Crumpy.')}</li><li>${esc(ru ? 'Шестерёнки за первые забеги вложи в «Странный обмен» — начни с экономики.' : 'Spend the first Cogs on the Strange Exchange — economy first.')}</li></ol><p><a class="btn" href="${pageUrl(BALAGAN, lang)}">${esc(ru ? 'Выбрать героя' : 'Pick a hero')}</a></p></section>
 ${faqHtml(lang, faq)}
 <p class="bz-src">${esc(t.src(m.build))}</p>
+${tabs(lang, 'guide')}
+${BG_FX}
 </main>`;
   return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [t.tabs.guide, slug]]), faqLd(faq)] });
 }

@@ -347,6 +347,14 @@ html.ny .filters, html.ny .secnav { top: calc(var(--head-h) + 6px); }
 .top .hb:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .top .hb.on { background: linear-gradient(180deg, #FFC857, var(--accent)); color: #14100A; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 18px -8px rgba(255, 180, 58, 0.6); }
 .top .hb .ava { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
+/* the Midway of Madness guide: the carnival's colours and a blinking light, so it is seen */
+.top .hb.carn { position: relative; color: #ecd6ff; background: linear-gradient(135deg, rgba(192, 75, 255, 0.3), rgba(226, 69, 107, 0.22)); box-shadow: inset 0 0 0 1px rgba(192, 75, 255, 0.55); }
+.top .hb.carn:hover { color: #fff; background: linear-gradient(135deg, rgba(192, 75, 255, 0.45), rgba(226, 69, 107, 0.32)); }
+.top .hb.carn::after { content: ''; position: absolute; top: 3px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #FFB43A; box-shadow: 0 0 0 2px #0d0f15, 0 0 8px #FFB43A; animation: carnDot 1.6s ease-in-out infinite; }
+.top .hb.carn.on { color: #fff; background: linear-gradient(135deg, #B03CF0, #D9406A); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 18px -8px rgba(192, 75, 255, 0.8); }
+.top .hb.carn.on::after { display: none; }
+@keyframes carnDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.7); } }
+@media (prefers-reduced-motion: reduce) { .top .hb.carn::after { animation: none; } }
 .top .langsw { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: rgba(17, 21, 28, 0.7); font-family: Unbounded, Inter, sans-serif; font-size: 12px; font-weight: 600; color: var(--muted); text-decoration: none; }
 .top .langsw:hover { border-color: #2E3848; }
 .top .langsw .cur { color: var(--ink); }

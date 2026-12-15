@@ -1050,6 +1050,8 @@ const en = {
   'pool.avoidHint': 'Your heroes this draft suits worst.',
   'pool.rolesOnly': 'Only your roles: {roles}',
   'nav.match': 'Match analysis',
+  'nav.balagan': 'Midway',
+  'nav.balaganLong': 'Midway of Madness guide',
 
   'match.title': 'Match recap',
   'match.recent.prev': 'Earlier matches',
@@ -1845,6 +1847,8 @@ const ru: Record<StringKey, string> = {
   'win.d.unit': 'Все числа — вклад в шанс победы вашей команды, в процентных пунктах; маленькие выборки притянуты к нулю. Пары без данных не учитываются.',
   'win.needMe': 'Добавьте своего героя в слот «Вы», чтобы увидеть шанс победы по драфту.',
   'nav.match': 'Анализ матча',
+  'nav.balagan': 'Балаган',
+  'nav.balaganLong': 'Балаган безумия — гайд',
   'nav.profile': 'Мой профиль',
   'profile.title': 'Профиль игрока',
   'profile.lead': 'Dota ID, Steam64, ссылка на профиль или ник.',

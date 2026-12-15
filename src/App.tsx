@@ -293,6 +293,14 @@ export default function App() {
                 <span className="hidden lg:inline">{t('nav.match')}</span>
                 <span className="sr-only lg:hidden">{t('nav.match')}</span>
               </button>
+              {/* the Midway of Madness guide (static pages, scripts/seo/balagan.mjs): the carnival's colours, so it is seen */}
+              <a href={i18n.lang === 'ru' ? '/ru/balagan' : '/balagan'} className="nav-item nav-carn" title={t('nav.balaganLong')}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M2 20 12 5l10 15Z" /><path d="M10 20l2-5 2 5" /><path d="M12 5V2l4 1.5L12 5" />
+                </svg>
+                <span className="hidden lg:inline">{t('nav.balagan')}</span>
+                <span className="sr-only lg:hidden">{t('nav.balaganLong')}</span>
+              </a>
             </nav>
             {ready && page === 'main' && me.profile && !me.profile.hidden && (
               <span className="hidden sm:inline-flex"><PoolChip profile={me.profile} on={me.poolOn} onToggle={() => setPoolOn(!me.poolWanted)} /></span>

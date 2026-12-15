@@ -164,14 +164,16 @@ const ICONS = {
   meta: '<path d="M4 20h16" /><path d="M6 16V9" /><path d="M12 16V4" /><path d="M18 16v-5" />',
   profile: '<circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" />',
   match: '<path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 6-7" />',
+  balagan: '<path d="M2 20 12 5l10 15Z" /><path d="M10 20l2-5 2 5" /><path d="M12 5V2l4 1.5L12 5" />',
 };
 const HEAD_TEXT = {
-  en: { draft: 'Draft', meta: (p) => (p ? `Meta ${p}` : 'Heroes'), metaShort: 'Heroes', profile: 'My profile', match: 'Match analysis', language: 'Language' },
-  ru: { draft: 'Драфт', meta: (p) => (p ? `Мета ${p}` : 'Герои'), metaShort: 'Герои', profile: 'Мой профиль', match: 'Анализ матча', language: 'Язык' },
+  en: { draft: 'Draft', meta: (p) => (p ? `Meta ${p}` : 'Heroes'), metaShort: 'Heroes', profile: 'My profile', match: 'Match analysis', balagan: 'Midway', balaganLong: 'Midway of Madness guide', language: 'Language' },
+  ru: { draft: 'Драфт', meta: (p) => (p ? `Мета ${p}` : 'Герои'), metaShort: 'Герои', profile: 'Мой профиль', match: 'Анализ матча', balagan: 'Балаган', balaganLong: 'Балаган безумия — гайд', language: 'Язык' },
 };
 /**
  * The header of every public page: the app's own header (src/App.tsx) — the
- * logo, Draft, Meta, My profile, Match analysis, RU / EN — so moving between the app
+ * logo, Draft, Meta, My profile, Match analysis, the Midway of Madness guide
+ * (in the carnival's colours while the event is on), RU / EN — so moving between the app
  * and the meta does not change it. Profile and match open the app. The public
  * pages themselves are linked from the footer (siteFooterNav) and the text.
  * `section` 'heroes' marks Meta as the current page. The "this is me" player's
@@ -180,11 +182,11 @@ const HEAD_TEXT = {
 export function siteHeader(lang, slug, section) {
   const h = HEAD_TEXT[lang], other = lang === 'en' ? 'ru' : 'en', home = pageUrl(null, lang);
   const icon = (k) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
-  const btn = (k, href, label, short, on) => `<a class="hb${on ? ' on' : ''}" data-k="${k}" href="${esc(href)}" title="${esc(short)}"${on ? ' aria-current="page"' : ''}>${icon(k)}<span class="l">${esc(label)}</span><span class="sr s">${esc(short)}</span></a>`;
+  const btn = (k, href, label, short, on, cls = '') => `<a class="hb${cls}${on ? ' on' : ''}" data-k="${k}" href="${esc(href)}" title="${esc(short)}"${on ? ' aria-current="page"' : ''}>${icon(k)}<span class="l">${esc(label)}</span><span class="sr s">${esc(short)}</span></a>`;
   const langHref = slug === undefined ? pageUrl(null, other) : pageUrl(slug, other);
   return `<header class="top"><div class="wrap">
 <a class="logo" href="${home}" aria-label="LastPick"><img class="mark" src="/brand/lastpick-mark-small.svg" alt="" width="26" height="26" /><span class="wm" aria-hidden="true">LAST<b>PICK</b></span></a>
-<div class="acts"><nav class="seg" aria-label="LastPick">${btn('draft', home, h.draft, h.draft, false)}${btn('meta', pageUrl('heroes', lang), h.meta(PATCH), h.metaShort, section === 'heroes')}${btn('profile', `${home}?profile`, h.profile, h.profile, false)}${btn('match', `${home}?match`, h.match, h.match, false)}</nav><a class="langsw" href="${langHref}" hreflang="${other}" lang="${other}" aria-label="${esc(h.language)}: ${other === 'ru' ? 'Русский' : 'English'}" title="${other === 'ru' ? 'Русский' : 'English'}"><span${lang === 'ru' ? ' class="cur"' : ''}>RU</span><i aria-hidden="true">/</i><span${lang === 'en' ? ' class="cur"' : ''}>EN</span></a></div>
+<div class="acts"><nav class="seg" aria-label="LastPick">${btn('draft', home, h.draft, h.draft, false)}${btn('meta', pageUrl('heroes', lang), h.meta(PATCH), h.metaShort, section === 'heroes')}${btn('profile', `${home}?profile`, h.profile, h.profile, false)}${btn('match', `${home}?match`, h.match, h.match, false)}${btn('balagan', pageUrl('balagan', lang), h.balagan, h.balaganLong, String(slug ?? '').startsWith('balagan'), ' carn')}</nav><a class="langsw" href="${langHref}" hreflang="${other}" lang="${other}" aria-label="${esc(h.language)}: ${other === 'ru' ? 'Русский' : 'English'}" title="${other === 'ru' ? 'Русский' : 'English'}"><span${lang === 'ru' ? ' class="cur"' : ''}>RU</span><i aria-hidden="true">/</i><span${lang === 'en' ? ' class="cur"' : ''}>EN</span></a></div>
 </div></header>
 <script>(function(){try{var id=localStorage.getItem('lp.playerId'),c=id&&JSON.parse(localStorage.getItem('lp.players')||'{}')[id],a=c&&c.profile&&c.profile.avatar;if(!a||a.indexOf('https://')!==0)return;var s=document.querySelector('.top .hb[data-k="profile"] svg'),i=document.createElement('img');i.src=a;i.alt='';i.width=20;i.height=20;i.className='ava';i.onerror=function(){i.replaceWith(s)};s.replaceWith(i);}catch(e){}})();</script>`;
 }
