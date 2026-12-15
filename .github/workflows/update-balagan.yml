@@ -4,11 +4,20 @@ name: Update Midway of Madness guide
 # after a game update the souvenirs, relics, recipes and upgrades change by
 # themselves. A souvenir whose English text changed shows the game's English
 # until scripts/balagan/ru.json is updated; the run lists those in its summary.
-# Every day it also samples a day of runs from OpenDota (scripts/balagan/stats.mjs,
-# no key): the builds' win rates, the winners' items and the leveling.
+# Twice a day it also samples runs from OpenDota (scripts/balagan/stats.mjs,
+# no key): the builds' win rates, the winners' items, the leveling, and for
+# ~150 runs the souvenirs taken (from the replays' metadata files on Valve's
+# servers). Two schedules because GitHub may skip one; a change to this file
+# or to the sampler runs it at once.
 on:
   schedule:
     - cron: '41 6 * * *'
+    - cron: '23 17 * * *'
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/update-balagan.yml
+      - scripts/balagan/stats.mjs
   workflow_dispatch:
 
 permissions:
@@ -22,7 +31,7 @@ concurrency:
 jobs:
   balagan:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 100
     permissions:
       contents: write
     steps:
@@ -31,7 +40,8 @@ jobs:
           ref: main
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          # 22: zstd for the replays' metadata files
+          node-version: 22
 
       - name: Install dependencies
         run: npm ci
@@ -42,7 +52,7 @@ jobs:
       - name: Sample a day of runs (OpenDota)
         # a failed sample keeps yesterday's statistics
         continue-on-error: true
-        run: node scripts/balagan/stats.mjs --matches 1000
+        run: node scripts/balagan/stats.mjs --matches 800 --souvenirs 150 --minutes 70
 
       - name: Anything new?
         id: diff

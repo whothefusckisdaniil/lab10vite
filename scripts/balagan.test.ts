@@ -5,9 +5,9 @@ import { parseKV1, parseKV3, locTokens } from './balagan/kv.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { fill, values } from './balagan/import.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { addPlayer, buildOf, idMaps, sumDays } from './balagan/stats.mjs';
+import { addPlayer, buildOf, idMaps, metaSouvenirs, parseVBKV, sumDays } from './balagan/stats.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { balaganSlugs, heroStyles, loadBalagan, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
+import { balaganSlugs, heroStyles, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
 
 const data = JSON.parse(readFileSync('scripts/balagan/data.json', 'utf8'));
 const ru = JSON.parse(readFileSync('scripts/balagan/ru.json', 'utf8'));
@@ -185,5 +185,67 @@ describe('run statistics', () => {
     expect(panel.match(/class="bz-buy"/g)).toHaveLength(9);
     expect(panel).not.toContain('item_tango');
     expect(html).toContain('class="bz-mini"');
+  });
+});
+
+describe('souvenirs from the replay metadata', () => {
+  // binary KeyValues: 0 section, 1 string, 2 int32, 8 end
+  const str = (s: string) => Buffer.concat([Buffer.from(s, 'utf8'), Buffer.from([0])]);
+  const sec = (k: string, body: Buffer[]) => Buffer.concat([Buffer.from([0]), str(k), ...body, Buffer.from([8])]);
+  const s1 = (k: string, v: string) => Buffer.concat([Buffer.from([1]), str(k), str(v)]);
+  const i32 = (k: string, v: number) => { const b = Buffer.alloc(4); b.writeInt32LE(v); return Buffer.concat([Buffer.from([2]), str(k), b]); };
+  const item = (n: string, name: string, souv: number) => sec(n, [s1('name', name), i32('level', 1), i32('souvenir', souv), i32('slot', souv ? -1 : 0)]);
+  const player = (n: string, ability: string, items: Buffer[]) => sec(n, [i32('kills', 0), sec('ability_list', [sec('1', [s1('name', ability), i32('level', 4)])]), sec('item_list', items)]);
+  const kv = Buffer.concat([Buffer.from('VBKV'), Buffer.alloc(4), sec('dark_carnival_event_metadata', [s1('event_name', 'dark_carnival'), i32('won_game', 1), sec('player_list', [
+    player('1', 'legion_commander_overwhelming_odds_dc', [item('1', 'item_power_treads', 0), item('2', 'item_dark_carnival_relic_bronze_legion_emblem', 1), item('3', 'item_dark_carnival_relic_goblins_greed', 1)]),
+    player('2', 'kunkka_torrent', [item('1', 'item_dark_carnival_relic_tiny_boat', 1)]),
+  ])]), Buffer.from([8])]);
+  // the protobuf around it: whatever comes before the blob is skipped
+  const file = Buffer.concat([Buffer.from([8, 3, 16, 1, 42, kv.length & 0x7f | 0x80, kv.length >> 7]), kv]);
+
+  it('reads binary KeyValues', () => {
+    const root = parseVBKV(kv);
+    expect(root[0][0]).toBe('dark_carnival_event_metadata');
+    expect(root[0][1].find((x: [string, unknown]) => x[0] === 'won_game')[1]).toBe(1);
+  });
+
+  it('lists each player\'s souvenirs in the order taken', () => {
+    expect(metaSouvenirs(file)).toEqual([
+      { abilities: ['legion_commander_overwhelming_odds_dc'], souvenirs: ['item_dark_carnival_relic_bronze_legion_emblem', 'item_dark_carnival_relic_goblins_greed'] },
+      { abilities: ['kunkka_torrent'], souvenirs: ['item_dark_carnival_relic_tiny_boat'] },
+    ]);
+    expect(metaSouvenirs(Buffer.from('no metadata here'))).toBeNull();
+  });
+
+  it('counts the first souvenir and those taken after it, and tells what to take', () => {
+    const hero = data.heroes.find((h: { key: string }) => h.key === 'legion_commander');
+    const maps = { ab: new Map(), it: new Map() };
+    const day = { runs: 0, heroes: {} as Record<string, { sf: Record<string, number[]>; sc: Record<string, number[]> }> };
+    const E = 'item_dark_carnival_relic_bronze_legion_emblem', G = 'item_dark_carnival_relic_goblins_greed', V = 'item_dark_carnival_relic_veil_of_avernus';
+    for (let i = 0; i < 10; i++) addPlayer(day, { win: i < 6 }, hero, maps, i < 4 ? [E, G] : i === 4 ? [E, V] : [E]);
+    addPlayer(day, { win: true }, hero, maps, null);
+    const L = day.heroes.legion_commander;
+    expect(L.sf[E]).toEqual([10, 6]);
+    expect(L.sc[`${E}>${G}`]).toEqual([4, 4]);
+    const S = sumDays([day]).legion_commander;
+    // the emblem is the Overwhelming Odds souvenir: 4 of 10 runs took Goblin's Greed after it, all won; Veil once (too few)
+    const t = takesAfter(S, [E]);
+    expect(t).toMatchObject({ runs: 10, wins: 6 });
+    expect(t.list).toEqual([{ k: G, n: 4, w: 4, pct: 0.4, wr: 1 }]);
+    expect(takesAfter(S, ['item_dark_carnival_relic_pyrebrand'])).toBeNull();
+    expect(TAKE_RUNS).toBeGreaterThan(1);
+
+    // on the page: the build's tab says what to take after its souvenir, and every build with runs has a win rate
+    const odds = Object.keys(hero.byAbility).find((a) => hero.byAbility[a][0] === E) as string;
+    const stats = { heroes: {}, items: {}, days: { d: { runs: 10, heroes: { legion_commander: { n: 10, w: 6, builds: { [odds]: { n: 5, w: 3, items: {}, orders: {}, slots: [] } }, sf: L.sf, sc: L.sc } } } } };
+    const m2 = makeBalagan({ data, ru, heroes: JSON.parse(readFileSync('public/data/heroes.json', 'utf8')), ruNames: {}, stats });
+    const html = renderBalaganHero(m2, 'legion_commander', 'ru');
+    const panel = html.slice(html.indexOf(`id="b-${odds}"`), html.indexOf('</section>', html.indexOf(`id="b-${odds}"`)));
+    expect(panel).toContain('Если выпадут — бери');
+    expect(panel).toContain('Razzil');
+    expect(panel).toContain('берут <b>40%</b>');
+    expect(panel).not.toContain('Veil of Avernus');
+    expect(html).toContain('побед <b>60%</b>');
+    expect(html).toContain('5 забегов');
   });
 });
