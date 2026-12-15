@@ -429,7 +429,6 @@ const tabs = (lang, current) => `<nav class="bz-tabs" aria-label="${esc(T[lang].
 function crumbsLd(lang, trail) {
   return { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'LastPick', item: `${SITE}${pageUrl(null, lang)}` }, ...trail.map(([name, slug], i) => ({ '@type': 'ListItem', position: i + 2, name, item: absUrl(slug, lang) }))] };
 }
-const crumbsHtml = (lang, trail) => `<nav class="crumbs" aria-label="${lang === 'ru' ? 'Навигация' : 'Breadcrumbs'}"><a href="${pageUrl(null, lang)}">LastPick</a>${trail.map(([name, slug], i) => (i === trail.length - 1 ? ` / <span>${esc(name)}</span>` : ` / <a href="${pageUrl(slug, lang)}">${esc(name)}</a>`)).join('')}</nav>`;
 const faqLd = (faq) => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
 const faqHtml = (lang, faq) => `<section><h2>${lang === 'ru' ? 'Частые вопросы' : 'Questions'}</h2><dl class="faq">${faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl></section>`;
 const pageLd = (lang, slug, title, description) => ({ '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url: absUrl(slug, lang), inLanguage: lang, isPartOf: { '@type': 'WebSite', name: 'LastPick', url: `${SITE}/` } });
@@ -490,7 +489,6 @@ export function renderBalaganHub(m, lang) {
   const bestHtml = best.length >= 3 ? `<section class="bz-best"><h2>${esc(ru ? 'Чаще всех побеждают сейчас' : 'Winning most right now')}</h2><p class="dim">${esc(ru ? `Доля выигранных забегов за сутки; в среднем по режиму — ${Math.round(m.stats.winPct * 100)}%.` : `Share of runs won over the last day; the mode's average is ${Math.round(m.stats.winPct * 100)}%.`)}</p><ol class="bz-podium">${best.map(([h, r], i) => `<li><a href="${heroHref(h, lang)}"><b class="pl">${i + 1}</b><img src="/heroes/${esc(h.key)}.webp" alt="" width="256" height="144" loading="lazy" decoding="async" /><span class="nm">${esc(heroName(h, lang))}</span><span class="wr">${Math.round(r.wr * 100)}%<small>${esc(ru ? runsN(r.n) : `${num(r.n, lang)} runs`)}</small></span></a></li>`).join('')}</ol></section>` : '';
   const chips = [['', ru ? 'Все' : 'All'], ['free', ru ? 'Бесплатные' : 'Free'], ['melee', ru ? 'Ближние' : 'Melee'], ['ranged', ru ? 'Дальние' : 'Ranged']];
   const body = `<main class="wrap wide">
-${crumbsHtml(lang, [[t.mode, BALAGAN]])}
 <div class="hero bz-banner bz-banner-hub">
 <div class="bz-banner-tx">
 <p class="eyebrow">${esc(t.act)}</p>
@@ -629,7 +627,6 @@ ${step(++n, ru ? `Примочки на ${ab.name}` : `Augments for ${ab.name}`)
   ];
 
   const body = `<main class="wrap wide">
-${crumbsHtml(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]])}
 <div class="hero bz-banner bz-head" style="--art:url('/heroes/${esc(h.key)}.webp')">
 <div class="bz-por"><span class="bz-hat" aria-hidden="true"></span><img src="/heroes/${esc(h.key)}.webp" alt="${esc(h.name)}" width="256" height="144" fetchpriority="high" decoding="async" /></div>
 <div class="bz-banner-tx">
@@ -687,7 +684,6 @@ export function renderBalaganSouvenirs(m, lang) {
   const title = ru ? `Все сувениры Балагана безумия (${n}) — эффекты и герои` : `Every Midway of Madness souvenir (${n}) — effects and heroes`;
   const description = ru ? `Все ${n} сувениров «Балагана безумия» с эффектами и числами из игры: какие усиливают способности героев, какие выпадают всем. Поиск по эффекту и фильтр по герою.` : `All ${n} Midway of Madness souvenirs with their effects and numbers from the game: which ones work on a hero's ability and which anyone can get. Search and filter by hero.`;
   const body = `<main class="wrap wide">
-${crumbsHtml(lang, [[t.mode, BALAGAN], [t.tabs.souvenirs, slug]])}
 <div class="hero bz-banner"><p class="eyebrow">${esc(t.mode)}</p><h1>${esc(ru ? `Сувениры (${n})` : `Souvenirs (${n})`)}</h1>
 <p class="lead">${esc(ru ? 'Сувенир действует до конца забега. Первый — бесплатный, на выбор из трёх, до начала забега; ещё — после боссов и в ограниченных предложениях лавки. У каждого героя свой набор: по сувениру на способность, свои и общие.' : 'A souvenir lasts for the whole run. The first one is free, a pick of three before the run; more come after the bosses and as limited offers in the shop. Each hero has a set: one for each ability, their own and shared ones.')}</p></div>
 <div class="bz-find"><input type="search" placeholder="${esc(ru ? 'Поиск: название или эффект (вампиризм, барьер, крит…)' : 'Search: a name or an effect (lifesteal, barrier, crit…)')}" aria-label="${esc(ru ? 'Поиск сувенира' : 'Search souvenirs')}" autocomplete="off" />${heroSelect(m, lang)}<label class="bz-check"><input type="checkbox" /> ${esc(ru ? 'Только под способности' : 'Ability souvenirs only')}</label></div>
@@ -709,7 +705,6 @@ export function renderBalaganRelics(m, lang) {
   const title = ru ? `Реликвии героя в Балагане безумия (${n}) — рецепты и эффекты` : `Midway of Madness antiques (${n}) — recipes and effects`;
   const description = ru ? `Все ${n} реликвий «Балагана безумия»: из каких предметов собирать, сколько стоит рецепт, что дают и у каких героев они в наборе. Фильтр по герою.` : `All ${n} Midway of Madness antiques: what to build them from, the recipe cost, what they give and which heroes get them. Filter by hero.`;
   const body = `<main class="wrap wide">
-${crumbsHtml(lang, [[t.mode, BALAGAN], [t.tabs.relics, slug]])}
 <div class="hero bz-banner"><p class="eyebrow">${esc(t.mode)}</p><h1>${esc(ru ? `Реликвии героя (${n})` : `Antiques (${n})`)}</h1>
 <p class="lead">${esc(ru ? 'Реликвии — предметы события из набора героя: лавка предлагает только их. Покупай готовой или собирай по рецепту из обычных предметов и доплаты. У части реликвий несколько рецептов на выбор.' : 'Antiques are the event\'s items from a hero\'s set: the shop only offers those. Buy one ready or build it from regular items plus a fee; some have several recipes to choose from.')}</p></div>
 <div class="bz-find"><input type="search" placeholder="${esc(ru ? 'Поиск по названию или эффекту' : 'Search by name or effect')}" aria-label="${esc(ru ? 'Поиск реликвии' : 'Search antiques')}" autocomplete="off" />${heroSelect(m, lang)}</div>
@@ -921,7 +916,6 @@ export function renderBalaganUpgrades(m, lang) {
   const byEnAll = Object.fromEntries(branches.map((b) => [b.en, b.start]));
   js.rest = Object.keys(REST_WEIGHTS).map((en) => byEnAll[en]).filter(Boolean);
   const body = `<main class="wrap wide">
-${crumbsHtml(lang, [[t.mode, BALAGAN], [t.tabs.upgrades, slug]])}
 <div class="hero bz-banner"><p class="eyebrow">${esc(t.mode)}</p><h1>${esc(ru ? 'Странный обмен: планировщик прокачки' : 'Strange Exchange: upgrade planner')}</h1>
 <p class="lead">${esc(ru ? `Улучшения покупаются до матча за очки и действуют во всех забегах, на любом герое. Всего ${tr.nodes.length} узлов на ${total} очков — на всё не хватит, поэтому важно выбрать ветки. Очки покупаются за шестерёнки; каждое следующее дороже.` : `Upgrades are bought before a match with points and work in every run, on any hero. ${tr.nodes.length} nodes cost ${total} points in all — more than you will have, so pick your branches. Points are bought with Cogs, each one dearer than the last.`)}</p></div>
 <div class="bz-plan">
@@ -1015,7 +1009,6 @@ export function renderBalaganGuide(m, lang) {
     ['How do I unlock the next difficulty?', 'Beat Cogliacci on the current one. The last, Insanity, grows endlessly with each win.'],
   ];
   const body = `<main class="wrap wide">
-${crumbsHtml(lang, [[t.mode, BALAGAN], [t.tabs.guide, slug]])}
 <div class="hero bz-banner"><p class="eyebrow">${esc(t.act)}</p><h1>${esc(ru ? 'Как играть в «Балаган безумия»' : 'How to play Midway of Madness')}</h1>
 <p class="lead">${esc(ru ? 'Кооперативный roguelike для 4 игроков: команда проходит раунды с врагами и боссами, между раундами закупается в лавке за кулисами и собирает сувениры, реликвии и примочки. Цель — одолеть Кольяччи, Короля кукол.' : 'A four-player co-op roguelike: the team fights through rounds of enemies and bosses, shops backstage between rounds and collects souvenirs, antiques and augments. The goal: defeat Cogliacci, the Puppet King.')}</p></div>
 <section><h2>${esc(ru ? `Забег: ${D.rounds.length} раундов` : `The run: ${D.rounds.length} rounds`)}</h2>
