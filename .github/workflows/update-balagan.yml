@@ -80,11 +80,23 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          msg="chore(balagan): refresh Midway of Madness data and run statistics ($(date -u +%F))"
           git add scripts/balagan/data.json scripts/balagan/stats.json
-          git commit -m "chore(balagan): refresh Midway of Madness data and run statistics ($(date -u +%F))"
+          git commit -m "$msg"
           for attempt in 1 2 3; do
             if git push origin HEAD:main; then exit 0; fi
-            git pull --rebase origin main
+            # main moved while the run sampled (an hour): no rebase, it can stop on
+            # data.json and lose the run. Take main as it is now, put this run's
+            # statistics on it (only this workflow writes stats.json) and import
+            # the game files again with main's own importer.
+            cp scripts/balagan/stats.json "$RUNNER_TEMP/stats.json"
+            git fetch origin main
+            git reset --hard origin/main
+            cp "$RUNNER_TEMP/stats.json" scripts/balagan/stats.json
+            node scripts/balagan/import.mjs || git checkout -- scripts/balagan/data.json
+            git add scripts/balagan/data.json scripts/balagan/stats.json
+            if git diff --cached --quiet; then echo "Nothing new over main."; exit 0; fi
+            git commit -m "$msg"
           done
           echo "::error::Could not push the Midway of Madness data after 3 attempts."
           exit 1
