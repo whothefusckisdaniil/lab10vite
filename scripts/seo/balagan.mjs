@@ -413,9 +413,10 @@ const relicIcon = (m, key, size = 40) => {
   return r?.icon ? `<span class="ic item s${size}">${cdnImg(r.icon, Math.round(size * 1.375), size)}</span>` : badge(r?.name ?? '?', size, 'relic item');
 };
 const heroPix = (h, lang) => `<img src="/heroes/icons/${esc(h.key)}.png" alt="${esc(heroName(h, lang))}" title="${esc(heroName(h, lang))}" width="24" height="24" loading="lazy" decoding="async" />`;
-const heroName = (h, lang) => (lang === 'ru' ? h.ru : h.name);
+// Hero names stay in English in both languages (the Russian client keeps them English); Russian names only feed search.
+const heroName = (h, _lang) => h.name;
 /** "Legion Commander" or, in Russian, "Легион Коммандер (Legion Commander)" where they differ. */
-const heroFull = (h, lang) => (lang === 'ru' && h.ru !== h.name ? `${h.name} (${h.ru})` : h.name);
+const heroFull = (h, _lang) => h.name;
 const heroHref = (h, lang) => pageUrl(`${BALAGAN}/${h.slug}`, lang);
 /** «1 забегу», «3 забегам», «25 забегам» — after «по». */
 const runsRu = (n) => `${Number(n).toLocaleString('ru-RU')} ${n % 10 === 1 && n % 100 !== 11 ? 'забегу' : 'забегам'}`;

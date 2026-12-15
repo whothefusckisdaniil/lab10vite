@@ -181,7 +181,7 @@ describe('the Midway of Madness pages', () => {
 
   it('put the builds, relics and FAQ on a hero page', () => {
     const html = renderBalaganHero(m, 'legion_commander', 'ru');
-    expect(html).toContain('<title>Legion Commander (');
+    expect(html).toContain('<title>Legion Commander в Балагане безумия');
     expect(html).toContain('Bronze Legion Emblem');
     expect(html).toContain('сборка через');
     expect(html).toContain('"@type":"FAQPage"');

@@ -1294,7 +1294,7 @@ export function renderHeroPage(model, id, lang) {
   const n = heroName(h, lang);
   const nFull = h.name;
   // the search snippet keeps the Russian name too: people search for "пудж"
-  const nSeo = lang === 'ru' && h.ru !== h.name ? `${h.name} (${h.ru})` : h.name;
+  const nSeo = h.name;
   const patch = model.patch;
   const posName = t.posLong[m.pos];
   const curveText = m.trend == null ? c.curveFlat : m.trend >= TREND ? c.curveUp(n, fmt(lang, m.trend)) : m.trend <= -TREND ? c.curveDown(n, fmt(lang, -m.trend)) : c.curveFlat;
@@ -1495,7 +1495,7 @@ export function renderPairPage(model, key, lang) {
   const dw = d && (W === A ? d : { ...d, wr: 100 - d.wr, adv: -d.adv });
   const verdict = !d ? '' : even ? c.even(A.name, B.name, fmt(lang, d.wr), num(lang, d.g)) : c.beats(W.name, L.name, fmt(lang, dw.wr), num(lang, d.g), fmt(lang, dw.adv));
   const baseA = model.base.ALL.get(A.id) ?? 50, baseB = model.base.ALL.get(B.id) ?? 50;
-  const seo = (h) => (lang === 'ru' && h.ru !== h.name ? `${h.name} (${h.ru})` : h.name);
+  const seo = (h) => h.name;
   // measured as written in the HTML: a name with "&" (Bex & Bogg) is longer there
   const title = c.titles(A.name, B.name, patch).find((x) => esc(x).length <= 70) ?? c.titles(A.name, B.name, patch)[2];
   const description = c.desc(seo(A), seo(B), verdict, patch);
@@ -1592,7 +1592,7 @@ export function renderPositionPage(model, id, pos, lang) {
   const place = view.findIndex((x) => x.id === id);
   const row = view[place];
   const pn = t.pos[pos];
-  const nSeo = lang === 'ru' && h.ru !== h.name ? `${h.name} (${h.ru})` : h.name;
+  const nSeo = h.name;
   const fill = (x, n) => x.replace(/%N%/g, n).replace(/%P%/g, pos).replace(/%PATCH%/g, patch);
   const titles = lang === 'ru' ? q.titles() : [`${h.name} Position ${pos} (${pn}): Build & Win Rate (%PATCH%) | LastPick`, `${h.name} Pos ${pos}: Build & Win Rate (%PATCH%) | LastPick`, `${h.name} Pos ${pos} — Dota 2 %PATCH%`];
   const title = titles.map((x) => fill(x, nSeo)).find((x) => esc(x).length <= 70) ?? titles.map((x) => fill(x, h.name)).find((x) => esc(x).length <= 70) ?? fill(titles[2], h.name);

@@ -80,10 +80,8 @@ describe('hero pages', () => {
         // the section menu points at sections that exist; lists of 10 start folded
         for (const href of page.match(/<nav class="secnav"[\s\S]*?<\/nav>/)![0].match(/href="#([a-z]+)"/g)!) expect(page).toContain(`id="${href.slice(7, -1)}"`);
         if (/<ol class="pairs clip">(<li>[\s\S]*?<\/li>){6}/.test(page)) expect(page).toContain('class="showmore"');
-        // names in English on the page; the Russian name only in the title and the description
-        const body = page.slice(page.indexOf('<body>'));
-        if (h.ru !== h.name) expect(body).not.toContain(h.ru);
-        if (lang === 'ru' && h.ru !== h.name) expect(tag(page, /<title>([^<]+)<\/title>/)! + tag(page, /<meta name="description" content="([^"]+)"/)).toContain(h.ru);
+        // hero names in English everywhere, the title and the description included
+        if (h.ru !== h.name) expect(page).not.toContain(h.ru);
       }
     });
   }
