@@ -7,7 +7,7 @@ import { fill, values } from './balagan/import.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { addPlayer, buildOf, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket, sumTotals, totalsTodo, TOTALS_FROM, encodeIds, decodeIds, stratzPlayer } from './balagan/stats.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { ONE_OF, oneOfEach, levelSlots, souvStyle, sharedFor, modeShift, partsOf, balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
+import { sameEffectGroups, oneOfEach, levelSlots, souvStyle, sharedFor, modeShift, partsOf, balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
 
 const data = JSON.parse(readFileSync('scripts/balagan/data.json', 'utf8'));
 const ru = JSON.parse(readFileSync('scripts/balagan/ru.json', 'utf8'));
@@ -82,11 +82,15 @@ describe('what a hero page suggests', () => {
     }
   });
 
-  it('never suggests two items with the same effect (Vladmir\'s Offering and Satanic)', () => {
+  it('never suggests two items with the same effect (Vladmir\'s Offering and Satanic) or two pairs of boots', () => {
     expect(oneOfEach([{ k: 'item_satanic' }, { k: 'item_bkb' }, { k: 'item_vladmir' }, { k: 'item_lifesteal' }]).map((x) => x.k)).toEqual(['item_satanic', 'item_bkb']);
     const m = loadBalagan('.');
     for (const h of m.list) for (const [a, B] of Object.entries<{ items: { k: string }[] }>(h.st.builds)) {
-      for (const g of ONE_OF) expect(B.items.filter((x) => g.includes(x.k)).length, `${h.key} ${a}`).toBeLessThanOrEqual(1);
+      const seen = new Map<string | number, string>();
+      for (const x of B.items) for (const g of sameEffectGroups(m.data, x.k)) {
+        expect(seen.get(g), `${h.key} ${a}: ${x.k} with ${seen.get(g)}`).toBeUndefined();
+        seen.set(g, x.k);
+      }
     }
   });
 
