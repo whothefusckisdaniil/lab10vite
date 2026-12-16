@@ -1,6 +1,6 @@
 {
  "source": {
-  "build": "7034",
+  "build": "7035",
   "version": null,
   "mode": {
    "en": "Midway of Madness",
@@ -4170,7 +4170,7 @@
      "t": "Upon dying, turn into a burning sun that burns nearby enemies for 40 + 100% of your Strength as magical damage per second. After 6 seconds the sun explodes, stunning nearby enemies for 1.5 seconds and reviving you with full health and mana and refreshed abilities. The sun has 8 pip health.\n\nCan only trigger once per stage."
     }
    ],
-   "src": "b0169aa921c5",
+   "src": "20d5e96d3641",
    "icon": "abilities/phoenix_supernova.png"
   },
   "item_dark_carnival_relic_gummy_vitamin": {
@@ -4596,10 +4596,10 @@
    "active": false,
    "en": [
     {
-     "t": "When Gunslinger procs, hit targets fire off a Dead Shot with 50% of Dead Shot's damage."
+     "t": "When Gunslinger procs, hit targets fire off a Dead Shot with 50% of Dead Shot's damage.\nCooldown: 2s"
     }
    ],
-   "src": "efeb71ab0e25",
+   "src": "0416cf0f71ac",
    "icon": null
   },
   "item_dark_carnival_relic_restless_round": {
@@ -21304,7 +21304,7 @@
    {
     "k": "slow_pct",
     "en": "MOVEMENT SLOW",
-    "ru": null,
+    "ru": "ЗАМЕДЛЕНИЕ ПЕРЕДВИЖЕНИЯ",
     "pct": true,
     "by": [
      "8",
