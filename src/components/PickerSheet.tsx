@@ -21,6 +21,7 @@ export function PickerSheet({ heroes, taken, target, setTarget, counts, limits, 
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null);
   const prevCounts = useRef(counts);
+  const kb = useKeyboardInset();
 
   // Close once the list being filled is full (the 5th enemy was just picked).
   useEffect(() => {
@@ -57,11 +58,19 @@ export function PickerSheet({ heroes, taken, target, setTarget, counts, limits, 
     <>
       <div className="scrim" onClick={onClose} aria-hidden="true" />
       <div
-        className="sheet"
+        className="sheet sheet-picker"
         role="dialog"
         aria-modal="true"
         aria-label={t('picker.title')}
-        style={{ height: '85dvh', transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? 'none' : 'transform 180ms ease-out' }}
+        style={{
+          // with the keyboard open the sheet sits right above it and fits the visible part of the screen:
+          // the search field stays on top, the hero grid scrolls under it
+          height: kb ? `${Math.round(kb.height - 8)}px` : '85dvh',
+          maxHeight: '85dvh',
+          bottom: kb ? `${Math.round(kb.bottom)}px` : undefined,
+          transform: drag ? `translateY(${drag}px)` : undefined,
+          transition: drag ? 'none' : 'transform 180ms ease-out',
+        }}
       >
         <div
           className="flex-none cursor-grab touch-none px-4 pb-3"
@@ -88,4 +97,30 @@ export function PickerSheet({ heroes, taken, target, setTarget, counts, limits, 
       </div>
     </>
   );
+}
+
+/**
+ * The on-screen keyboard, from the visual viewport: how far the visible area's
+ * bottom is above the layout viewport's bottom, and how tall the visible area
+ * is. null when no keyboard is open (or the browser has no visualViewport).
+ */
+function useKeyboardInset(): { bottom: number; height: number } | null {
+  const [inset, setInset] = useState<{ bottom: number; height: number } | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      const bottom = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      // under 80px it is the browser's toolbar moving, not a keyboard
+      setInset(bottom > 80 ? { bottom, height: vv.height } : null);
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, []);
+  return inset;
 }

@@ -740,6 +740,10 @@ body {
   @media (min-width: 768px) {
     .sheet { left: 50%; right: auto; width: 640px; margin-left: -320px; }
   }
+  /* The hero picker focuses its search field as it opens: a slide from below would put the field
+     off screen at that moment, and iOS would scroll the page to it (the sheet's top then ends up
+     above the screen once the slide is over). It fades in, already in place. */
+  .sheet-picker { animation: fadeIn 160ms ease-out both; }
   .sheet-handle { width: 40px; height: 4px; border-radius: 4px; background: var(--color-line-2); margin: 8px auto 4px; }
   .side-panel {
     position: fixed;
