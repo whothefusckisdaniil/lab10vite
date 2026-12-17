@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain .mjs build scripts
 import { parseKV1, parseKV3, locTokens } from './balagan/kv.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { fill, values } from './balagan/import.mjs';
+import { fill, values, stats } from './balagan/import.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { addPlayer, buildOf, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket, sumTotals, totalsTodo, TOTALS_FROM, encodeIds, decodeIds, stratzPlayer } from './balagan/stats.mjs';
 // @ts-expect-error plain .mjs build scripts
@@ -70,6 +70,21 @@ describe('the Midway of Madness data', () => {
   });
 });
 
+describe('item stats from the game\'s tooltips', () => {
+  it('reads "+$var", "%+$var" and spelled-out "%+Label" lines', () => {
+    const en = new Map([['dota_tooltip_ability_item_x_bonus_damage', '+$damage'], ['dota_tooltip_ability_item_x_attack_lifesteal', '%+$lifesteal'], ['dota_tooltip_ability_item_x_slow_resistance', '%+Slow Resistance'], ['dota_tooltip_ability_item_x_zero', '+$damage']]);
+    const abilEn = new Map([['dota_ability_variable_damage', 'Damage'], ['dota_ability_variable_lifesteal', 'Lifesteal'], ['dota_tooltip_ability_item_y_slow_res', '%+Slow Resistance']]);
+    const abilRu = new Map([['dota_ability_variable_damage', 'к урону'], ['dota_ability_variable_lifesteal', 'к вампиризму'], ['dota_tooltip_ability_item_y_slow_res', '%+ к сопротивлению замедлениям']]);
+    expect(stats('item_x', { bonus_damage: 45, attack_lifesteal: 20, slow_resistance: 30, zero: 0 }, en, abilEn, abilRu)).toEqual([
+      { v: '+45', en: 'Damage', ru: 'к урону' }, { v: '+20%', en: 'Lifesteal', ru: 'к вампиризму' }, { v: '+30%', en: 'Slow Resistance', ru: 'к сопротивлению замедлениям' }]);
+  });
+
+  it('Paladin Sword shows its lifesteal', () => {
+    const p = JSON.parse(readFileSync('scripts/balagan/data.json', 'utf8')).antiques.item_dc_paladin_sword;
+    expect(p.stats.map((x: { v: string; ru: string }) => `${x.v} ${x.ru}`)).toContain('+20% к вампиризму');
+  });
+});
+
 describe('what a hero page suggests', () => {
   it('levels only as the game allows: an ability\'s r-th point needs hero level 2r − 1', () => {
     // the most common ability at every point is A, which nobody can play
@@ -85,6 +100,8 @@ describe('what a hero page suggests', () => {
   it('never suggests two items with the same effect (Vladmir\'s Offering and Satanic) or two pairs of boots', () => {
     expect(oneOfEach([{ k: 'item_satanic' }, { k: 'item_bkb' }, { k: 'item_vladmir' }, { k: 'item_lifesteal' }]).map((x) => x.k)).toEqual(['item_satanic', 'item_bkb']);
     const m = loadBalagan('.');
+    // one Dragon Lance goes into one item: Hydra's Breath and Ballista are alternatives
+    expect(oneOfEach([{ k: 'item_hydras_breath' }, { k: 'item_greater_crit' }, { k: 'item_dc_ballista' }], m.data).map((x) => x.k)).toEqual(['item_hydras_breath', 'item_greater_crit']);
     for (const h of m.list) for (const [a, B] of Object.entries<{ items: { k: string }[] }>(h.st.builds)) {
       const seen = new Map<string | number, string>();
       for (const x of B.items) for (const g of sameEffectGroups(m.data, x.k)) {

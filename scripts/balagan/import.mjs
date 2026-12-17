@@ -138,19 +138,33 @@ function plural(text, n, lang) {
   });
 }
 
-/** "+$all" stat lines of an item: [{ v, en, ru }]. */
-function stats(key, vals, en, abilEn, abilRu) {
+/**
+ * Stat lines of an item: [{ v, en, ru }]. The game writes them three ways:
+ * "+$all" (a value + a shared label), "%+$lifesteal" (the same with "%") and
+ * "%+Slow Resistance" (the label spelled out; Russian from the shared label
+ * with that English text, when there is one).
+ */
+export function stats(key, vals, en, abilEn, abilRu) {
   const out = [];
+  const byText = new Map();
+  for (const [k, v] of abilEn) if (k.startsWith('dota_ability_variable_') && !byText.has(v.trim().toLowerCase())) byText.set(v.trim().toLowerCase(), k);
+  // a spelled-out label no shared one has: the same line of a regular item ("%+Spell Amplification" of Kaya)
+  for (const [k, v] of abilEn) {
+    const t = /^%?[+-]([A-Za-z][A-Za-z '\-]*)$/.exec(v.trim())?.[1]?.trim().toLowerCase();
+    if (t && !byText.has(t) && /^[%+-]*\s*[^$%]/.test(abilRu.get(k) ?? '$')) byText.set(t, k);
+  }
   for (const [k, v] of en) {
     if (!k.startsWith(`dota_tooltip_ability_${key}_`)) continue;
-    const m = /^([+-]?)\$([a-z_]+)$/.exec(v.trim());
+    const m = /^(%)?([+-]?)(?:\$([a-z_]+)|([A-Za-z][A-Za-z '\-]*))$/.exec(v.trim());
     if (!m) continue;
     const name = k.slice(`dota_tooltip_ability_${key}_`.length);
     const val = vals[name];
-    if (val === undefined || val === '0') continue;
-    const label = (t) => t.get(`dota_ability_variable_${m[2]}`);
-    if (!label(abilEn)) continue;
-    out.push({ v: `${m[1] || '+'}${val}`, en: label(abilEn), ru: label(abilRu) ?? label(abilEn) });
+    if (val === undefined || val === '0' || val === 0) continue;
+    const varKey = m[3] ? `dota_ability_variable_${m[3]}` : byText.get(m[4].trim().toLowerCase());
+    const enLabel = m[3] ? abilEn.get(varKey) : m[4].trim();
+    if (!enLabel) continue;
+    const ruLabel = ((varKey && abilRu.get(varKey)) || enLabel).replace(/^[%+\-\s]+/, '').trim();
+    out.push({ v: `${m[2] || '+'}${val}${m[1] ? '%' : ''}`, en: enLabel, ru: ruLabel });
   }
   return out;
 }

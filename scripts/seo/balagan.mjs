@@ -163,10 +163,23 @@ function shiftText(m, lang) {
  */
 /** Items whose main effect is the same: a build takes one of each group (the most popular), never two. */
 export const ONE_OF = [['item_vladmir', 'item_ristuls_devotion', 'item_satanic', 'item_mask_of_madness', 'item_lifesteal']]; // attack lifesteal; Ristul's Devotion is the mode's Vladmir upgrade
-/** The groups an item belongs to: those of ONE_OF, and 'boots' for Boots of Speed and anything made from them (a hero wears one pair). */
+/** A made item this costly, inside two items of a build, makes them alternatives (Dragon Lance in Hydra's Breath and Ballista). */
+export const SHARED_PART_COST = 1000;
+/**
+ * The groups an item belongs to: those of ONE_OF; 'boots' for Boots of Speed
+ * and anything made from them (a hero wears one pair); and 'part:<key>' for
+ * each costly made item it is built from, or is itself (one Dragon Lance goes
+ * into one item).
+ */
 export function sameEffectGroups(D, k) {
   const g = ONE_OF.flatMap((x, i) => (x.includes(k) ? [i] : []));
-  if (k === 'item_boots' || (D && partsOf(D, k).has('item_boots'))) g.push('boots');
+  if (!D) return g;
+  const parts = partsOf(D, k);
+  if (k === 'item_boots' || parts.has('item_boots')) { g.push('boots'); return g; }
+  for (const c of [k, ...parts]) {
+    const x = D.antiques[c] ?? D.items[c];
+    if (x?.variants?.length && (x.cost ?? 0) >= SHARED_PART_COST) g.push(`part:${c}`);
+  }
   return g;
 }
 export function oneOfEach(items, D = null) {
@@ -452,7 +465,7 @@ const plain = (t) => t.blocks.map((b) => `${b.h ? `${b.h}. ` : ''}${b.t.replace(
 function statsHtml(r, lang) {
   if (!r.stats?.length) return '';
   const clean = (x) => String(x).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-  return `<ul class="bz-stats">${r.stats.map((s) => `<li>${esc(s.v)} ${esc(clean(lang === 'ru' ? s.ru : s.en))}</li>`).join('')}</ul>`;
+  return `<ul class="bz-stats">${r.stats.map((s) => `<li><b>${esc(s.v)}</b> ${esc(clean(lang === 'ru' ? s.ru : s.en))}</li>`).join('')}</ul>`;
 }
 
 /** "item_pelt_of_the_old_wolf" → "Pelt of the Old Wolf": a recipe part the item list has no name for. */
@@ -768,7 +781,9 @@ ${step(++n, ru ? `Примочки на ${ab.name}` : `Augments for ${ab.name}`)
     const r = D.antiques[k];
     const tx = m.text(k, lang);
     const stats = statsSpan(r, lang);
-    return `<details class="bz-relic" id="${esc(k.replace(/^item_(dc_)?/, 'r-'))}"><summary><span class="hd">${relicIcon(m, k, 48)}<span class="nm"><b>${esc(r.name)}</b>${r.cost ? `<small class="gold">${esc(num(r.cost, lang))} ${esc(t.gold)}</small>` : ''}</span><i class="chev" aria-hidden="true"></i></span>${stats}<span class="more">${esc(ru ? 'Рецепт и эффект' : 'Recipe and effect')}</span></summary><div class="bz-relic-body"><div><div class="bz-sub">${esc(ru ? 'Рецепт' : 'Recipe')}</div>${recipeHtml(m, k, lang)}</div>${tx.blocks.length ? `<div><div class="bz-sub">${esc(ru ? 'Эффект' : 'Effect')}</div>${blocksHtml(tx, lang)}</div>` : ''}</div></details>`;
+    // the footer shows what it is made of (the first recipe), so the card reads without opening it
+    const parts = (r.variants?.[0] ?? []).map((c) => { const it = D.items[c] ?? D.antiques[c]; return it ? `<span class="pt" title="${esc(it.name)}">${D.antiques[c] ? relicIcon(m, c, 24) : itemIcon(it, 24)}</span>` : ''; }).join('<i aria-hidden="true">+</i>');
+    return `<details class="bz-relic" id="${esc(k.replace(/^item_(dc_)?/, 'r-'))}"><summary><span class="hd">${relicIcon(m, k, 48)}<span class="nm"><b>${esc(r.name)}</b>${r.cost ? `<small class="gold">${esc(num(r.cost, lang))} ${esc(t.gold)}</small>` : ''}</span><i class="chev" aria-hidden="true"></i></span>${stats}<span class="more">${parts ? `<span class="parts" aria-hidden="true">${parts}</span>` : ''}<span class="go">${esc(ru ? 'Рецепт и эффект' : 'Recipe and effect')}</span></span></summary><div class="bz-relic-body"><div><div class="bz-sub">${esc(ru ? 'Рецепт' : 'Recipe')}</div>${recipeHtml(m, k, lang)}</div>${tx.blocks.length ? `<div><div class="bz-sub">${esc(ru ? 'Эффект' : 'Effect')}</div>${blocksHtml(tx, lang)}</div>` : ''}</div></details>`;
   };
   const augs = h.abilities.map((a) => augTable(m, a, lang)).filter(Boolean).join('\n');
   const others = m.list.filter((x) => x.key !== h.key).map((x) => `<a href="${heroHref(x, lang)}"><img src="/heroes/${esc(x.key)}.webp" alt="" width="256" height="144" loading="lazy" decoding="async" /><span>${esc(heroName(x, lang))}</span></a>`).join('');
