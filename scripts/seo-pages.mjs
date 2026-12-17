@@ -11,7 +11,7 @@
  * dist/index.html is removed so the rewrite is never bypassed by the file.
  */
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
-import { notFoundPage, renderLegal, renderPage, sitemap } from './seo/render.mjs';
+import { notFoundPage, renderLegal, renderPage, sitemapFiles } from './seo/render.mjs';
 import { LEGAL_SLUGS } from './seo/legal.mjs';
 import { SLUGS } from './seo/content.mjs';
 import { heroSlugs, loadHeroData, pairPages, pairSlugs, positionPages, positionSlugs, renderHeroesIndex, renderHeroPage, renderPairPage, renderPositionPage } from './seo/heroes.mjs';
@@ -26,11 +26,12 @@ export const URLS = { en: `${SITE}/`, ru: `${SITE}/ru/` };
 export const SEO = {
   en: {
     locale: 'en_US',
-    title: 'LastPick — Dota 2 Stats, Match Analysis & Draft Assistant',
-    description: 'Analyze your Dota 2 matches, discover hero counters, compare players and improve your gameplay with LastPick.',
+    title: 'Dota 2 Counter Picker & Draft Assistant — LastPick',
+    description: 'Dota 2 counter picks against the whole enemy team for your role and rank, the draft win chance, the patch meta and your match analysis. Free, no sign-up.',
     h1: 'Dota 2 counter picks against the whole enemy team',
     lead: 'Counterpicks for every role and rank, match analysis with key moments, player comparison and profiles — from fresh public matches.',
-    links: [['Meta heroes', '/heroes'], ['Features', '/features'], ['Counter picks', '/counter-picks'], ['Match analysis', '/match-analysis'], ['Match player comparison', '/player-comparison'], ['Player stats', '/player-stats'], ['Русская версия', '/ru/']],
+    links: [['Meta heroes', '/heroes'], ['Features', '/features'], ['Counter picks', '/counter-picks'], ['Match analysis', '/match-analysis'], ['Match player comparison', '/player-comparison'], ['Player stats', '/player-stats'], ['Midway of Madness guide', '/balagan'], ['Русская версия', '/ru/']],
+    heroesTitle: 'Counters, builds and win rate of every hero',
   },
   ru: {
     locale: 'ru_RU',
@@ -38,7 +39,8 @@ export const SEO = {
     description: 'Контрпики в Dota 2 против всей вражеской команды, шанс на победу драфта, мета патча и разбор твоих матчей. Бесплатно и без регистрации.',
     h1: 'Контрпики Дота 2 против всей вражеской команды',
     lead: 'Контрпики против всей вражеской команды под твою роль и ранг, шанс на победу драфта, мета патча и разбор матчей — по свежим публичным матчам.',
-    links: [['Мета-герои', '/ru/heroes'], ['Возможности', '/ru/features'], ['Контрпики', '/ru/counter-picks'], ['Анализ матча', '/ru/match-analysis'], ['Сравнение игроков матча', '/ru/player-comparison'], ['Статистика игрока', '/ru/player-stats'], ['English version', '/']],
+    links: [['Мета-герои', '/ru/heroes'], ['Возможности', '/ru/features'], ['Контрпики', '/ru/counter-picks'], ['Анализ матча', '/ru/match-analysis'], ['Сравнение игроков матча', '/ru/player-comparison'], ['Статистика игрока', '/ru/player-stats'], ['Балаган безумия', '/ru/balagan'], ['English version', '/']],
+    heroesTitle: 'Контрпики, сборки и винрейт каждого героя',
   },
 };
 
@@ -49,7 +51,8 @@ export function headFor(lang) {
   const s = SEO[lang];
   const other = lang === 'en' ? 'ru' : 'en';
   const ld = [
-    { '@context': 'https://schema.org', '@type': 'WebSite', name: 'LastPick', url: `${SITE}/`, inLanguage: ['en', 'ru'], description: s.description },
+    { '@context': 'https://schema.org', '@type': 'Organization', '@id': `${SITE}/#org`, name: 'LastPick', url: `${SITE}/`, logo: `${SITE}/icons/apple-touch-icon.png` },
+    { '@context': 'https://schema.org', '@type': 'WebSite', publisher: { '@id': `${SITE}/#org` }, name: 'LastPick', url: `${SITE}/`, inLanguage: ['en', 'ru'], description: s.description },
     {
       '@context': 'https://schema.org',
       // a SoftwareApplication that runs in the browser
@@ -96,7 +99,7 @@ export function headFor(lang) {
 }
 
 /** What a crawler without JavaScript reads inside #root (the app replaces it). */
-export function bodyFor(lang, patch = null) {
+export function bodyFor(lang, patch = null, heroes = []) {
   const s = SEO[lang];
   // the meta page's link names the current patch: "Meta 7.42" is what people search for after a patch
   const links = s.links.map(([label, href]) => [href.endsWith('/heroes') && patch ? (lang === 'ru' ? `Мета ${patch}` : `Meta ${patch}`) : label, href]).map(([label, href]) => `<a href="${href}">${esc(label)}</a>`).join('');
@@ -104,7 +107,9 @@ export function bodyFor(lang, patch = null) {
   return `<main class="seo-shell">
         <h1>${esc(s.h1)}</h1>
         <p>${esc(s.lead)}</p>
-        <nav>${links}</nav>
+        <nav>${links}</nav>${heroes.length ? `
+        <h2>${esc(s.heroesTitle)}</h2>
+        <nav class="seo-heroes">${heroes.map((h) => `<a href="${lang === 'ru' ? '/ru' : ''}/heroes/${h.slug}">${esc(h.name)}</a>`).join('')}</nav>` : ''}
       </main>`;
 }
 
@@ -114,10 +119,10 @@ const between = (html, tag, value) => {
   return html.replace(re, `$1\n${value}\n    $2`);
 };
 
-export function pageFor(html, lang, patch = null) {
+export function pageFor(html, lang, patch = null, heroes = []) {
   let out = html.replace(/<html lang="[^"]*">/, `<html lang="${lang}">`);
   out = between(out, 'head', headFor(lang));
-  out = between(out, 'body', `      ${bodyFor(lang, patch)}`);
+  out = between(out, 'body', `      ${bodyFor(lang, patch, heroes)}`);
   return out;
 }
 
@@ -125,7 +130,9 @@ async function main() {
   const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
   const html = await readFile(path.join(dist, 'index.html'), 'utf8');
   const { latestPatch } = JSON.parse(await readFile(path.join(dist, 'data', 'meta.json'), 'utf8'));
-  for (const lang of ['en', 'ru']) await writeFile(path.join(dist, `${lang}.html`), pageFor(html, lang, latestPatch));
+  // the hero pages' model: the home page links every hero page (the app itself links none of them before it starts)
+  const model = loadHeroData(path.resolve(dist, '..'));
+  for (const lang of ['en', 'ru']) await writeFile(path.join(dist, `${lang}.html`), pageFor(html, lang, latestPatch, model.heroes));
   await unlink(path.join(dist, 'index.html'));
   // the public pages about each tool, and the sitemap of everything
   const shots = path.join(dist, 'shots');
@@ -135,7 +142,6 @@ async function main() {
     for (const slug of LEGAL_SLUGS) await writeFile(path.join(dist, 'pages', lang, `${slug}.html`), renderLegal(slug, lang));
   }
   // the hero pages: the meta of the patch and one page per hero, from the dataset in public/
-  const model = loadHeroData(path.resolve(dist, '..'));
   for (const lang of ['en', 'ru']) {
     await mkdir(path.join(dist, 'pages', lang, 'heroes'), { recursive: true });
     await writeFile(path.join(dist, 'pages', lang, 'heroes.html'), renderHeroesIndex(model, lang));
@@ -155,7 +161,8 @@ async function main() {
     await writeFile(path.join(dist, 'pages', lang, 'balagan', 'guide.html'), renderBalaganGuide(bz, lang));
     for (const h of bz.list) await writeFile(path.join(dist, 'pages', lang, 'balagan', `${h.slug}.html`), renderBalaganHero(bz, h.key, lang));
   }
-  await writeFile(path.join(dist, 'sitemap.xml'), sitemap(['heroes', 'methodology', ...heroSlugs(model), ...positionSlugs(model), ...pairSlugs(model)], String(model.generatedAt).slice(0, 10), balaganSlugs(bz)));
+  const maps = sitemapFiles(['heroes', 'methodology', ...heroSlugs(model), ...positionSlugs(model), ...pairSlugs(model)], String(model.generatedAt).slice(0, 10), balaganSlugs(bz));
+  for (const [name, xml] of Object.entries(maps)) await writeFile(path.join(dist, name), xml);
   await writeFile(path.join(dist, '404.html'), notFoundPage());
   console.log(`seo pages: dist/en.html, dist/ru.html, ${(SLUGS.length + LEGAL_SLUGS.length) * 2} public pages, ${(model.heroes.length + 1) * 2} hero pages, ${positionPages(model).length * 2} position pages, ${pairPages(model).size * 2} matchup pages, ${balaganSlugs(bz).length * 2} Midway of Madness pages, sitemap.xml`);
 }

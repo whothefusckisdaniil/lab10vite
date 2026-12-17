@@ -447,7 +447,8 @@ const heroPix = (h, lang) => `<img src="/heroes/icons/${esc(h.key)}.png" alt="${
 // Hero names stay in English in both languages (the Russian client keeps them English); Russian names only feed search.
 const heroName = (h, _lang) => h.name;
 /** "Legion Commander" or, in Russian, "Легион Коммандер (Legion Commander)" where they differ. */
-const heroFull = (h, _lang) => h.name;
+// the page title carries the Russian name too (that is what Russian searches use); the text keeps English names
+const heroFull = (h, lang) => (lang === 'ru' && h.ru && h.ru !== h.name ? `${h.name} (${h.ru})` : h.name);
 const heroHref = (h, lang) => pageUrl(`${BALAGAN}/${h.slug}`, lang);
 /** «1 забегу», «3 забегам», «25 забегам» — after «по». */
 const runsRu = (n) => `${Number(n).toLocaleString('ru-RU')} ${n % 10 === 1 && n % 100 !== 11 ? 'забегу' : 'забегам'}`;
@@ -804,7 +805,7 @@ ${step(++n, ru ? `Примочки на ${ab.name}` : `Augments for ${ab.name}`)
 <div class="bz-por"><span class="bz-hat" aria-hidden="true"></span><img src="/heroes/${esc(h.key)}.webp" alt="${esc(h.name)}" width="256" height="144" fetchpriority="high" decoding="async" /></div>
 <div class="bz-banner-tx">
 <p class="eyebrow">${esc(t.mode)}</p>
-<h1>${esc(ru ? `${heroFull(h, lang)} в Балагане безумия: сборка и что покупать` : `${h.name} in Midway of Madness: build and what to buy`)}</h1>
+<h1>${esc(ru ? `${h.name} в Балагане безумия: сборка и что покупать` : `${h.name} in Midway of Madness: build and what to buy`)}</h1>
 <div class="bz-top">${unlock}${h.chapter2 ? `<span class="bz-chip new">${esc(t.ch2)}</span>` : ''}<span class="bz-chip">${esc(h.melee ? t.melee : t.ranged)}</span>${heroWr(m, h, lang)}</div>
 <nav class="bz-jump" aria-label="${esc(ru ? 'На странице' : 'On this page')}"><a href="#build">${esc(ru ? 'Сборка' : 'Build')}</a><a href="#relics">${esc(ru ? 'Реликвии' : 'Antiques')}</a>${augs ? `<a href="#augments">${esc(ru ? 'Примочки' : 'Augments')}</a>` : ''}<a href="#souvenirs">${esc(ru ? 'Сувениры' : 'Souvenirs')}</a></nav>
 </div>

@@ -1171,6 +1171,8 @@ body {
 .seo-shell p { margin: 2px 0 0; max-width: 48rem; font-size: 13px; line-height: 18px; color: var(--color-muted); }
 .seo-shell nav { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
 .seo-shell nav a { color: var(--color-muted); }
+.seo-shell h2 { margin: 24px 0 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--color-muted); }
+.seo-shell .seo-heroes { margin-top: 6px; gap: 2px 10px; font-size: 12px; line-height: 18px; }
 @media (min-width: 640px) {
   .seo-shell { padding-left: max(24px, var(--safe-left)); padding-right: max(24px, var(--safe-right)); }
   .seo-shell h1 { font-size: 22px; line-height: 28px; }

@@ -201,6 +201,8 @@ const en = {
 
   'footer.matchups': 'Data:',
   'footer.patch': 'Latest patch {patch}',
+  'footer.heroes': 'Counters, builds and win rate of every hero',
+  'drawer.heroPage': 'Counters, matchups and build of {name}',
   'footer.unknown': 'unknown',
   'footer.trademark': 'Dota 2 and its hero and rank artwork are trademarks and property of Valve Corporation. Not affiliated with or endorsed by Valve.',
 
@@ -210,7 +212,7 @@ const en = {
   'fresh.yesterday': 'Data updated yesterday',
   'fresh.outdated': 'Data may be outdated',
 
-  'title.base': 'LastPick — Dota 2 Stats, Match Analysis & Draft Assistant',
+  'title.base': 'Dota 2 Counter Picker & Draft Assistant — LastPick',
   'seo.h1': 'Dota 2 counter picks against the whole enemy team',
   'seo.lead': 'Pick the enemy heroes and get the ones that do best against all of them, for your role and rank. With both teams picked: the draft win chance.',
   'title.draft': 'Counters to {names} — LASTPICK',
@@ -1657,6 +1659,8 @@ const ru: Record<StringKey, string> = {
 
   'footer.matchups': 'Данные:',
   'footer.patch': 'Патч {patch}',
+  'footer.heroes': 'Контрпики, сборки и винрейт каждого героя',
+  'drawer.heroPage': '{name}: контрпики, матчапы и сборка',
   'footer.unknown': 'неизвестен',
   'footer.trademark': 'Dota 2, изображения героев и рангов — товарные знаки и собственность Valve Corporation. Сайт не связан с Valve и не одобрен ею.',
 
@@ -1666,7 +1670,7 @@ const ru: Record<StringKey, string> = {
   'fresh.yesterday': 'Данные обновлены вчера',
   'fresh.outdated': 'Данные могут быть устаревшими',
 
-  'title.base': 'LastPick — Статистика Dota 2, анализ матчей и контрпики',
+  'title.base': 'Контрпики Дота 2, мета и анализ матчей — LastPick',
   'seo.h1': 'Контрпики Дота 2 против всей вражеской команды',
   'seo.lead': 'Выбери вражеских героев — получишь тех, кто лучше всего играет против них всех на твоей роли и ранге. Когда обе команды собраны — шанс на победу драфта.',
   'title.draft': 'Контрпики против {names} — LASTPICK',

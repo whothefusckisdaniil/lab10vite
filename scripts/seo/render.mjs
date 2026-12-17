@@ -270,7 +270,7 @@ const appLinks = (html, lang) => (lang === 'ru' ? html.replace('href="/?privacy"
  * `lastmod` (the data's date, YYYY-MM-DD) goes on the pages rebuilt from the
  * daily data, so search engines know which of the thousands changed.
  */
-export function sitemap(extra = [], lastmod = null, guides = []) {
+export function sitemap(extra = [], lastmod = null, guides = [], only = null) {
   const daily = new Set(extra);
   const guide = new Set(guides);
   const entry = (slug) => ['en', 'ru'].map((lang) => `  <url>
@@ -283,9 +283,33 @@ ${lastmod && daily.has(slug) ? `    <lastmod>${lastmod}</lastmod>\n` : ''}    <c
   </url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${[null, ...SLUGS, ...extra, ...guides, ...LEGAL_SLUGS].map(entry).join('\n')}
+${(only ?? [null, ...SLUGS, ...extra, ...guides, ...LEGAL_SLUGS]).map(entry).join('\n')}
 </urlset>
 `;
+}
+
+/**
+ * The sitemap split by section (sitemap.xml becomes their index): Search Console
+ * and Yandex Webmaster then show how many pages of each kind are indexed.
+ * Returns { 'sitemap.xml': index, 'sitemap-<part>.xml': urlset, ... }.
+ */
+export function sitemapFiles(extra = [], lastmod = null, guides = []) {
+  const parts = {
+    pages: [null, ...SLUGS, ...extra.filter((s) => !s.startsWith('heroes/')), ...LEGAL_SLUGS],
+    heroes: extra.filter((s) => s.startsWith('heroes/') && !s.includes('-vs-')),
+    matchups: extra.filter((s) => s.includes('-vs-')),
+    balagan: guides,
+  };
+  const files = {};
+  for (const [name, slugs] of Object.entries(parts)) if (slugs.length) files[`sitemap-${name}.xml`] = sitemap(extra, lastmod, guides, slugs);
+  files['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${Object.keys(files).map((f) => `  <sitemap>
+    <loc>${SITE}/${f}</loc>
+${lastmod ? `    <lastmod>${lastmod}</lastmod>\n` : ''}  </sitemap>`).join('\n')}
+</sitemapindex>
+`;
+  return files;
 }
 
 /** The page for an address that does not exist: a real 404 (not the app), with the way back. */

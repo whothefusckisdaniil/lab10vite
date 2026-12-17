@@ -1,0 +1,35 @@
+name: IndexNow
+
+# Once a day, after the dataset refresh has had time to deploy: tells Yandex and
+# Bing which pages were rebuilt from the newest data (scripts/indexnow.mjs).
+# Sends nothing when the data was not refreshed. Manual run with "all" sends
+# every page of the sitemap (e.g. after the first setup or a big redesign).
+on:
+  schedule:
+    - cron: '50 7 * * *'
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Send every page of the sitemap, not only the ones with the newest data
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+      - name: Submit changed pages
+        run: node scripts/indexnow.mjs ${{ github.event_name == 'workflow_dispatch' && inputs.all && '--all' || '' }}

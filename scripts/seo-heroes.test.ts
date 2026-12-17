@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs script
 import { heroSlug, heroSlugs, loadHeroData, metaRows, pairPages, pairPath, pairSlugs, parseRuNames, positionPages, positionSlugs, renderHeroesIndex, renderHeroPage, renderPairPage, renderPositionPage, rowHtml, myMeta, dayTrends, patchShift, daySpark } from './seo/heroes.mjs';
 // @ts-expect-error a plain .mjs script
-import { sitemap } from './seo/render.mjs';
+import { sitemap, sitemapFiles } from './seo/render.mjs';
+import { heroPageUrl, heroSlug as appHeroSlug } from '../src/data/heroPage';
 // @ts-expect-error a plain .mjs script
 import { renderMethodology } from './seo/methodology.mjs';
 
@@ -80,11 +81,33 @@ describe('hero pages', () => {
         // the section menu points at sections that exist; lists of 10 start folded
         for (const href of page.match(/<nav class="secnav"[\s\S]*?<\/nav>/)![0].match(/href="#([a-z]+)"/g)!) expect(page).toContain(`id="${href.slice(7, -1)}"`);
         if (/<ol class="pairs clip">(<li>[\s\S]*?<\/li>){6}/.test(page)) expect(page).toContain('class="showmore"');
-        // hero names in English everywhere, the title and the description included
-        if (h.ru !== h.name) expect(page).not.toContain(h.ru);
+        // names in English on the page; the Russian name only in the title and the description
+        const body = page.slice(page.indexOf('<body>'));
+        if (h.ru !== h.name) expect(body).not.toContain(h.ru);
+        if (lang === 'ru' && h.ru !== h.name) expect(tag(page, /<title>([^<]+)<\/title>/)! + tag(page, /<meta name="description" content="([^"]+)"/)).toContain(h.ru);
       }
     });
   }
+
+  it('the sitemap is an index of one sitemap per section; every page is in exactly one', () => {
+    const extra = ['heroes', ...heroSlugs(model), ...positionSlugs(model), ...pairSlugs(model)];
+    const files = sitemapFiles(extra, '2026-12-17', ['balagan', 'balagan/pudge']);
+    expect(Object.keys(files).sort()).toEqual(['sitemap-balagan.xml', 'sitemap-heroes.xml', 'sitemap-matchups.xml', 'sitemap-pages.xml', 'sitemap.xml']);
+    expect(files['sitemap.xml']).toContain('<sitemapindex');
+    expect(files['sitemap.xml']).toContain('<loc>https://lastpick.pro/sitemap-matchups.xml</loc>');
+    const locs = Object.entries(files).filter(([f]) => f !== 'sitemap.xml').flatMap(([, x]) => [...(x as string).matchAll(/<loc>([^<]+)/g)].map((m) => m[1]));
+    expect(new Set(locs).size).toBe(locs.length);
+    expect(locs.length).toBe((sitemap(extra, null, ['balagan', 'balagan/pudge']).match(/<loc>/g) ?? []).length);
+    expect(files['sitemap-matchups.xml']).not.toContain('-pos-');
+    expect(files['sitemap-heroes.xml']).toContain('<loc>https://lastpick.pro/ru/heroes/pudge-pos-1</loc>'.replace('pudge-pos-1', positionSlugs(model)[0].slice(7)));
+    expect(files['sitemap-pages.xml']).toContain('<loc>https://lastpick.pro/heroes</loc>');
+  });
+
+  it("the app links the same hero page addresses as the generator", () => {
+    for (const h of model.heroes) expect(appHeroSlug(h.name)).toBe(h.slug);
+    expect(heroPageUrl({ name: "Nature's Prophet" }, 'ru')).toBe('/ru/heroes/natures-prophet');
+    expect(heroPageUrl({ name: 'Anti-Mage' }, 'en')).toBe('/heroes/anti-mage');
+  });
 
   it('the sitemap lists the meta page and every hero in both languages', () => {
     const xml = sitemap(['heroes', ...heroSlugs(model)]);

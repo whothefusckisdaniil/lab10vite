@@ -34,8 +34,10 @@ describe('per-language entry pages', () => {
       expect(tag(page, /hreflang="ru" href="([^"]+)"/)).toBe(URLS.ru);
       expect(tag(page, /hreflang="x-default" href="([^"]+)"/)).toBe(URLS.en);
       const lds = [...page.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)].map((m) => JSON.parse(m[1]));
-      expect(lds.map((x) => x['@type'])).toEqual(['WebSite', 'WebApplication']);
-      expect(lds[1]).toMatchObject({ name: 'LastPick', url: URLS[lang], inLanguage: lang, offers: { price: '0' } });
+      expect(lds.map((x) => x['@type'])).toEqual(['Organization', 'WebSite', 'WebApplication']);
+      expect(lds[0]).toMatchObject({ '@id': 'https://lastpick.pro/#org', logo: 'https://lastpick.pro/icons/apple-touch-icon.png' });
+      expect(lds[1].publisher).toEqual({ '@id': 'https://lastpick.pro/#org' });
+      expect(lds[2]).toMatchObject({ name: 'LastPick', url: URLS[lang], inLanguage: lang, offers: { price: '0' } });
     });
   }
   it('the Russian page is in Russian, the English one in English', () => {
@@ -247,5 +249,15 @@ describe('the meta link names the patch', () => {
     expect(bodyFor('ru', '7.42')).toContain('>Мета 7.42</a>');
     expect(bodyFor('en', '7.42')).toContain('>Meta 7.42</a>');
     expect(bodyFor('en')).toContain('>Meta heroes</a>');
+  });
+  it('the home page links every hero page and the Midway of Madness guide', async () => {
+    // @ts-expect-error a plain .mjs script
+    const { bodyFor } = await import('./seo-pages.mjs');
+    const heroes = [{ name: 'Anti-Mage', slug: 'anti-mage' }, { name: 'Pudge', slug: 'pudge' }];
+    expect(bodyFor('ru', '7.42', heroes)).toContain('<a href="/ru/heroes/anti-mage">Anti-Mage</a>');
+    expect(bodyFor('en', '7.42', heroes)).toContain('<a href="/heroes/pudge">Pudge</a>');
+    expect(bodyFor('ru')).toContain('href="/ru/balagan"');
+    expect(bodyFor('en')).toContain('href="/balagan"');
+    expect(bodyFor('en')).not.toContain('<h2>');
   });
 });

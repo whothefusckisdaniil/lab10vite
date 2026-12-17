@@ -1,4 +1,5 @@
 import { PromoScene, PromoWinter } from './season/PromoWinter';
+import { heroPageUrl } from './data/heroPage';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { HeroPortrait } from './components/HeroPortrait';
 import { rankProp, resetOnce, trackOnce } from './analytics';
@@ -620,6 +621,7 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-1">
               {/* the public pages about each tool: real links, crawlable */}
               <a href={i18n.lang === 'ru' ? '/ru/heroes' : '/heroes'} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink">{t('nav.heroes')}</a>
+              <a href={i18n.lang === 'ru' ? '/ru/balagan' : '/balagan'} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink">{t('nav.balaganLong')}</a>
               <a href={i18n.lang === 'ru' ? '/ru/features' : '/features'} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink">{t('nav.features')}</a>
               <button type="button" onClick={() => go('profile')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'profile' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.profile')}</button>
               <button type="button" onClick={() => go('match')} className={`btn btn-sm !min-h-[36px] !border-0 ${page === 'match' ? 'text-accent' : 'text-muted hover:text-ink'}`}>{t('nav.match')}</button>
@@ -641,6 +643,17 @@ export default function App() {
               <> · {freshnessText(freshness(d.meta), i18n)} · {t('footer.patch', { patch: d.meta.latestPatch || t('footer.unknown') })}</>
             )}
           </p>
+          {d.heroes.length > 0 && (
+            /* every hero's public page, by name: the app's main way into the hero pages for search engines */
+            <nav className="mt-4" aria-label={t('footer.heroes')}>
+              <h2 className="font-semibold text-muted">{t('footer.heroes')}</h2>
+              <p className="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5">
+                {[...d.heroes].sort((a, b) => a.name.localeCompare(b.name)).map((h) => (
+                  <a key={h.id} href={heroPageUrl(h, i18n.lang)} className="hover:text-ink">{h.name}</a>
+                ))}
+              </p>
+            </nav>
+          )}
           <p className="mt-2">{t('footer.trademark')}</p>
         </footer>
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { CandidateScore, Hero } from '../types';
 import { explainCandidate, useI18n } from '../i18n';
+import { heroPageUrl } from '../data/heroPage';
 import { HeroPortrait } from './HeroPortrait';
 import { LaneLine, scoreText, scoreTone } from './CandidateCard';
 import type { StringKey } from '../i18n/strings';
@@ -108,6 +109,10 @@ export function HeroDetailsDrawer({ candidate: c, laneName, enemyIds, heroById, 
               {t('build.show')}: {i18n.heroName(c.hero)} <span aria-hidden="true">→</span>
             </button>
           )}
+          {/* the hero's public page: a real link (crawlable, opens in a new tab with a middle click) */}
+          <a href={heroPageUrl(c.hero, i18n.lang)} className="btn mt-2 w-full">
+            {t('drawer.heroPage', { name: i18n.heroName(c.hero) })} <span aria-hidden="true">→</span>
+          </a>
 
           {c.matchups.length > 0 && (
             <section className="mt-6">

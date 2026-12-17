@@ -1310,7 +1310,8 @@ export function renderHeroPage(model, id, lang) {
   const n = heroName(h, lang);
   const nFull = h.name;
   // the search snippet keeps the Russian name too: people search for "пудж"
-  const nSeo = h.name;
+  // Russian searches use the Russian name ("контрпик на Пуджа"): the title and description carry both, the page text stays English
+  const nSeo = lang === 'ru' && h.ru !== h.name ? `${h.name} (${h.ru})` : h.name;
   const patch = model.patch;
   const posName = t.posLong[m.pos];
   const curveText = m.trend == null ? c.curveFlat : m.trend >= TREND ? c.curveUp(n, fmt(lang, m.trend)) : m.trend <= -TREND ? c.curveDown(n, fmt(lang, -m.trend)) : c.curveFlat;
@@ -1319,7 +1320,7 @@ export function renderHeroPage(model, id, lang) {
   const topVictims = m.victims.ALL.slice(0, 5).map((x) => `${heroName(model.byId.get(x.id), lang)} (${signed(lang, x.adv)})`);
   const slug = heroPath(h);
   // a long pair of names would not fit a search result's title: then the Russian name stays in the description only
-  const title = c.title(nSeo, patch).length <= 70 ? c.title(nSeo, patch) : c.title(h.name, patch);
+  const title = [c.title(nSeo, patch), lang === 'ru' ? `${nSeo}: контрпики и сборка (${patch}) — LastPick` : null, lang === 'ru' ? `${nSeo}: контрпики и сборка (${patch})` : null, c.title(h.name, patch)].find((x) => x && esc(x).length <= 70) ?? c.title(h.name, patch);
   const description = c.desc(nSeo, patch, fmt(lang, m.wr), t.pos[m.pos].toLowerCase(), join(topCounters) || '—');
   const counterHref = appLink(`/?enemy=${h.id}`, lang);
   const draftHref = appLink(`/?hero=${h.id}&pos=${m.pos}`, lang);
@@ -1511,9 +1512,9 @@ export function renderPairPage(model, key, lang) {
   const dw = d && (W === A ? d : { ...d, wr: 100 - d.wr, adv: -d.adv });
   const verdict = !d ? '' : even ? c.even(A.name, B.name, fmt(lang, d.wr), num(lang, d.g)) : c.beats(W.name, L.name, fmt(lang, dw.wr), num(lang, d.g), fmt(lang, dw.adv));
   const baseA = model.base.ALL.get(A.id) ?? 50, baseB = model.base.ALL.get(B.id) ?? 50;
-  const seo = (h) => h.name;
+  const seo = (h) => (lang === 'ru' && h.ru !== h.name ? `${h.name} (${h.ru})` : h.name);
   // measured as written in the HTML: a name with "&" (Bex & Bogg) is longer there
-  const title = c.titles(A.name, B.name, patch).find((x) => esc(x).length <= 70) ?? c.titles(A.name, B.name, patch)[2];
+  const title = [...c.titles(seo(A), seo(B), patch), ...c.titles(A.name, B.name, patch)].find((x) => esc(x).length <= 70) ?? c.titles(A.name, B.name, patch)[2];
   const description = c.desc(seo(A), seo(B), verdict, patch);
 
   const side = (h, wr, adv) => `<a class="duel-side" href="${pageUrl(heroPath(h), lang)}">${portrait(h, 160, true)}<span class="nm">${esc(h.name)}</span><b class="${wr >= 50 ? 'pos' : 'neg'}">${wr == null ? '—' : `${fmt(lang, wr)}%`}</b><small>${adv == null ? '' : `${signed(lang, adv)} ${lang === 'ru' ? 'п.п.' : 'pp'}`}</small></a>`;
@@ -1557,7 +1558,7 @@ ${faq.length ? `<section><h2>${esc(c.faq)}</h2><dl class="faq">${faq.map(([q, a]
     ] },
     ...(faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : []),
   ];
-  return frame({ lang, slug, section: 'heroes', title, description, ld, body, script: PAGE_JS });
+  return frame({ lang, slug, section: 'heroes', title, description, ld, body, script: PAGE_JS, image: `${CDN}/heroes/${W.key}.png`, imageAlt: `${A.name} vs ${B.name}` });
 }
 
 /* ------------------------------------------------------------------ */
@@ -1608,7 +1609,8 @@ export function renderPositionPage(model, id, pos, lang) {
   const place = view.findIndex((x) => x.id === id);
   const row = view[place];
   const pn = t.pos[pos];
-  const nSeo = h.name;
+  // Russian searches use the Russian name ("контрпик на Пуджа"): the title and description carry both, the page text stays English
+  const nSeo = lang === 'ru' && h.ru !== h.name ? `${h.name} (${h.ru})` : h.name;
   const fill = (x, n) => x.replace(/%N%/g, n).replace(/%P%/g, pos).replace(/%PATCH%/g, patch);
   const titles = lang === 'ru' ? q.titles() : [`${h.name} Position ${pos} (${pn}): Build & Win Rate (%PATCH%) | LastPick`, `${h.name} Pos ${pos}: Build & Win Rate (%PATCH%) | LastPick`, `${h.name} Pos ${pos} — Dota 2 %PATCH%`];
   const title = titles.map((x) => fill(x, nSeo)).find((x) => esc(x).length <= 70) ?? titles.map((x) => fill(x, h.name)).find((x) => esc(x).length <= 70) ?? fill(titles[2], h.name);
@@ -1662,5 +1664,5 @@ ${otherPos.length ? `<section><h2>${esc(q.otherPos(h.name))}</h2><div class="car
       { '@type': 'ListItem', position: 4, name: `${h.name} · ${pn}`, item: url },
     ] },
   ];
-  return frame({ lang, slug, section: 'heroes', title, description, ld, body, script: PAGE_JS, extraHead: `<link rel="preload" as="image" href="/heroes/${esc(h.key)}.webp" />` });
+  return frame({ lang, slug, section: 'heroes', title, description, ld, body, script: PAGE_JS, image: `${CDN}/heroes/${h.key}.png`, imageAlt: h.name, extraHead: `<link rel="preload" as="image" href="/heroes/${esc(h.key)}.webp" />` });
 }
