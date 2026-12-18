@@ -413,7 +413,7 @@ describe('buying order', () => {
   const R: Record<number, [string, string, string[]?]> = {
     63: ['power_treads', 'Power Treads'], 166: ['maelstrom', 'Maelstrom', ['javelin', 'gloves']], 158: ['mjollnir', 'Mjollnir', ['maelstrom', 'hyperstone']],
     170: ['yasha', 'Yasha'], 154: ['sange_and_yasha', 'Sange and Yasha', ['sange', 'yasha']], 116: ['black_king_bar', 'Black King Bar', ['ogre_axe', 'mithril_hammer']],
-    156: ['satanic', 'Satanic'], 135: ['monkey_king_bar', 'Monkey King Bar'],
+    156: ['satanic', 'Satanic'], 135: ['monkey_king_bar', 'Monkey King Bar'], 609: ['aghanims_shard', "Aghanim's Shard"],
   };
   const of = (id: number) => R[id];
   const cost = (id: number) => ({ 166: 2950, 158: 5450, 170: 2050, 154: 4100, 116: 4050, 156: 5050, 135: 4975, 63: 1400 })[id];
@@ -439,5 +439,16 @@ describe('buying order', () => {
     expect(steps.find((s) => s.key === 'black_king_bar')?.urgent).toBe(true);
     expect(steps.find((s) => s.key === 'mjollnir')).toMatchObject({ kind: 'upgrade', from: 166 });
     expect(steps.find((s) => s.key === 'maelstrom')?.kind).toBe('part');
+  });
+
+  it("puts Aghanim's Shard into the order at its typical minute", () => {
+    const withShard = { ...B, items: [...B.items, [609, 0.4, 24, 52]] } as unknown as Build;
+    const ib = idealBuild(withShard, of, [], [], cost);
+    expect(ib.shard?.minute).toBe(24);
+    const steps = buyOrder(ib, withShard, of, cost);
+    expect(steps.map((s) => s.key)).toEqual(['power_treads', 'maelstrom', 'mjollnir', 'yasha', 'sange_and_yasha', 'aghanims_shard', 'black_king_bar', 'satanic']);
+    expect(steps.find((s) => s.key === 'aghanims_shard')?.kind).toBe('shard');
+    // no shard in the build: none in the order
+    expect(buyOrder(idealBuild(B, of, [], [], cost), B, of, cost).some((s) => s.kind === 'shard')).toBe(false);
   });
 });

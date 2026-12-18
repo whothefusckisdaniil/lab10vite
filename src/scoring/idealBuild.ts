@@ -396,8 +396,9 @@ export interface BuyStep {
   key: string;
   minute: number;
   /** boots / early: before the core; part: an item bought on its own and upgraded later (Maelstrom);
-   *  upgrade: the slot finished from that part (Mjollnir); item: a slot bought whole. */
-  kind: 'boots' | 'early' | 'part' | 'upgrade' | 'item';
+   *  upgrade: the slot finished from that part (Mjollnir); item: a slot bought whole;
+   *  shard: Aghanim's Shard (no slot), at its typical minute among the big items. */
+  kind: 'boots' | 'early' | 'part' | 'upgrade' | 'item' | 'shard';
   /** For an upgrade: the part it is built from. */
   from?: number;
   /** Moved earlier for this draft (urgentItems: BKB against a lot of control). */
@@ -440,6 +441,8 @@ export function buyOrder(
       steps.push({ id: sl.id, key: sl.key, minute: sl.minute, kind: 'upgrade', from: part[0] });
     } else steps.push({ id: sl.id, key: sl.key, minute: sl.minute, kind: 'item' });
   }
+  // the shard takes no slot but is a purchase like the others: in the order at its typical minute
+  if (ib.shard) steps.push({ id: ib.shard.id, key: key(ib.shard.id) || 'aghanims_shard', minute: ib.shard.minute, kind: 'shard' });
   const rank = (k: BuyStep['kind']) => (k === 'early' || k === 'boots' ? 0 : 1);
   steps.sort((a, b) => rank(a.kind) - rank(b.kind) || a.minute - b.minute || (a.kind === 'part' ? -1 : b.kind === 'part' ? 1 : 0));
   // urgent items: right after the first big purchase
