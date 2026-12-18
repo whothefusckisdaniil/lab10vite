@@ -7,7 +7,7 @@ import { fill, values, stats } from './balagan/import.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { addPlayer, buildOf, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket, sumTotals, totalsTodo, TOTALS_FROM, encodeIds, decodeIds, stratzPlayer } from './balagan/stats.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { sameEffectGroups, oneOfEach, levelSlots, souvStyle, sharedFor, modeShift, partsOf, balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide, withLocalIcons } from './seo/balagan.mjs';
+import { sameEffectGroups, oneOfEach, levelSlots, souvStyle, sharedFor, modeShift, partsOf, balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide, withLocalIcons, clampStats, RELIC_STATS } from './seo/balagan.mjs';
 
 const data = JSON.parse(readFileSync('scripts/balagan/data.json', 'utf8'));
 const ru = JSON.parse(readFileSync('scripts/balagan/ru.json', 'utf8'));
@@ -451,5 +451,24 @@ describe('the mode\'s own pictures', () => {
     expect(own).toBe(Object.keys(m.data.souvenirs).length);
     const html = renderBalaganSouvenirs(m, 'ru');
     expect(html).toContain('src="/balagan/icons/souvenirs/commanders_warhorn.png"');
+  });
+});
+
+describe('relic cards', () => {
+  it('show 5 bonuses and "N more"; the rest stays in the markup for the opened card', () => {
+    const line = (i: number) => `<span><b>+${i}</b> x${i}</span>`;
+    const html = `<span class="bz-stats">${[1, 2, 3, 4, 5, 6, 7].map(line).join('')}</span>`;
+    const out = clampStats(html, 7, 'ru');
+    expect(RELIC_STATS).toBe(5);
+    expect(out.match(/<span class="ex">/g)).toHaveLength(2);
+    expect(out).toContain('<span class="mo">ещё 2 бонуса</span>');
+    expect(clampStats(html, 7, 'en')).toContain('<span class="mo">2 more</span>');
+    expect(clampStats(html, 5, 'ru')).toBe(html);
+  });
+  it('a hero page with a long relic hides only the extra lines', () => {
+    const page = renderBalaganHero(loadBalagan('.'), 'windrunner', 'ru');
+    const trident = /id="r-trident"[\s\S]*?<\/summary>/.exec(page)?.[0] ?? '';
+    expect(trident).toContain('ещё 7 бонусов');
+    expect(trident.match(/<span class="ex">/g)).toHaveLength(7);
   });
 });

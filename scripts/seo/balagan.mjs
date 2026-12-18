@@ -522,6 +522,16 @@ export function partsOf(D, key, seen = new Set()) {
 }
 
 const cardId = (k) => `c-${k.replace(/^item_/, '')}`;
+/** Bonuses a relic card shows before "and N more" (the rest in the opened card). */
+export const RELIC_STATS = 5;
+export function clampStats(html, n, lang) {
+  if (n <= RELIC_STATS) return html;
+  let i = 0;
+  const marked = html.replace(/<span class="bz-stats">([\s\S]*)<\/span>$/, (all, inner) => `<span class="bz-stats">${inner.replace(/<span>/g, () => (++i > RELIC_STATS ? '<span class="ex">' : '<span>'))}`
+    + `<span class="mo">${esc(lang === 'ru' ? `ещё ${n - RELIC_STATS} ${plural(n - RELIC_STATS, ['бонус', 'бонуса', 'бонусов'])}` : `${n - RELIC_STATS} more`)}</span></span>`);
+  return marked;
+}
+const plural = (n, [one, few, many]) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many);
 const statsSpan = (r, lang) => statsHtml(r, lang).replace('<ul class="bz-stats">', '<span class="bz-stats">').replace('</ul>', '</span>').replace(/<li>/g, '<span>').replace(/<\/li>/g, '</span>');
 
 /** What the card of an item or relic shows (the same as an open relic): icon, name, price, bonuses, then the recipe and the effect. */
@@ -811,7 +821,8 @@ ${step(++n, ru ? `Примочки на ${ab.name}` : `Augments for ${ab.name}`)
   const relicTile = (k) => {
     const r = D.antiques[k];
     const tx = m.text(k, lang);
-    const stats = statsSpan(r, lang);
+    // the card shows the first RELIC_STATS bonuses (one long list would stretch the whole row); all of them on a click
+    const stats = clampStats(statsSpan(r, lang), r.stats?.length ?? 0, lang);
     // the footer shows what it is made of (the first recipe), so the card reads without opening it
     const parts = (r.variants?.[0] ?? []).map((c) => { const it = D.items[c] ?? D.antiques[c]; return it ? `<span class="pt" title="${esc(it.name)}">${D.antiques[c] ? relicIcon(m, c, 24) : itemIcon(it, 24)}</span>` : ''; }).join('<i aria-hidden="true">+</i>');
     return `<details class="bz-relic" id="${esc(k.replace(/^item_(dc_)?/, 'r-'))}"><summary><span class="hd">${relicIcon(m, k, 48)}<span class="nm"><b>${esc(r.name)}</b>${r.cost ? `<small class="gold">${esc(num(r.cost, lang))} ${esc(t.gold)}</small>` : ''}</span><i class="chev" aria-hidden="true"></i></span>${stats}<span class="more">${parts ? `<span class="parts" aria-hidden="true">${parts}</span>` : ''}<span class="go">${esc(ru ? 'Рецепт и эффект' : 'Recipe and effect')}</span></span></summary><div class="bz-relic-body"><div><div class="bz-sub">${esc(ru ? 'Рецепт' : 'Recipe')}</div>${recipeHtml(m, k, lang)}</div>${tx.blocks.length ? `<div><div class="bz-sub">${esc(ru ? 'Эффект' : 'Effect')}</div>${blocksHtml(tx, lang)}</div>` : ''}</div></details>`;

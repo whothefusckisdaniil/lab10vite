@@ -616,3 +616,9 @@ button.bz-buy:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .bz-relic:hover .more .go { background: rgba(255, 180, 58, .18); }
 .bz-relic:hover .more .go::after { transform: translateX(2px); }
 @media (prefers-reduced-motion: reduce) { .bz-relic, .bz-relic .more .go::after { transition: none; } .bz-relic:not([open]):hover { transform: none; } }
+
+/* A relic card shows 5 bonuses and "N more": the rest in the opened card (the modal, or the open <details> without JS) */
+.bz-relic span.bz-stats > .ex { display: none; }
+.bz-relic span.bz-stats > .mo { display: block; padding: 6px 0 4px 68px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.bz-relic[open] span.bz-stats > .ex, .bz-modal-card span.bz-stats > .ex { display: grid; }
+.bz-relic[open] span.bz-stats > .mo, .bz-modal-card span.bz-stats > .mo { display: none; }
