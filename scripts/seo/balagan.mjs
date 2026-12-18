@@ -18,7 +18,7 @@
  * come from sampled runs (scripts/balagan/stats.json, see stats.mjs).
  */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { absUrl, esc, frame, pageUrl, SITE } from './render.mjs';
 import { heroSlug, parseRuNames } from './heroes.mjs';
@@ -69,13 +69,41 @@ export function loadBalagan(root) {
     ru: JSON.parse(read('scripts/balagan/ru.json')),
     heroes: JSON.parse(read('public/data/heroes.json')),
     ruNames: parseRuNames(read('src/i18n/heroNamesRu.ts')),
+    icons: localIcons(path.join(root, 'public', ICONS_DIR)),
   });
+}
+
+/** The mode's own pictures we host (public/balagan/icons/<souvenirs|items|abilities>/<key>.png): the game's CDN does not have them. */
+const ICONS_DIR = 'balagan/icons';
+function localIcons(dir) {
+  const out = new Set();
+  for (const sub of ['souvenirs', 'items', 'abilities']) {
+    try { for (const f of readdirSync(path.join(dir, sub))) if (f.endsWith('.png')) out.add(`${sub}/${f}`); } catch { /* none of this kind */ }
+  }
+  return out;
+}
+
+/**
+ * Our own pictures over the CDN stand-ins (scripts/balagan/import.mjs picks the closest regular
+ * ability or item where the game's CDN has nothing): souvenirs by their key without the
+ * prefix, relics and items by the key without "item_", abilities by their key. A recipe with
+ * no picture gets the game's recipe scroll.
+ */
+export function withLocalIcons(data, icons) {
+  const at = (f) => (icons.has(f) ? `/${ICONS_DIR}/${f}` : null);
+  const souvenirs = Object.fromEntries(Object.entries(data.souvenirs).map(([k, v]) => { const own = at(`souvenirs/${k.replace(/^item_dark_carnival_relic_/, '')}.png`); return [k, own ? { ...v, icon: own, own: true } : v]; }));
+  const thing = (k, v) => { const own = at(`items/${k.replace(/^item_/, '')}.png`); return own ? { ...v, icon: own } : !v.icon && k.startsWith('item_recipe_') ? { ...v, icon: 'items/recipe.png' } : v; };
+  const items = Object.fromEntries(Object.entries(data.items).map(([k, v]) => [k, thing(k, v)]));
+  const antiques = Object.fromEntries(Object.entries(data.antiques).map(([k, v]) => [k, thing(k, v)]));
+  const abilities = Object.fromEntries(Object.entries(data.abilities).map(([k, v]) => { const own = at(`abilities/${k}.png`); return [k, own ? { ...v, icon: own } : v]; }));
+  return { ...data, souvenirs, items, antiques, abilities };
 }
 
 /** Fewer runs than this and a build's win rate is not shown as a rate. */
 export const MIN_RUNS = 30;
 
-export function makeBalagan({ data, ru, heroes, ruNames, stats = null }) {
+export function makeBalagan({ data: raw, ru, heroes, ruNames, stats = null, icons = new Set() }) {
+  const data = withLocalIcons(raw, icons);
   const byKey = new Map(heroes.map((h) => [h.key.replace(/^npc_dota_hero_/, ''), h]));
   const list = data.heroes.map((h) => {
     const base = byKey.get(h.key);
@@ -414,7 +442,7 @@ export const balaganSlugs = (m) => [BALAGAN, ...SUBS.map((s) => `${BALAGAN}/${s}
 /* ------------------------------------------------------------------ */
 
 const initials = (name) => name.replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-const cdnImg = (p, w, h) => `<img src="${CDN}/${esc(p)}" alt="" width="${w}" height="${h}" loading="lazy" decoding="async" />`;
+const cdnImg = (p, w, h) => `<img src="${p.startsWith('/') ? '' : `${CDN}/`}${esc(p)}" alt="" width="${w}" height="${h}" loading="lazy" decoding="async" />`;
 const itemIcon = (it, size = 32) => (it?.icon ? `<span class="ic item s${size}">${cdnImg(it.icon, Math.round(size * 1.375), size)}</span>` : `<span class="ic item s${size}" aria-hidden="true">${esc(initials(it?.name ?? '?'))}</span>`);
 /** The hero's pixel icon in a tile: the picture of an ability or souvenir the game's CDN does not have. */
 const pixTile = (key, size, cls = '') => `<span class="ic pix${cls} s${size}"><img src="/heroes/icons/${esc(key)}.png" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" /></span>`;
@@ -433,6 +461,8 @@ const souvIcon = (m, key, size = 40) => {
   const s = m.data.souvenirs[key];
   const on = m.abilOf[key];
   const ab = on && m.data.abilities[on.ability];
+  // the souvenir's own picture (an item-shaped one, as in the game) first
+  if (s?.own) return `<span class="ic souv item s${size}">${cdnImg(s.icon, Math.round(size * 1.375), size)}</span>`;
   if (ab?.icon) return `<span class="ic souv abil s${size}">${cdnImg(ab.icon, size, size)}</span>`;
   if (s?.icon) return `<span class="ic souv abil s${size}">${cdnImg(s.icon, s.icon.startsWith('items/') ? Math.round(size * 1.375) : size, size)}</span>`;
   if (on) return pixTile(on.hero, size, ' souv');

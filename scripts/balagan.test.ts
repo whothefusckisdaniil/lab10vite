@@ -7,7 +7,7 @@ import { fill, values, stats } from './balagan/import.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { addPlayer, buildOf, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket, sumTotals, totalsTodo, TOTALS_FROM, encodeIds, decodeIds, stratzPlayer } from './balagan/stats.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { sameEffectGroups, oneOfEach, levelSlots, souvStyle, sharedFor, modeShift, partsOf, balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide } from './seo/balagan.mjs';
+import { sameEffectGroups, oneOfEach, levelSlots, souvStyle, sharedFor, modeShift, partsOf, balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide, withLocalIcons } from './seo/balagan.mjs';
 
 const data = JSON.parse(readFileSync('scripts/balagan/data.json', 'utf8'));
 const ru = JSON.parse(readFileSync('scripts/balagan/ru.json', 'utf8'));
@@ -425,3 +425,31 @@ describe('souvenirs from the replay metadata', () => {
   });
 });
 
+
+describe('the mode\'s own pictures', () => {
+  it('our pictures replace the CDN stand-ins; recipes get the scroll', () => {
+    const data = {
+      souvenirs: { item_dark_carnival_relic_commanders_warhorn: { name: "Commander's Warhorn", icon: 'abilities/legion_commander_duel.png' }, item_dark_carnival_relic_x: { name: 'X', icon: null } },
+      items: { item_dc_fairy_trinket: { name: "Fairy's Trinket", icon: 'items/mysterious_hat.png' }, item_recipe_dagon: { name: 'Dagon Recipe', icon: null }, item_blink: { name: 'Blink', icon: 'items/blink.png' } },
+      antiques: { item_dc_devils_will: { name: "Devil's Will", icon: 'items/dagon_5.png' } },
+      abilities: { muerta_spectral_blast: { name: 'Spectral Blast', icon: 'abilities/muerta_pierce_the_veil.png' } },
+    };
+    const icons = new Set(['souvenirs/commanders_warhorn.png', 'items/dc_fairy_trinket.png', 'items/dc_devils_will.png', 'abilities/muerta_spectral_blast.png']);
+    const d = withLocalIcons(data, icons);
+    expect(d.souvenirs.item_dark_carnival_relic_commanders_warhorn).toMatchObject({ icon: '/balagan/icons/souvenirs/commanders_warhorn.png', own: true });
+    expect(d.souvenirs.item_dark_carnival_relic_x.icon).toBe(null);
+    expect(d.items.item_dc_fairy_trinket.icon).toBe('/balagan/icons/items/dc_fairy_trinket.png');
+    expect(d.items.item_recipe_dagon.icon).toBe('items/recipe.png');
+    expect(d.items.item_blink.icon).toBe('items/blink.png');
+    expect(d.antiques.item_dc_devils_will.icon).toBe('/balagan/icons/items/dc_devils_will.png');
+    expect(d.abilities.muerta_spectral_blast.icon).toBe('/balagan/icons/abilities/muerta_spectral_blast.png');
+  });
+
+  it('the pages use the pictures in public/balagan/icons, and every one of them is used', () => {
+    const m = loadBalagan('.');
+    const own = Object.values(m.data.souvenirs).filter((s) => (s as { own?: boolean }).own).length;
+    expect(own).toBe(Object.keys(m.data.souvenirs).length);
+    const html = renderBalaganSouvenirs(m, 'ru');
+    expect(html).toContain('src="/balagan/icons/souvenirs/commanders_warhorn.png"');
+  });
+});
