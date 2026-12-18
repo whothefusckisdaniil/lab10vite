@@ -472,3 +472,16 @@ describe('relic cards', () => {
     expect(trident.match(/<span class="ex">/g)).toHaveLength(7);
   });
 });
+
+describe('souvenirs on a hero page', () => {
+  it('open as a card (a template on the page), the link to the souvenirs page stays', () => {
+    const page = renderBalaganHero(loadBalagan('.'), 'legion_commander', 'ru');
+    const links = [...page.matchAll(/<a class="bz-msouv" href="([^"]+)" data-card="([^"]+)"/g)];
+    expect(links.length).toBeGreaterThan(0);
+    for (const [, href, id] of links) {
+      expect(href).toMatch(/^\/ru\/balagan\/souvenirs#s-/);
+      expect(page).toContain(`<template id="${id}">`);
+    }
+    expect(page).not.toMatch(/<a class="bz-msouv" href="[^"]+">/);
+  });
+});

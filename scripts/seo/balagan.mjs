@@ -522,6 +522,7 @@ export function partsOf(D, key, seen = new Set()) {
 }
 
 const cardId = (k) => `c-${k.replace(/^item_/, '')}`;
+const souvCardId = (k) => `cs-${k.replace(/^item_dark_carnival_relic_/, '')}`;
 /** Bonuses a relic card shows before "and N more" (the rest in the opened card). */
 export const RELIC_STATS = 5;
 export function clampStats(html, n, lang) {
@@ -549,6 +550,18 @@ function whoHtml(m, set, lang, all = false) {
   if (!keys.length) return '';
   if (all && keys.length === m.list.length) return `<div class="bz-who"><span class="lbl">${lang === 'ru' ? 'Выпадает всем героям' : 'Offered to every hero'}</span></div>`;
   return `<div class="bz-who"><span class="lbl">${lang === 'ru' ? 'Кому:' : 'Heroes:'}</span>${keys.map((h) => `<a href="${heroHref(h, lang)}">${heroPix(h, lang)}</a>`).join('')}</div>`;
+}
+
+/** A souvenir in the card over the page (hero pages): picture, name, price and what it works on, the effect, the heroes it is offered to. */
+function souvenirModal(m, key, lang) {
+  const s = m.data.souvenirs[key], ru = lang === 'ru';
+  const on = m.abilOf[key];
+  const tags = [
+    on ? `<span class="tag">${esc(m.data.abilities[on.ability].name)}</span>` : `<span class="tag">${esc(ru ? 'общий' : 'shared')}</span>`,
+    s.melee === true ? `<span class="tag melee">${esc(T[lang].melee)}</span>` : s.melee === false ? `<span class="tag ranged">${esc(T[lang].ranged)}</span>` : '',
+  ].filter(Boolean).join('');
+  const t = m.text(key, lang);
+  return `<div class="bz-mtop"><span class="hd">${souvIcon(m, key, 48)}<span class="nm"><b>${esc(s.name)}</b>${s.cost ? `<small class="gold">${esc(num(s.cost, lang))} ${esc(T[lang].gold)}</small>` : ''}</span></span><div class="meta-line">${tags}</div></div><div class="bz-relic-body one"><div><div class="bz-sub">${esc(ru ? 'Эффект' : 'Effect')}</div>${blocksHtml(t, lang)}${whoHtml(m, m.souvOf[key], lang, true)}</div></div>`;
 }
 
 function souvenirCard(m, key, lang, { who = false, link = true } = {}) {
@@ -600,7 +613,7 @@ d.replaceChildren(c);H.classList.add('bz-lock');d.showModal();x.focus();}
 var c=document.createElement('div'),top=document.createElement('div');top.className='bz-mtop';
 var hd=r.querySelector('.hd').cloneNode(true),ch=hd.querySelector('.chev');if(ch)ch.remove();top.appendChild(hd);
 var st=r.querySelector('.bz-stats');if(st)top.appendChild(st.cloneNode(true));c.appendChild(top);c.appendChild(r.querySelector('.bz-relic-body').cloneNode(true));show(c,s);});});
-[].forEach.call(bs,function(b){var t=document.getElementById(b.getAttribute('data-card'));if(!t)return;b.addEventListener('click',function(){var c=document.createElement('div');c.appendChild(t.content.cloneNode(true));show(c,b);});});})();</script>`;
+[].forEach.call(bs,function(b){var t=document.getElementById(b.getAttribute('data-card'));if(!t)return;b.addEventListener('click',function(e){e.preventDefault();var c=document.createElement('div');c.appendChild(t.content.cloneNode(true));show(c,b);});});})();</script>`;
 
 /** The build switcher: one panel at a time, the choice kept in the URL's #b-<ability>. Without JS every panel shows. */
 const PICK_JS = `<script>(function(){var bs=[].slice.call(document.querySelectorAll('.bz-pick [role=tab]'));if(!bs.length)return;document.documentElement.classList.add('bz-js');
@@ -747,6 +760,9 @@ export function renderBalaganHero(m, key, lang) {
   const order = [...withSouv].sort((x, y) => (x === st.top ? -1 : y === st.top ? 1 : 0) || ((st.builds[y].n >= MIN_RUNS ? st.builds[y].wr : -1) - (st.builds[x].n >= MIN_RUNS ? st.builds[x].wr : -1)) || st.builds[y].n - st.builds[x].n);
   // an item or relic with something to show opens a card (CARD_JS); its content waits in a <template> at the end of the page
   const cards = new Set();
+  // a souvenir opens as the same card (its link to the souvenirs page stays for no JS and for search engines)
+  const souvCards = new Set();
+  const souvCard = (k) => (m.data.souvenirs[k] ? (souvCards.add(k), ` data-card="${esc(souvCardId(k))}" aria-haspopup="dialog"`) : '');
   const hasCard = (k) => { const r = D.antiques[k] ?? D.items[k]; return !!(r && (r.stats?.length || r.en?.length || r.variants?.length)); };
   const tile = (k, it, note) => {
     const inner = `${D.antiques[k] ? relicIcon(m, k, 40) : itemIcon(it, 40)}<span><b>${esc(it?.name ?? keyName(k))}</b>${note}</span>`;
@@ -774,14 +790,14 @@ export function renderBalaganHero(m, key, lang) {
     // shared souvenirs that suit the build (by what its runs end with), not those the replays already list below
     const KIND = ru ? { atk: 'на атаку', spell: 'на способности', tank: 'на живучесть', sup: 'на союзников' } : { atk: 'attack', spell: 'abilities', tank: 'survival', sup: 'allies' };
     const shared = sharedFor(m, h, B.style ?? h.styles?.share ?? {}, B.takes?.list?.map((x) => x.k) ?? []);
-    const sharedHtml = shared.length ? `<p class="dim bz-tk">${esc(ru ? 'Если своих не выпало, из общих (их предлагают всем героям) подойдут:' : 'If yours don\'t come up, of the shared ones (offered to every hero) these suit it:')}</p><div class="bz-msouvs">${shared.map((x) => `<a class="bz-msouv" href="${pageUrl(`${BALAGAN}/souvenirs`, lang)}#${esc(x.k.replace(/^item_dark_carnival_relic_/, 's-'))}">${souvIcon(m, x.k, 32)}<span><b>${esc(D.souvenirs[x.k].name)}</b><small>${esc(KIND[x.kind] ?? '')}</small></span></a>`).join('')}</div>` : '';
+    const sharedHtml = shared.length ? `<p class="dim bz-tk">${esc(ru ? 'Если своих не выпало, из общих (их предлагают всем героям) подойдут:' : 'If yours don\'t come up, of the shared ones (offered to every hero) these suit it:')}</p><div class="bz-msouvs">${shared.map((x) => `<a class="bz-msouv" href="${pageUrl(`${BALAGAN}/souvenirs`, lang)}#${esc(x.k.replace(/^item_dark_carnival_relic_/, 's-'))}"${souvCard(x.k)}>${souvIcon(m, x.k, 32)}<span><b>${esc(D.souvenirs[x.k].name)}</b><small>${esc(KIND[x.kind] ?? '')}</small></span></a>`).join('')}</div>` : '';
     // what runs that took this souvenir first took after it (the replays' metadata); without enough of them, the souvenirs that suit the build
     const tk = B.takes;
-    const souvLink = (s, note) => `<a class="bz-msouv" href="${pageUrl(`${BALAGAN}/souvenirs`, lang)}#${esc(s.replace(/^item_dark_carnival_relic_/, 's-'))}">${souvIcon(m, s, 32)}<span><b>${esc(D.souvenirs[s]?.name ?? s)}</b><small>${note}</small></span></a>`;
+    const souvLink = (s, note) => `<a class="bz-msouv" href="${pageUrl(`${BALAGAN}/souvenirs`, lang)}#${esc(s.replace(/^item_dark_carnival_relic_/, 's-'))}"${souvCard(s)}>${souvIcon(m, s, 32)}<span><b>${esc(D.souvenirs[s]?.name ?? s)}</b><small>${note}</small></span></a>`;
     const takes = tk ? (tk.list.length
       ? `<p class="dim bz-tk">${esc(ru ? `После ${D.souvenirs[h.byAbility[a][0]].name} чаще всего добирают эти, и с ними побеждают не реже — по ${runsRu(tk.runs)}:` : `After ${D.souvenirs[h.byAbility[a][0]].name}, runs most often add these, and win with them no less (${num(tk.runs, lang)} runs):`)}</p><div class="bz-msouvs">${tk.list.map((x) => souvLink(x.k, `${esc(ru ? 'берут' : 'taken')} <b>${esc(pct(x.pct))}</b> · <span class="${x.wr >= tk.wins / tk.runs + 0.02 ? 'up' : x.wr <= tk.wins / tk.runs - 0.02 ? 'down' : ''}">${esc(ru ? 'побед' : 'wins')} ${esc(pct(x.wr))}</span>`)).join('')}</div>`
       : `<p class="dim bz-tk">${esc(ru ? `К ${D.souvenirs[h.byAbility[a][0]].name} нет сувенира, который стоит брать: другие после него берут редко или с ними проигрывают чаще — по ${runsRu(tk.runs)}.` : `No souvenir is worth adding to ${D.souvenirs[h.byAbility[a][0]].name}: runs rarely take one after it, or lose more with it (${num(tk.runs, lang)} runs).`)}</p>`) : '';
-    const more = tk ? '' : B.more.filter((s) => !(h.forAbility?.[a] ?? []).includes(s)).map((s) => { const on = m.abilOf[s]; return `<a class="bz-msouv" href="${pageUrl(`${BALAGAN}/souvenirs`, lang)}#${esc(s.replace(/^item_dark_carnival_relic_/, 's-'))}">${souvIcon(m, s, 32)}<span><b>${esc(D.souvenirs[s]?.name ?? s)}</b><small>${esc(on ? D.abilities[on.ability].name : (ru ? 'сувенир героя' : 'hero souvenir'))}</small></span></a>`; }).join('');
+    const more = tk ? '' : B.more.filter((s) => !(h.forAbility?.[a] ?? []).includes(s)).map((s) => { const on = m.abilOf[s]; return `<a class="bz-msouv" href="${pageUrl(`${BALAGAN}/souvenirs`, lang)}#${esc(s.replace(/^item_dark_carnival_relic_/, 's-'))}"${souvCard(s)}>${souvIcon(m, s, 32)}<span><b>${esc(D.souvenirs[s]?.name ?? s)}</b><small>${esc(on ? D.abilities[on.ability].name : (ru ? 'сувенир героя' : 'hero souvenir'))}</small></span></a>`; }).join('');
     const augs = rows.length
       ? `<table class="bz-aug mini"><thead><tr><th scope="col">${esc(ru ? 'Что усиливает' : 'Bonus')}</th>${R.map((r, j) => `<th scope="col" class="r${j}">${esc(r)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(m.label(row, lang))}</td>${row.by.map((v, j) => `<td class="r${j}">${esc(augValue(row, v))}</td>`).join('')}</tr>`).join('')}</tbody></table>`
       : `<p class="dim">${esc(ru ? 'Примочек на эту способность нет.' : 'No augments for this ability.')}</p>`;
@@ -882,7 +898,7 @@ ${faqHtml(lang, faq)}
 ${m.stats ? `<p class="bz-src">${esc(statsNote(m, lang))}</p>` : ''}
 ${tabs(lang, BALAGAN)}
 ${BG_FX}
-${[...cards].map((k) => `<template id="${esc(cardId(k))}">${cardHtml(m, k, lang)}</template>`).join('')}
+${[...cards].map((k) => `<template id="${esc(cardId(k))}">${cardHtml(m, k, lang)}</template>`).join('')}${[...souvCards].map((k) => `<template id="${esc(souvCardId(k))}">${souvenirModal(m, k, lang)}</template>`).join('')}
 </main>`;
   return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script: PICK_JS + MINI_JS + RELIC_JS, image: `${SITE}/heroes/${h.key}.webp`, imageAlt: h.name, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]]), faqLd(faq)] });
 }

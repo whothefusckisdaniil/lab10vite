@@ -53,11 +53,12 @@
 .bz-item .body { min-width: 0; flex: 1; }
 .bz-item h3 { margin: 0 0 2px; font-size: 15px; line-height: 1.3; }
 .bz-item h3 a { color: inherit; text-decoration: none; }
+.bz-mtop .meta-line { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; margin-top: 10px; }
 .bz-item .meta-line { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
 .bz-item .gold { color: var(--accent); font-weight: 700; }
-.bz-item .tag { padding: 1px 8px; border-radius: 999px; background: rgba(192, 75, 255, .14); color: #e6c8ff; font-weight: 600; }
-.bz-item .tag.melee { background: rgba(255, 92, 92, .12); color: #ffb3b3; }
-.bz-item .tag.ranged { background: rgba(111, 183, 255, .12); color: #bfe0ff; }
+.bz-mtop .tag, .bz-item .tag { padding: 1px 8px; border-radius: 999px; background: rgba(192, 75, 255, .14); color: #e6c8ff; font-weight: 600; }
+.bz-mtop .tag.melee, .bz-item .tag.melee { background: rgba(255, 92, 92, .12); color: #ffb3b3; }
+.bz-mtop .tag.ranged, .bz-item .tag.ranged { background: rgba(111, 183, 255, .12); color: #bfe0ff; }
 .bz-text { font-size: 14px; line-height: 1.5; color: #cdd5e1; }
 .bz-text p { margin: 0 0 6px; }
 .bz-text p:last-child { margin-bottom: 0; }
