@@ -33,17 +33,27 @@ export function Avatar({ src, name, size = 32 }: { src: string | null; name: str
   );
 }
 
-/** Header chip: "My pool" on / off (shown once a profile is saved). */
+/** Header chip: "My pool" on / off (shown once a profile is saved). A switch whose knob squashes and
+ *  stretches on its way, the chip itself squashes under the finger and springs back. */
 export function PoolChip({ profile, on, onToggle }: { profile: PlayerProfile; on: boolean; onToggle: () => void }) {
   const { t } = useI18n();
   const r = rankInfo(profile.rankTier);
+  // the travel animation plays only after a tap, never on the first render
+  const [anim, setAnim] = useState<'on' | 'off' | null>(null);
   return (
-    <button type="button" onClick={onToggle} aria-pressed={on} title={t('pool.chipTitle', { name: profile.name })}
-      className={`chip ${on ? '!border-accent text-ink' : 'text-muted'}`}>
+    <button type="button" aria-pressed={on} title={t('pool.chipTitle', { name: profile.name })}
+      onClick={() => {
+        setAnim(on ? 'off' : 'on');
+        try { navigator.vibrate?.(8); } catch { /* unsupported */ }
+        onToggle();
+      }}
+      className={`chip pool-chip ${on ? 'is-on !border-accent text-ink' : 'text-muted'}${anim ? ` anim-${anim}` : ''}`}>
       <Avatar src={profile.avatar} name={profile.name} size={28} />
       {r && <img src={medalSrc(r.medal)} alt="" width={22} height={22} className="-ml-2.5 max-[399px]:hidden" aria-hidden="true" />}
-      <span className={`text-[13px] font-semibold ${on ? 'text-accent' : ''}`}>{t('pool.chip')}</span>
-      <span className={`h-2 w-2 rounded-full ${on ? 'bg-accent' : 'bg-line-2'}`} aria-hidden="true" />
+      <span className={`text-[13px] font-semibold transition-colors duration-200 ${on ? 'text-accent' : ''}`}>{t('pool.chip')}</span>
+      <span className="pool-switch" aria-hidden="true" onAnimationEnd={(e) => { if (e.animationName.startsWith('pool-knob')) setAnim(null); }}>
+        <i />
+      </span>
     </button>
   );
 }

@@ -572,6 +572,39 @@ body {
     transition: border-color 160ms ease-out;
   }
   .chip:hover, .chip[aria-expanded="true"] { border-color: var(--color-line-2); }
+  /* "My pool": the chip squashes under the finger and springs back; a switch whose knob
+     stretches as it travels and squashes when it lands; a glow ring when it turns on */
+  .pool-chip { position: relative; transition: border-color 200ms ease-out, transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1); -webkit-tap-highlight-color: transparent; }
+  .pool-chip:active { transform: scale(0.93, 0.88); transition: transform 90ms ease-out; }
+  .pool-chip.anim-on::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; animation: pool-ring 520ms var(--ease-out) both; }
+  .pool-switch { position: relative; flex: none; width: 30px; height: 18px; border-radius: 999px; background: var(--color-line); box-shadow: inset 0 0 0 1px var(--color-line-2); transition: background-color 260ms ease-out, box-shadow 260ms ease-out; }
+  .pool-switch i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 999px; background: var(--color-muted); transform: translateX(0); transform-origin: center; transition: transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 200ms ease-out; }
+  .pool-chip.is-on .pool-switch { background: color-mix(in srgb, var(--color-accent) 30%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 70%, transparent); }
+  .pool-chip.is-on .pool-switch i { transform: translateX(12px); background: var(--color-accent); box-shadow: 0 0 8px color-mix(in srgb, var(--color-accent) 70%, transparent); }
+  .pool-chip.anim-on .pool-switch i { animation: pool-knob-on 420ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+  .pool-chip.anim-off .pool-switch i { animation: pool-knob-off 420ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+  .pool-chip.anim-on img:first-of-type { animation: pool-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+  @keyframes pool-knob-on {
+    0% { transform: translateX(0) scale(1, 1); }
+    35% { transform: translateX(5px) scale(1.45, 0.75); }
+    70% { transform: translateX(13px) scale(0.82, 1.18); }
+    100% { transform: translateX(12px) scale(1, 1); }
+  }
+  @keyframes pool-knob-off {
+    0% { transform: translateX(12px) scale(1, 1); }
+    35% { transform: translateX(7px) scale(1.45, 0.75); }
+    70% { transform: translateX(-1px) scale(0.82, 1.18); }
+    100% { transform: translateX(0) scale(1, 1); }
+  }
+  @keyframes pool-ring {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 55%, transparent); }
+    100% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--color-accent) 0%, transparent); }
+  }
+  @keyframes pool-pop { 0% { transform: scale(1); } 40% { transform: scale(1.14); } 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) {
+    .pool-chip, .pool-chip:active { transform: none; }
+    .pool-chip .pool-switch i, .pool-chip.anim-on::after, .pool-chip.anim-on img:first-of-type { animation: none !important; }
+  }
   /* a round icon-only chip (the New Year snow switch) */
   .chip-icon { width: 36px; padding: 0; justify-content: center; }
 
