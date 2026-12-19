@@ -16,6 +16,7 @@ const en = {
   'nav.language': 'Language',
 
   'load.loading': 'Loading hero data…',
+  'load.slow': 'Taking longer than usual — the data is still on its way…',
   'load.errorTitle': 'Could not load hero data.',
   'load.errorRetry': 'Please try again later.',
 
@@ -482,6 +483,8 @@ const en = {
   'profile.backToMine': 'My profile',
   'profile.closeSearch': 'Close',
   'profile.signOut': 'Sign out',
+  'profile.signOutHint': 'Hold to sign out',
+  'profile.signOutHolding': 'Keep holding…',
   'steam.deleteFailed': 'Could not delete right now. Try again later.',
   'steam.signIn': 'Sign in through Steam',
   'steam.why': 'Optional: your profile, favourite heroes and roles then appear on every device you sign in on.',
@@ -1474,6 +1477,7 @@ const ru: Record<StringKey, string> = {
   'nav.language': 'Язык',
 
   'load.loading': 'Загружаем данные о героях…',
+  'load.slow': 'Загрузка идёт дольше обычного — данные уже в пути…',
   'load.errorTitle': 'Не удалось загрузить данные.',
   'load.errorRetry': 'Попробуйте позже.',
 
@@ -1943,6 +1947,8 @@ const ru: Record<StringKey, string> = {
   'profile.backToMine': 'Мой профиль',
   'profile.closeSearch': 'Закрыть',
   'profile.signOut': 'Выйти',
+  'profile.signOutHint': 'Удерживайте, чтобы выйти',
+  'profile.signOutHolding': 'Держите…',
   'steam.deleteFailed': 'Сейчас не удалось удалить. Попробуйте позже.',
   'steam.signIn': 'Войти через Steam',
   'steam.why': 'Необязательно: тогда профиль, любимые герои и роли будут на всех устройствах, где вы войдёте.',

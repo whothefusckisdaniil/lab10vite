@@ -441,6 +441,41 @@ body {
     animation: shimmer 1.4s linear infinite;
   }
 
+  /* ---------- the page loading: a skeleton in the page's own grid, handing over to it ---------- */
+  /* one sheen for every block at once: the gradient is fixed to the screen, the blocks are windows onto it */
+  .sk {
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface);
+    background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-surface-2) 90%, white 6%) 50%, transparent 70%);
+    background-size: 200vw 100%;
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+    animation: sk-sheen 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+  @keyframes sk-sheen { from { background-position: 150vw 0; } to { background-position: -150vw 0; } }
+  .sk-diamond { transform: rotate(45deg) scale(0.78); }
+  .sk-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--color-line); background: color-mix(in srgb, var(--color-surface) 60%, transparent); animation: fadeUp 320ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 60ms); }
+  .sk-slow { margin-top: 14px; min-height: 18px; text-align: center; font-size: 13px; color: var(--color-muted); opacity: 0; transform: translateY(4px); transition: opacity 300ms ease-out, transform 300ms var(--ease-out); }
+  .sk-slow.is-on { opacity: 1; transform: none; }
+  /* the hand-off: both in one grid cell, the skeleton dissolves on top while the page's columns rise in */
+  .handoff { display: grid; }
+  .handoff > * { grid-area: 1 / 1; min-width: 0; }
+  .handoff-skel { position: relative; z-index: 2; transition: opacity 380ms ease-out, filter 380ms ease-out, transform 380ms var(--ease-out); }
+  .handoff-skel.is-leaving { opacity: 0; filter: blur(6px); transform: scale(0.985); pointer-events: none; }
+  .handoff-page.is-arriving .layout > * { animation: handoff-in 520ms var(--ease-out) both; }
+  .handoff-page.is-arriving .layout > :nth-child(2) { animation-delay: 70ms; }
+  .handoff-page.is-arriving .layout > :nth-child(3) { animation-delay: 140ms; }
+  /* phones: the draft column is display: contents, its children rise instead */
+  @media (max-width: 767px) { .handoff-page.is-arriving .draft-col > * { animation: handoff-in 520ms var(--ease-out) both; animation-delay: 70ms; } }
+  @keyframes handoff-in { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .sk { animation: none; }
+    .sk-row { animation: none; }
+    .handoff-skel { transition: opacity 200ms ease-out; }
+    .handoff-skel.is-leaving { filter: none; transform: none; }
+    .handoff-page.is-arriving .layout > *, .handoff-page.is-arriving .draft-col > * { animation: fadeIn 200ms ease-out both; }
+  }
+
   /* ---------- draft slots ---------- */
   .slot {
     position: relative;
@@ -605,6 +640,26 @@ body {
     .pool-chip, .pool-chip:active { transform: none; }
     .pool-chip .pool-switch i, .pool-chip.anim-on::after, .pool-chip.anim-on img:first-of-type { animation: none !important; }
   }
+  /* Hold to confirm (sign out): a red fill sweeps across while held, rolls back when let go early;
+     a short tap shakes the button and shows the hint */
+  .hold-wrap { position: relative; display: inline-flex; }
+  .hold-btn { position: relative; overflow: hidden; isolation: isolate; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 200ms ease-out, color 200ms ease-out; }
+  .hold-btn .hold-fill { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, color-mix(in srgb, var(--color-neg) 22%, transparent), color-mix(in srgb, var(--color-neg) 42%, transparent)); transform: scaleX(0); transform-origin: left center; transition: transform 260ms var(--ease-out); }
+  .hold-btn.is-holding { transform: scale(0.96); border-color: color-mix(in srgb, var(--color-neg) 60%, transparent); color: var(--color-ink); transition: transform 160ms ease-out, border-color 200ms ease-out; }
+  .hold-btn.is-holding .hold-fill { transform: scaleX(1); transition: transform var(--hold-ms, 900ms) linear; }
+  .hold-btn.is-done { transform: scale(1.04); border-color: var(--color-neg); transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .hold-btn.is-done .hold-fill { background: color-mix(in srgb, var(--color-neg) 55%, transparent); }
+  .hold-btn.nudge-0 { animation: hold-shake-a 360ms ease-out; }
+  .hold-btn.nudge-1 { animation: hold-shake-b 360ms ease-out; }
+  @keyframes hold-shake-a { 0%, 100% { translate: 0; } 20% { translate: -4px; } 40% { translate: 4px; } 60% { translate: -2px; } 80% { translate: 2px; } }
+  @keyframes hold-shake-b { 0%, 100% { translate: 0; } 20% { translate: -4px; } 40% { translate: 4px; } 60% { translate: -2px; } 80% { translate: 2px; } }
+  .hold-hint { position: absolute; z-index: 5; right: 0; top: calc(100% + 6px); white-space: nowrap; padding: 4px 10px; border-radius: 999px; background: var(--color-surface-2, #1a202a); border: 1px solid var(--color-line-2); font-size: 12px; font-weight: 600; color: var(--color-ink); pointer-events: none; opacity: 0; transform: translateY(-4px) scale(0.96); transition: opacity 160ms ease-out, transform 220ms var(--ease-out); }
+  .hold-hint.at-start { right: auto; left: 0; }
+  .hold-hint.is-on { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .hold-btn, .hold-btn.is-holding, .hold-btn.is-done { transform: none; }
+    .hold-btn.nudge-0, .hold-btn.nudge-1 { animation: none; }
+  }
   /* a round icon-only chip (the New Year snow switch) */
   .chip-icon { width: 36px; padding: 0; justify-content: center; }
 
@@ -642,6 +697,29 @@ body {
     color: #14100A;
     background: linear-gradient(180deg, var(--color-accent-2), var(--color-accent));
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 18px -8px rgba(255, 180, 58, 0.6);
+  }
+  /* The lit section as one gliding pill (src/components/NavPill.tsx): the items lose their own
+     lit background, the pill carries it; it stretches on the way and squashes as it lands.
+     Each item springs under the finger. */
+  .nav-seg.has-pill { position: relative; isolation: isolate; }
+  .nav-pill { position: absolute; z-index: 0; top: 3px; bottom: 3px; border-radius: 999px; pointer-events: none; background: linear-gradient(180deg, var(--color-accent-2), var(--color-accent)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 18px -8px rgba(255, 180, 58, 0.6); transform-origin: center; }
+  .nav-pill.is-gone { opacity: 0; }
+  .nav-pill.land-0 { animation: pill-land-a 520ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .nav-pill.land-1 { animation: pill-land-b 520ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+  @keyframes pill-land-a { 0% { transform: scale(1, 0.86); } 55% { transform: scale(0.98, 0.9); } 75% { transform: scale(1.03, 1.06); } 100% { transform: none; } }
+  @keyframes pill-land-b { 0% { transform: scale(1, 0.86); } 55% { transform: scale(0.98, 0.9); } 75% { transform: scale(1.03, 1.06); } 100% { transform: none; } }
+  .nav-seg.has-pill .nav-item { position: relative; z-index: 1; transition: color 220ms ease-out, background-color 160ms ease-out, transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1); -webkit-tap-highlight-color: transparent; }
+  .nav-seg.has-pill .nav-item[aria-pressed="true"], .nav-seg.has-pill .nav-item[aria-current="page"] { background: none; box-shadow: none; }
+  /* a link the pill runs to before its page opens: lit like the current section */
+  .nav-seg.has-pill .nav-item.is-target { color: #14100A; background: none; box-shadow: none; }
+  .nav-seg.has-pill .nav-carn.is-target { color: #fff; }
+  .nav-seg.has-pill:has(.is-target) .nav-item[aria-pressed="true"]:not(.is-target) { color: var(--color-muted); }
+  .nav-pill.carn { background: linear-gradient(135deg, #B03CF0, #D9406A); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 18px -8px rgba(192, 75, 255, 0.8); }
+  .nav-seg.has-pill .nav-item:active { transform: scale(0.9); transition: transform 90ms ease-out; }
+  .nav-seg.has-pill .nav-item[aria-pressed="true"]:hover { background: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .nav-pill { transition: none !important; animation: none !important; }
+    .nav-seg.has-pill .nav-item:active { transform: none; }
   }
   /* the Midway of Madness guide: the carnival's colours and a blinking light, so it is seen (as on the public pages) */
   .nav-carn { position: relative; color: #ecd6ff; background: linear-gradient(135deg, rgba(192, 75, 255, 0.3), rgba(226, 69, 107, 0.22)); box-shadow: inset 0 0 0 1px rgba(192, 75, 255, 0.55); }

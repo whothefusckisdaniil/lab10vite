@@ -7,6 +7,7 @@ import { parsePlayerInput } from '../../player/parseId';
 import { loadHeroGames, loadHistory, fetchProfile, fetchRecent, TURBO_GAME_MODE, type PlayMode, PlayerError, searchPlayers, type PlayerErrorKind, type PlayerProfile, type SearchHit } from '../../player/api';
 import { rankInfo } from '../../player/rankBracket';
 import { daysSince, form, heroLabels, heroStats, overallWinrate, poolOf, poolWidth, sortHeroes, type HeroLabel, type HeroSort, type HeroStat, type RecentGame } from '../../player/poolStats';
+import { HoldButton } from '../HoldButton';
 import { setMe, setPoolOn, setRoles, signOut, useMe, type Role } from '../../player/usePlayer';
 import { deliverImages, renderRecapCard, type RecapCard } from '../../share/matchCards';
 import type { CardFormat } from '../../share/shareCard';
@@ -404,7 +405,7 @@ export default function ProfilePage({ onRank, rankOptions, onUsePool }: { onRank
           <span className="ml-auto flex flex-wrap items-center gap-2">
             <SteamBadge />
             {me.account.kind === 'signedIn'
-              ? viewId !== me.id && <button type="button" onClick={() => { setMe(null); setViewId(null); }} className="btn btn-ghost btn-sm">{t('profile.signOut')}</button>
+              ? viewId !== me.id && <HoldButton onConfirm={() => { setMe(null); setViewId(null); }} hint={t('profile.signOutHint')} holdingLabel={t('profile.signOutHolding')} className="btn-ghost btn-sm">{t('profile.signOut')}</HoldButton>
               : <SteamAccount compact />}
           </span>
         </section>
@@ -497,7 +498,7 @@ export default function ProfilePage({ onRank, rankOptions, onUsePool }: { onRank
               </div>
               <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                 {isMe ? (
-                  <button type="button" onClick={() => setMe(null)} className="btn btn-ghost btn-sm">{t('profile.notMe')}</button>
+                  <HoldButton onConfirm={() => setMe(null)} hintAlign="start" hint={t('profile.signOutHint')} holdingLabel={t('profile.signOutHolding')} className="btn-ghost btn-sm">{t('profile.notMe')}</HoldButton>
                 ) : (
                   <button type="button" onClick={makeMe} className="btn btn-accent btn-sm">{t('profile.me')}</button>
                 )}

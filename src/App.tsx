@@ -1,6 +1,8 @@
 import { PromoScene, PromoWinter } from './season/PromoWinter';
 import { heroPageUrl } from './data/heroPage';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { NAV_GLIDE_MS, NavPill } from './components/NavPill';
+import { DraftSkeleton, Handoff } from './components/DraftSkeleton';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HeroPortrait } from './components/HeroPortrait';
 import { rankProp, resetOnce, trackOnce } from './analytics';
 import { useDraftData } from './data/useDraftData';
@@ -123,6 +125,23 @@ export default function App() {
   const { t } = i18n;
   const [view, setView] = useState<'draft' | 'lab' | 'validate'>('draft');
   const [page, setPage] = useState<Page>(() => pageFromUrl() ?? 'main');
+  // the header capsule's gliding pill; a link lights up (the pill runs to it) a moment before its page opens
+  const navRef = useRef<HTMLElement | null>(null);
+  const [navTarget, setNavTarget] = useState<HTMLElement | null>(null);
+  const glideTo = useCallback((e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    e.preventDefault();
+    const a = e.currentTarget;
+    a.classList.add('is-target');
+    setNavTarget(a);
+    window.setTimeout(() => { window.location.href = a.href; }, NAV_GLIDE_MS);
+  }, []);
+  // back from that page (the browser's page cache): the pill goes home
+  useEffect(() => {
+    const back = (e: PageTransitionEvent) => { if (e.persisted) { document.querySelectorAll('.nav-item.is-target').forEach((x) => x.classList.remove('is-target')); setNavTarget(null); } };
+    window.addEventListener('pageshow', back);
+    return () => window.removeEventListener('pageshow', back);
+  }, []);
   const [openedFrom, setOpenedFrom] = useState<'home' | 'link' | 'direct'>(wrappedFrom);
   const wrappedYear = WRAPPED_YEAR;
   // ?wr=1 before the season: kept for the whole visit (the address loses it on the way to /wrapped)
@@ -260,7 +279,8 @@ export default function App() {
               </select>
             )}
             {/* the sections in one capsule; the current one lit (the same markup on the public pages: scripts/seo/render.mjs) */}
-            <nav className="nav-seg" aria-label="LASTPICK">
+            <nav ref={navRef} className="nav-seg has-pill" aria-label="LASTPICK">
+              <NavPill nav={navRef} target={navTarget} />
               {/* the draft: the main page, lit by default */}
               <button type="button" onClick={() => go('main')} aria-pressed={page === 'main'} className="nav-item" title={t('nav.draft')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -270,7 +290,7 @@ export default function App() {
                 <span className="sr-only lg:hidden">{t('nav.draft')}</span>
               </button>
               {/* the meta of the patch: static pages of their own (scripts/seo/heroes.mjs) */}
-              <a href={i18n.lang === 'ru' ? '/ru/heroes' : '/heroes'} className="nav-item" title={t('nav.heroes')}>
+              <a href={i18n.lang === 'ru' ? '/ru/heroes' : '/heroes'} onClick={glideTo} className="nav-item" title={t('nav.heroes')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M4 20h16" /><path d="M6 16V9" /><path d="M12 16V4" /><path d="M18 16v-5" />
                 </svg>
@@ -295,7 +315,7 @@ export default function App() {
                 <span className="sr-only lg:hidden">{t('nav.match')}</span>
               </button>
               {/* the Midway of Madness guide (static pages, scripts/seo/balagan.mjs): the carnival's colours, so it is seen */}
-              <a href={i18n.lang === 'ru' ? '/ru/balagan' : '/balagan'} className="nav-item nav-carn" title={t('nav.balaganLong')}>
+              <a href={i18n.lang === 'ru' ? '/ru/balagan' : '/balagan'} onClick={glideTo} className="nav-item nav-carn" title={t('nav.balaganLong')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M2 20 12 5l10 15Z" /><path d="M10 20l2-5 2 5" /><path d="M12 5V2l4 1.5L12 5" />
                 </svg>
@@ -389,12 +409,6 @@ export default function App() {
             <span className="btn btn-accent btn-sm wrapped-promo-cta !min-h-[36px] shrink-0">{t('wrapped.promo.cta')}</span>
           </button>
         )}
-        {showMain && d.loadState.kind === 'loading' && (
-          <div className="mx-auto mt-10 max-w-xl">
-            <div className="flex justify-center"><DiamondLoader label={t('load.loading')} /></div>
-            <div className="mt-8"><ResultsSkeleton /></div>
-          </div>
-        )}
         {showMain && d.loadState.kind === 'error' && (
           <div className="notice mx-auto mt-10 max-w-xl justify-between">
             <span className="text-ink">{t('load.errorTitle')}</span>
@@ -402,7 +416,9 @@ export default function App() {
           </div>
         )}
 
-        {showMain && ready && (
+        {showMain && d.loadState.kind !== 'error' && (
+          // the skeleton in the page's own grid hands over to the page when the data arrives
+          <Handoff ready={ready} skeleton={<DraftSkeleton slowText={t('load.slow')} />}>
           <div className="layout">
             {/* Desktop: the hero grid is always visible — a tap picks, no modal. */}
             <aside className="pool-col rounded-[14px] border border-line bg-surface p-3" style={{ height: 'calc(100vh - 96px)' }} aria-label={t('picker.title')}>
@@ -608,6 +624,7 @@ export default function App() {
               )}
             </main>
           </div>
+          </Handoff>
         )}
 
         </div>
