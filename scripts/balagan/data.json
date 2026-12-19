@@ -1,6 +1,6 @@
 {
  "source": {
-  "build": "7037",
+  "build": "7045",
   "version": null,
   "mode": {
    "en": "Midway of Madness",
@@ -3933,10 +3933,10 @@
    "active": false,
    "en": [
     {
-     "t": "Gain 2 Raptors that orbit around you and dive bomb nearby enemies for 5 + 75% of your Strength as damage, rooting them for 0.8s."
+     "t": "Gain 2 Raptors that orbit around you and dive bomb nearby enemies every 3s for 5 + 75% of your Strength as damage, rooting them for 0.8s."
     }
    ],
-   "src": "9680d56430d4",
+   "src": "b988c320bfc1",
    "icon": "abilities/beastmaster_call_of_the_wild_hawk.png"
   },
   "item_dark_carnival_relic_bronze_legion_emblem": {
@@ -4167,10 +4167,10 @@
    "active": false,
    "en": [
     {
-     "t": "Upon dying, turn into a burning sun that burns nearby enemies for 40 + 100% of your Strength as magical damage per second. After 6 seconds the sun explodes, stunning nearby enemies for 1.5 seconds and reviving you with full health and mana and refreshed abilities. The sun has 8 pip health.\n\nCan only trigger once per stage."
+     "t": "Upon dying, turn into a burning sun that burns nearby enemies for 40 + 100% of your Strength as magical damage per second. After 6 seconds the sun explodes, stunning nearby enemies for 1.5 seconds and reviving you with full health and mana and refreshed abilities. The sun has 10 pip health.\n\nCan only trigger once per stage."
     }
    ],
-   "src": "20d5e96d3641",
+   "src": "e7142e1d6712",
    "icon": "abilities/phoenix_supernova.png"
   },
   "item_dark_carnival_relic_gummy_vitamin": {
@@ -4388,10 +4388,10 @@
    "active": false,
    "en": [
     {
-     "t": "Sharpshooter can be learned at level 1 and gains +1 max level.\n\nKilling an enemy Captain with Sharpshooter refreshes its cooldown and permanently grants 1% Spell Amplification, up to 5% per stage."
+     "t": "Sharpshooter can be learned at level 1, gains +1 max level, and costs 50% less mana.\n\nKilling an enemy Captain with Sharpshooter refreshes its cooldown and permanently grants 2% Spell Amplification, up to 5 Captains per stage."
     }
    ],
-   "src": "4ec62363b69f",
+   "src": "34f88a0b3e29",
    "icon": null
   },
   "item_dark_carnival_relic_arcane_bolt": {
@@ -4583,10 +4583,10 @@
    "active": false,
    "en": [
     {
-     "t": "The Calling no longer forms a ring. Instead, its revenants rise as invulnerable spirits that hunt nearby enemies, moving at a speed equal to The Calling's radius. Each revenant attack deals The Calling's damage and applies its silence and slow. Revenants last as long as The Calling and attack every 2.25 seconds."
+     "t": "The Calling no longer forms a ring. Instead, its revenants rise as invulnerable spirits that hunt nearby enemies, moving at a speed equal to The Calling's radius. Each revenant attack deals The Calling's damage and applies its silence and slow. Revenants last as long as The Calling and attack every 1.75 seconds."
     }
    ],
-   "src": "7f15da11ba57",
+   "src": "721a4fb8d865",
    "icon": null
   },
   "item_dark_carnival_relic_deadeye_flintlocks": {
@@ -4609,10 +4609,10 @@
    "active": false,
    "en": [
     {
-     "t": "When Dead Shot hits an enemy, a revenant rises and circles where it was struck for up to 4 seconds. It vanishes after one full circle or after striking 1 time(s), dealing The Calling's damage and silence to the enemies it touches. Each enemy can only be struck once per revenant. Hitting a Captain raises 2 revenants. Requires The Calling to be learned."
+     "t": "When Dead Shot hits an enemy, a revenant rises and circles where it was struck for up to 5 seconds. It vanishes after one full circle or after striking 2 time(s), dealing The Calling's damage and silence to the enemies it touches. Each enemy can only be struck once per revenant. Hitting a Captain raises 3 revenants. Requires The Calling to be learned."
     }
    ],
-   "src": "19d1063893af",
+   "src": "9effa0172b07",
    "icon": null
   },
   "item_dark_carnival_relic_veilwalkers_shroud": {
@@ -4817,10 +4817,10 @@
    "active": false,
    "en": [
     {
-     "t": "Raven's Veil can be learned at level 1 and gains +1 max level.\n\nRaven's Veil also grants its buff to allies as it spreads. Triggering a mark reduces the cooldown of Kez's ability with the longest cooldown and its paired ability by 3s, and grants 3s of Raven's Veil invisibility."
+     "t": "Raven's Veil can be learned at level 1 and gains +1 max level.\n\nRaven's Veil also grants its buff to allies as it spreads. Triggering a mark reduces the cooldown of Kez's ability with the longest cooldown and its paired ability by 4s, and grants 4s of Raven's Veil invisibility."
     }
    ],
-   "src": "be7548cb813e",
+   "src": "47d43b8b0e37",
    "icon": null
   },
   "item_dark_carnival_relic_bone_guard": {
@@ -4934,10 +4934,10 @@
    "active": false,
    "en": [
     {
-     "t": "When Catchy Lick kills its primary target, Largo permanently gains 0.5 Strength (3x from Captains) and gains a barrier that blocks damage of all types equal to 5x his Strength for 10 seconds."
+     "t": "When Catchy Lick kills its primary target, Largo permanently gains 0.7 Strength (4x from Captains) and gains a barrier that blocks damage of all types equal to 5x his Strength for 10 seconds."
     }
    ],
-   "src": "777402914be0",
+   "src": "3eb4f122addb",
    "icon": null
   },
   "item_dark_carnival_relic_frogling_flippers": {
@@ -5012,10 +5012,10 @@
    "active": false,
    "en": [
     {
-     "t": "Firesnap Cookie heals its target for the cookie's impact damage. After landing, the target gains 40% movement speed for 2s."
+     "t": "Firesnap Cookie's impact damage is increased by 50% of Snapfire's Strength, and it heals its target for the cookie's impact damage. After landing, the target gains 40% movement speed for 2s."
     }
    ],
-   "src": "d1d4dce37f87",
+   "src": "ec2cf5e08f46",
    "icon": null
   },
   "item_dark_carnival_relic_autocannon": {
@@ -5025,10 +5025,10 @@
    "active": false,
    "en": [
     {
-     "t": "Mortimer Kisses can be learned at level 1 and gains +1 max level.\n\nWhile Mortimer Kisses is active, Snapfire blasts the closest enemy within 450 range with Scatterblast every 1s."
+     "t": "Mortimer Kisses can be learned at level 1 and gains +1 max level.\n\nWhile Mortimer Kisses is active, Snapfire blasts the closest enemy within 565 range with Scatterblast every 0.75s."
     }
    ],
-   "src": "4e2f2ed763ce",
+   "src": "bb05baebfa8c",
    "icon": null
   },
   "item_dark_carnival_relic_dragon_shells": {
@@ -5064,10 +5064,10 @@
    "active": false,
    "en": [
     {
-     "t": "Killing a Captain or Boss with Sacred Arrow permanently increases Sacred Arrow's damage by 3%."
+     "t": "Killing a Captain or Boss with Sacred Arrow permanently increases Sacred Arrow's damage by 4%."
     }
    ],
-   "src": "61b3570229b4",
+   "src": "82011201bc1d",
    "icon": null
   },
   "item_dark_carnival_relic_moonstrider_saddle": {
@@ -5116,10 +5116,10 @@
    "active": false,
    "en": [
     {
-     "t": "When Light Strike Array lands, it shoots out 5 fireballs toward the closest enemies within Lina's attack range. Each fireball flies at her attack projectile speed and attacks every enemy it passes through."
+     "t": "When Light Strike Array lands, it shoots out 7 fireballs toward the closest enemies within Lina's attack range. Each fireball flies at her attack projectile speed and attacks every enemy it passes through."
     }
    ],
-   "src": "1d75b8a45150",
+   "src": "7b9e14534e5a",
    "icon": null
   },
   "item_dark_carnival_relic_smoldering_soul": {
@@ -5155,10 +5155,10 @@
    "active": false,
    "en": [
     {
-     "t": "Crystal Nova has global cast range. Allies in Crystal Nova's area receive the Glacial Guard barrier from the cast plus 50% of Crystal Nova's damage."
+     "t": "Crystal Nova has global cast range. Allies in Crystal Nova's area receive the Glacial Guard barrier from the cast plus 65% of Crystal Nova's damage."
     }
    ],
-   "src": "5ad4b9ec2f20",
+   "src": "f45875b79d78",
    "icon": null
   },
   "item_dark_carnival_relic_miniature_igloo": {
@@ -5168,10 +5168,10 @@
    "active": false,
    "en": [
     {
-     "t": "Frostbite lasts 1 seconds longer and can target Crystal Maiden or allies. Friendly Frostbite does not root, heals for 50% of its damage, and enemies that attack the target are Frostbitten for 50% of the duration."
+     "t": "Frostbite lasts 1 seconds longer and can target allies. Friendly Frostbite heals for 100% of its damage, and enemies that attack the target are Frostbitten for 50% of the duration."
     }
    ],
-   "src": "fc7c0d483f90",
+   "src": "a8562967312a",
    "icon": null
   },
   "item_dark_carnival_relic_chilling_cane": {
@@ -5233,10 +5233,10 @@
    "active": false,
    "en": [
     {
-     "t": "Headshot can be cast to fire Sniper's attack at every enemy in a 600 range cone in front of him. Each enemy hit takes a guaranteed Headshot with 2x damage, 10x slow, and 50% of that multiplier as knockback.\n\nCooldown: 8s. Mana cost: 40."
+     "t": "Headshot can be cast to fire Sniper's attack at every enemy in a 750 range cone in front of him. Each enemy hit takes a guaranteed Headshot with 2.5x damage, 13x slow, and 65% of that multiplier as knockback.\n\nCooldown: 6s. Mana cost: 30."
     }
    ],
-   "src": "8bb24d68ba81",
+   "src": "a894614d8f03",
    "icon": null
   },
   "item_dark_carnival_relic_training_scope": {
@@ -5272,10 +5272,10 @@
    "active": false,
    "en": [
     {
-     "t": "Casting Timber Chain grants Timbersaw a barrier equal to 100% of Timber Chain's damage for 10 seconds. Additionally Timber Chain can target allied heroes, also granting them the barrier."
+     "t": "Casting Timber Chain grants Timbersaw a barrier equal to 125% of Timber Chain's damage for 13 seconds. Additionally Timber Chain can target allied heroes, also granting them the barrier."
     }
    ],
-   "src": "dca3345756f7",
+   "src": "b87aaea07ceb",
    "icon": null
   },
   "item_dark_carnival_relic_warped_saw": {
@@ -5311,10 +5311,10 @@
    "active": false,
    "en": [
     {
-     "t": "Timber Chain triggers Whirling Death at 40% power when it latches and again when Timbersaw arrives."
+     "t": "Timber Chain triggers Whirling Death at 65% power when it latches and again when Timbersaw arrives."
     }
    ],
-   "src": "27ee88803900",
+   "src": "54e5007c3551",
    "icon": null
   },
   "item_dark_carnival_relic_rocket_rig": {
@@ -5324,10 +5324,10 @@
    "active": false,
    "en": [
     {
-     "t": "Rocket Barrage lasts 1 second(s) longer.\n\nRocket Barrage becomes ally or ground targeted with 650 cast range. Targeting an ally makes them fire the barrage. Targeting the ground deploys a turret that fires the barrage and is invulnerable to enemies."
+     "t": "Rocket Barrage lasts 1.5 second(s) longer.\n\nRocket Barrage becomes ally or ground targeted with 815 cast range. Targeting an ally makes them fire the barrage. Targeting the ground deploys a turret that fires the barrage and is invulnerable to enemies."
     }
    ],
-   "src": "292c027c3d30",
+   "src": "8db2f9c727ce",
    "icon": null
   },
   "item_dark_carnival_relic_aviators_radio": {
@@ -5337,10 +5337,10 @@
    "active": false,
    "en": [
     {
-     "t": "Call Down can be learned at level 1.\n\nWhen Homing Missile hits its target, it calls in a single Call Down strike at the target's location with 60% of its damage and slow duration."
+     "t": "Call Down can be learned at level 1.\n\nWhen Homing Missile hits its target, it calls in a single Call Down strike at the target's location with 75% of its damage and slow duration."
     }
    ],
-   "src": "6a0a1f256158",
+   "src": "40b017f416b6",
    "icon": null
   },
   "item_dark_carnival_relic_napalm_array": {
@@ -5376,10 +5376,10 @@
    "active": false,
    "en": [
     {
-     "t": "After switching to Ranged Form, Troll Warlord's first attack also throws a Whirling Axe (Ranged) at each of up to 1 different random enemies within 700 range. After switching to Melee Form, his first attack releases a single Whirling Axe (Melee) that whirls around him.\nCooldown: 3s"
+     "t": "After switching to Ranged Form, Troll Warlord's first attack also throws a Whirling Axe (Ranged) at each of up to 2 different random enemies within 875 range. After switching to Melee Form, his first attack releases a single Whirling Axe (Melee) that whirls around him.\nCooldown: 2.25s"
     }
    ],
-   "src": "ae14e2d8d851",
+   "src": "a1e5a745fbc4",
    "icon": "abilities/troll_warlord_whirling_axes_ranged.png"
   },
   "item_dark_carnival_relic_berserkers_kit": {
@@ -5389,10 +5389,10 @@
    "active": false,
    "en": [
     {
-     "t": "Whirling Axes always apply Berserker's Rage effects. Whirling Axes (Ranged) always Maim, and Whirling Axes (Melee) always Ensnare, at 50% of their normal damage and duration."
+     "t": "Whirling Axes trigger an instant attack for 50% damage on each enemy hit, and always apply Berserker's Rage effects at 50% of their normal damage and duration."
     }
    ],
-   "src": "cd626344b9b2",
+   "src": "7f659d7bb608",
    "icon": null
   },
   "item_dark_carnival_relic_rage_band": {
@@ -5428,10 +5428,10 @@
    "active": false,
    "en": [
     {
-     "t": "While affected by X Marks the Spot, every 300 distance you move summons a Torrent at your location that deals 60% of its damage."
+     "t": "While affected by X Marks the Spot, every 300 distance you move summons a Torrent at your location that deals 75% of its damage."
     }
    ],
-   "src": "ec535f961dce",
+   "src": "38dbcba957d0",
    "icon": null
   },
   "item_dark_carnival_relic_captains_wheel": {
@@ -5493,10 +5493,10 @@
    "active": false,
    "en": [
     {
-     "t": "Each enemy pulled by Vacuum grants 3 Intelligence for 12s. While active, your attacks cleave for 30% of their damage in an area 100% the size of Vacuum's radius."
+     "t": "Each enemy pulled by Vacuum grants 4 Intelligence for 15s. While active, your attacks cleave for 40% of their damage in an area 125% the size of Vacuum's radius."
     }
    ],
-   "src": "1e4bc776db49",
+   "src": "82ceea3142f7",
    "icon": null
   },
   "item_dark_carnival_relic_ishkafels_kaleidoscope": {
@@ -5571,10 +5571,10 @@
    "active": false,
    "en": [
     {
-     "t": "Each creep Axe kills with Culling Blade adds 20 pure damage to his next Culling Blade that lands near a Captain or Boss. That Culling Blade deals the bonus damage to every enemy it hits."
+     "t": "Each creep Axe kills with Culling Blade adds 25 pure damage to his next Culling Blade that lands near a Captain or Boss. That Culling Blade deals the bonus damage to every enemy it hits."
     }
    ],
-   "src": "a2980e1c81aa",
+   "src": "37fb4d470f93",
    "icon": null
   },
   "item_dark_carnival_relic_bloody_stew": {
@@ -5610,10 +5610,10 @@
    "active": false,
    "en": [
     {
-     "t": "Increases Dissimilate's phase duration to 1.5 seconds.\nVoid Spirit can load allied units into Dissimilate who are within 350 units. Additionally opens a portal next to every allied hero not nearby. Loaded allies travel with him to the exit portal and upon exiting, all receive a heal for 50% of Dissimilate's damage."
+     "t": "Increases Dissimilate's phase duration to 1.5 seconds.\nVoid Spirit can load allied units into Dissimilate who are within 350 units. Additionally opens a portal next to every allied hero not nearby. Loaded allies travel with him to the exit portal and upon exiting, all receive a heal for 65% of Dissimilate's damage."
     }
    ],
-   "src": "0740045ab80f",
+   "src": "be52aebb6c74",
    "icon": null
   },
   "item_dark_carnival_relic_reverberating_gloves": {
@@ -5649,10 +5649,10 @@
    "active": false,
    "en": [
     {
-     "t": "Cold Snap causes icicles to fly out of its target, dealing 100% of the freeze damage to enemies they pass through and applying 50% of Ice Wall's damage and slow. If the target dies, Cold Snap bounces to the nearest enemy within 500 units."
+     "t": "Cold Snap causes icicles to fly out of its target, dealing 125% of the freeze damage to enemies they pass through and applying 65% of Ice Wall's damage and slow. If the target dies, Cold Snap bounces to the nearest enemy within 625 units."
     }
    ],
-   "src": "796af69cf39d",
+   "src": "dbd2235a14b9",
    "icon": null
   },
   "item_dark_carnival_relic_resounding_gong": {
@@ -5883,10 +5883,10 @@
    "active": false,
    "en": [
     {
-     "t": "For every 600 units traveled while affected by Bulldoze, Spirit Breaker leaves a Spirit Clone behind. The first time an enemy comes within 150 units of a clone, it applies a Greater Bash with 50% effectiveness to all enemies within 400 units, then dies. Clones last up to 30s."
+     "t": "For every 480 units traveled while affected by Bulldoze, Spirit Breaker leaves a Spirit Clone behind. The first time an enemy comes within 190 units of a clone, it applies a Greater Bash with 65% effectiveness to all enemies within 500 units, then dies. Clones last up to 40s."
     }
    ],
-   "src": "8484ba4d56ec",
+   "src": "03a0310bf5b9",
    "icon": null
   },
   "item_dark_carnival_relic_heavy_dice": {
@@ -5896,10 +5896,10 @@
    "active": false,
    "en": [
     {
-     "t": "Greater Bash heals Spirit Breaker for 50% of the damage it deals.\n\nWhen Greater Bash ends, it has a chance to bash the same unit again equal to 60% of Greater Bash's chance to bash. This can chain indefinitely."
+     "t": "Greater Bash heals Spirit Breaker for 65% of the damage it deals.\n\nWhen Greater Bash ends, it has a chance to bash the same unit again equal to 75% of Greater Bash's chance to bash. This can chain indefinitely."
     }
    ],
-   "src": "3b9ef9cd4c7c",
+   "src": "130b5dc52cc2",
    "icon": null
   },
   "item_dark_carnival_relic_planeshifting_gauntlets": {
@@ -5909,10 +5909,10 @@
    "active": false,
    "en": [
     {
-     "t": "Nether Strike can be learned at level 1 and gains +1 max level.\n\nAfter casting Nether Strike, Spirit Breaker becomes ethereal for 6s and gains 75 attack speed, 75 movement speed, and 25% enhanced chance for random effects to occur. He can still attack while ethereal."
+     "t": "Nether Strike can be learned at level 1 and gains +1 max level.\n\nAfter casting Nether Strike, Spirit Breaker becomes ethereal for 6s and gains 95 attack speed, 95 movement speed, and 35% enhanced chance for random effects to occur. He can still attack while ethereal."
     }
    ],
-   "src": "c90844a58301",
+   "src": "996d59c7002e",
    "icon": null
   },
   "item_dark_carnival_relic_rampage_paws": {
@@ -5948,10 +5948,10 @@
    "active": false,
    "en": [
     {
-     "t": "Earthshock applies 1 Fury Swipes stack(s) to each enemy it damages, then deals bonus magical damage equal to the enemy's Fury Swipes bonus damage. Earthshock has 30% spell lifesteal."
+     "t": "Earthshock applies 2 Fury Swipes stack(s) to each enemy it damages, then deals bonus magical damage equal to the enemy's Fury Swipes bonus damage. Earthshock has 50% spell lifesteal."
     }
    ],
-   "src": "511a9eec9808",
+   "src": "82d60ca003aa",
    "icon": null
   },
   "item_dark_carnival_relic_sharp_shredders": {
@@ -6013,10 +6013,10 @@
    "active": false,
    "en": [
     {
-     "t": "False Promise can be learned at level 1.\n\nAfter False Promise ends on a hero or whenever an allied hero dies and is revived, they gain 15% movement speed and 20% damage amplification for the rest of the stage, stacking. Oracle receives 1.5x the bonuses."
+     "t": "False Promise can be learned at level 1.\n\nAfter False Promise ends on a hero or whenever an allied hero dies and is revived, they gain 15% movement speed and 15% damage amplification for the rest of the stage, stacking. Oracle receives 1.5x the bonuses."
     }
    ],
-   "src": "49d3e8173d88",
+   "src": "85e062841e77",
    "icon": null
   },
   "item_dark_carnival_relic_celestial_saddle": {
@@ -6247,10 +6247,10 @@
    "active": false,
    "en": [
     {
-     "t": "Enemies that die while under the effects of Eldritch Grasp have a 50% chance to spawn a Cosmic Horror. Requires Cosmic Horrors to be learned."
+     "t": "Enemies that die while under the effects of Eldritch Grasp have a 65% chance to spawn a Cosmic Horror. Requires Cosmic Horrors to be learned."
     }
    ],
-   "src": "12bdc1271ba3",
+   "src": "de9c6edd541f",
    "icon": null
   },
   "item_dark_carnival_relic_curse_whistle": {
@@ -12339,10 +12339,10 @@
     "ru": "РАДИУС",
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -12351,10 +12351,10 @@
     "ru": "СУММАРНЫЙ УРОН",
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -12363,10 +12363,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -12375,10 +12375,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -12439,10 +12439,10 @@
     "ru": "МАКС. УРОН",
     "pct": false,
     "by": [
-     "350",
-     "525",
-     "700",
-     "875"
+     "440",
+     "660",
+     "880",
+     "1100"
     ]
    },
    {
@@ -12451,10 +12451,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -12463,10 +12463,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -12539,10 +12539,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -12551,10 +12551,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -12563,10 +12563,10 @@
     "ru": "УРОН ОТ SHARPSHOOTER",
     "pct": true,
     "by": [
-     "20",
-     "25",
-     "30",
-     "35"
+     "26",
+     "32",
+     "38",
+     "44"
     ]
    },
    {
@@ -12575,10 +12575,10 @@
     "ru": "РАДИУС ОГЛУШЕНИЯ",
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    }
   ],
@@ -13023,10 +13023,10 @@
     "ru": "РАДИУС ВЗРЫВА",
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -13035,10 +13035,10 @@
     "ru": "ПОЛНЫЙ УРОН",
     "pct": false,
     "by": [
-     "175",
-     "250",
-     "325",
-     "400"
+     "220",
+     "315",
+     "410",
+     "505"
     ]
    },
    {
@@ -13047,10 +13047,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -13059,10 +13059,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -13557,10 +13557,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -13569,10 +13569,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -13726,6 +13726,18 @@
     ]
    },
    {
+    "k": "base_damage",
+    "en": "BASE DAMAGE",
+    "ru": "БАЗОВЫЙ УРОН",
+    "pct": false,
+    "by": [
+     "60",
+     "80",
+     "100",
+     "120"
+    ]
+   },
+   {
     "k": "abilitycooldown",
     "en": "Cooldown reduction",
     "ru": "Снижение перезарядки",
@@ -13831,10 +13843,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -13843,10 +13855,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -13855,10 +13867,10 @@
     "ru": "Дальность применения",
     "pct": false,
     "by": [
-     "250",
-     "300",
-     "350",
-     "400"
+     "315",
+     "380",
+     "445",
+     "510"
     ]
    },
    {
@@ -13867,10 +13879,10 @@
     "ru": "СКОРОСТЬ СНАРЯДА",
     "pct": false,
     "by": [
-     "325",
-     "450",
-     "525",
-     "600"
+     "410",
+     "565",
+     "660",
+     "750"
     ]
    },
    {
@@ -13879,10 +13891,10 @@
     "ru": "УРОН ОТ ПОПАДАНИЯ",
     "pct": false,
     "by": [
-     "75",
      "100",
-     "125",
-     "150"
+     "130",
+     "160",
+     "190"
     ]
    },
    {
@@ -13891,10 +13903,10 @@
     "ru": "ПЕРИОДИЧЕСКИЙ УРОН",
     "pct": false,
     "by": [
-     "30",
-     "45",
+     "40",
      "60",
-     "75"
+     "80",
+     "100"
     ]
    },
    {
@@ -13991,10 +14003,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -14003,10 +14015,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -14015,10 +14027,10 @@
     "ru": "УРОН ТОТЕМА",
     "pct": false,
     "by": [
-     "20",
-     "30",
+     "25",
      "40",
-     "50"
+     "55",
+     "70"
     ]
    },
    {
@@ -14027,10 +14039,10 @@
     "ru": "ЗДОРОВЬЕ ТОТЕМА",
     "pct": false,
     "by": [
-     "50",
-     "100",
-     "150",
-     "200"
+     "65",
+     "130",
+     "195",
+     "260"
     ]
    },
    {
@@ -14155,10 +14167,10 @@
     "ru": "ДОП. ВОССТАНОВЛЕНИЕ ЗДОРОВЬЯ",
     "pct": false,
     "by": [
-     "3",
-     "4",
      "5",
-     "6"
+     "6",
+     "7",
+     "8"
     ]
    },
    {
@@ -14167,10 +14179,10 @@
     "ru": "УРОН",
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -14179,10 +14191,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -14191,10 +14203,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -14203,10 +14215,10 @@
     "ru": "Дальность применения",
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -14215,10 +14227,10 @@
     "ru": "ДАЛЬНОСТЬ ПРИТЯГИВАНИЯ ВРАГА",
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -14227,10 +14239,10 @@
     "ru": "ДАЛЬНОСТЬ ПРИТЯГИВАНИЯ СОЮЗНИКА",
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -14379,10 +14391,10 @@
     "ru": "УРОН",
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -14391,10 +14403,10 @@
     "ru": "Дальность применения",
     "pct": false,
     "by": [
-     "100",
-     "125",
-     "150",
-     "175"
+     "130",
+     "160",
+     "190",
+     "220"
     ]
    },
    {
@@ -14403,10 +14415,10 @@
     "ru": "ДАЛЬНОСТЬ ВЫСТРЕЛА В УПОР",
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -14415,10 +14427,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -14427,10 +14439,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -14453,10 +14465,10 @@
     "ru": "УРОН ОТ ПРИЗЕМЛЕНИЯ",
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -14465,10 +14477,10 @@
     "ru": "РАДИУС ПРИЗЕМЛЕНИЯ",
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -14477,10 +14489,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -14489,10 +14501,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -14589,10 +14601,10 @@
     "ru": "УРОН ОТ ШАРА",
     "pct": false,
     "by": [
-     "80",
-     "120",
-     "160",
-     "200"
+     "100",
+     "150",
+     "200",
+     "250"
     ]
    },
    {
@@ -14601,10 +14613,10 @@
     "ru": "УРОН В СЕКУНДУ ОТ ЛУЖИ",
     "pct": false,
     "by": [
-     "35",
-     "50",
+     "45",
      "65",
-     "80"
+     "85",
+     "105"
     ]
    },
    {
@@ -14613,10 +14625,10 @@
     "ru": "ВРЕМЯ ДЕЙСТВИЯ ЛУЖИ",
     "pct": false,
     "by": [
-     "1.25",
-     "1.5",
      "1.75",
-     "2"
+     "2",
+     "2.25",
+     "2.5"
     ]
    },
    {
@@ -14625,10 +14637,10 @@
     "ru": "РАДИУС ПОПАДАНИЯ",
     "pct": false,
     "by": [
-     "30",
-     "60",
-     "90",
-     "120"
+     "40",
+     "80",
+     "120",
+     "160"
     ]
    },
    {
@@ -14637,10 +14649,10 @@
     "ru": "ЧИСЛО ШАРОВ",
     "pct": false,
     "by": [
-     "1",
      "2",
      "3",
-     "4"
+     "4",
+     "5"
     ]
    },
    {
@@ -14649,10 +14661,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -14661,10 +14673,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -14713,10 +14725,10 @@
     "ru": "УРОН",
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -14725,10 +14737,10 @@
     "ru": "РАДИУС",
     "pct": false,
     "by": [
-     "75",
      "100",
-     "125",
-     "150"
+     "130",
+     "160",
+     "190"
     ]
    },
    {
@@ -14737,10 +14749,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -14749,10 +14761,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -14775,10 +14787,10 @@
     "ru": "МАКС. ДОПОЛНИТЕЛЬНЫЙ УРОН",
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -14787,10 +14799,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -14799,10 +14811,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -14951,10 +14963,10 @@
     "ru": "УРОН",
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -14963,10 +14975,10 @@
     "ru": null,
     "pct": false,
     "by": [
-     "30",
-     "60",
-     "90",
-     "120"
+     "40",
+     "80",
+     "120",
+     "160"
     ]
    },
    {
@@ -14975,10 +14987,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -14987,10 +14999,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -15537,10 +15549,10 @@
     "ru": "УРОН",
     "pct": false,
     "by": [
-     "20",
-     "35",
-     "50",
-     "65"
+     "25",
+     "45",
+     "65",
+     "85"
     ]
    },
    {
@@ -15549,10 +15561,10 @@
     "ru": "РАДИУС",
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -15561,10 +15573,10 @@
     "ru": "Ускорение восстановления зарядов",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -15573,10 +15585,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -15811,10 +15823,10 @@
     "ru": "РАДИУС",
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -15823,10 +15835,10 @@
     "ru": null,
     "pct": false,
     "by": [
-     "0.25",
-     "0.5",
-     "0.75",
-     "1"
+     "0.35",
+     "0.65",
+     "0.95",
+     "1.25"
     ]
    },
    {
@@ -15835,10 +15847,10 @@
     "ru": "УРОН",
     "pct": false,
     "by": [
-     "80",
-     "120",
-     "160",
-     "200"
+     "100",
+     "150",
+     "200",
+     "250"
     ]
    },
    {
@@ -15847,10 +15859,10 @@
     "ru": "ДОП. УРОН ЗА ДЕРЕВО",
     "pct": false,
     "by": [
-     "6",
      "8",
-     "10",
-     "12"
+     "11",
+     "14",
+     "17"
     ]
    },
    {
@@ -15859,10 +15871,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -15871,10 +15883,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -15897,10 +15909,10 @@
     "ru": "Дальность применения",
     "pct": false,
     "by": [
-     "150",
-     "225",
-     "300",
-     "375"
+     "190",
+     "285",
+     "380",
+     "475"
     ]
    },
    {
@@ -15909,10 +15921,10 @@
     "ru": "СКОРОСТЬ",
     "pct": false,
     "by": [
-     "300",
-     "450",
-     "600",
-     "750"
+     "375",
+     "565",
+     "755",
+     "945"
     ]
    },
    {
@@ -15921,10 +15933,10 @@
     "ru": "РАДИУС",
     "pct": false,
     "by": [
-     "40",
-     "60",
-     "80",
-     "100"
+     "50",
+     "75",
+     "100",
+     "125"
     ]
    },
    {
@@ -15933,10 +15945,10 @@
     "ru": "УРОН",
     "pct": false,
     "by": [
-     "80",
-     "120",
-     "160",
-     "200"
+     "100",
+     "150",
+     "200",
+     "250"
     ]
    },
    {
@@ -15945,10 +15957,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -15957,10 +15969,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -15983,10 +15995,10 @@
     "ru": "ДОПОЛНИТЕЛЬНАЯ БРОНЯ",
     "pct": false,
     "by": [
-     "0.1",
      "0.15",
-     "0.2",
-     "0.25"
+     "0.25",
+     "0.35",
+     "0.45"
     ]
    },
    {
@@ -15995,10 +16007,10 @@
     "ru": "ДОП. ВОССТАНОВЛЕНИЕ ЗДОРОВЬЯ",
     "pct": false,
     "by": [
-     "0.1",
      "0.15",
-     "0.2",
-     "0.25"
+     "0.25",
+     "0.35",
+     "0.45"
     ]
    },
    {
@@ -16007,10 +16019,10 @@
     "ru": "МАКСИМУМ ЭФФЕКТОВ",
     "pct": false,
     "by": [
-     "4",
-     "6",
+     "5",
      "8",
-     "10"
+     "11",
+     "14"
     ]
    },
    {
@@ -16019,10 +16031,10 @@
     "ru": "ДЛИТЕЛЬНОСТЬ ОДНОГО ЭФФЕКТА",
     "pct": false,
     "by": [
-     "1.25",
-     "1.5",
      "1.75",
-     "2"
+     "2",
+     "2.25",
+     "2.5"
     ]
    },
    {
@@ -17039,10 +17051,10 @@
     "ru": null,
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -17051,10 +17063,10 @@
     "ru": null,
     "pct": true,
     "by": [
-     "6",
-     "9",
+     "8",
      "12",
-     "15"
+     "16",
+     "20"
     ]
    },
    {
@@ -17063,10 +17075,10 @@
     "ru": null,
     "pct": false,
     "by": [
-     "3",
-     "4",
      "5",
-     "6"
+     "6",
+     "7",
+     "8"
     ]
    }
   ],
@@ -17561,10 +17573,10 @@
     "ru": "ДОП. БРОНЯ",
     "pct": false,
     "by": [
-     "6",
-     "9",
+     "8",
      "12",
-     "15"
+     "16",
+     "20"
     ]
    },
    {
@@ -17573,10 +17585,10 @@
     "ru": null,
     "pct": false,
     "by": [
-     "15",
-     "30",
-     "45",
-     "60"
+     "20",
+     "40",
+     "60",
+     "80"
     ]
    },
    {
@@ -17585,10 +17597,10 @@
     "ru": "РАДИУС",
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -17597,10 +17609,10 @@
     "ru": "ДЛИТЕЛЬНОСТЬ",
     "pct": false,
     "by": [
-     "0.5",
-     "0.75",
+     "0.7",
      "1",
-     "1.25"
+     "1.3",
+     "1.6"
     ]
    },
    {
@@ -17609,10 +17621,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -17621,10 +17633,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -17771,10 +17783,10 @@
     "ru": null,
     "pct": false,
     "by": [
-     "100",
-     "175",
-     "250",
-     "325"
+     "125",
+     "220",
+     "315",
+     "410"
     ]
    },
    {
@@ -17783,10 +17795,10 @@
     "ru": "Дальность применения",
     "pct": false,
     "by": [
-     "100",
-     "175",
-     "250",
-     "325"
+     "125",
+     "220",
+     "315",
+     "410"
     ]
    },
    {
@@ -17795,10 +17807,10 @@
     "ru": "УРОН",
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -17807,10 +17819,10 @@
     "ru": "ДОП. СКОРОСТЬ ПРИ УБИЙСТВЕ",
     "pct": true,
     "by": [
-     "9",
      "12",
-     "15",
-     "18"
+     "16",
+     "20",
+     "24"
     ]
    },
    {
@@ -17819,10 +17831,10 @@
     "ru": "ДЛИТ. БОНУСОВ ПРИ УБИЙСТВЕ",
     "pct": false,
     "by": [
-     "1",
      "2",
      "3",
-     "4"
+     "4",
+     "5"
     ]
    },
    {
@@ -17957,10 +17969,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -17969,10 +17981,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -18233,10 +18245,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -18257,10 +18269,10 @@
     "ru": "УРОН ОТ ЗАМОРОЗКИ (QUAS)",
     "pct": false,
     "by": [
-     "8",
-     "16",
-     "24",
-     "32"
+     "10",
+     "20",
+     "30",
+     "40"
     ]
    },
    {
@@ -18269,10 +18281,10 @@
     "ru": "ДЛИТЕЛЬНОСТЬ COLD SNAP (QUAS)",
     "pct": false,
     "by": [
-     "0.35",
-     "0.7",
-     "1.05",
-     "1.4"
+     "0.5",
+     "1",
+     "1.5",
+     "2"
     ]
    }
   ],
@@ -18507,10 +18519,10 @@
     "ru": "УРОН",
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -18519,10 +18531,10 @@
     "ru": "ДЛИТЕЛЬНОСТЬ ЗАМЕДЛЕНИЯ",
     "pct": false,
     "by": [
-     "0.5",
-     "0.75",
+     "0.7",
      "1",
-     "1.25"
+     "1.3",
+     "1.6"
     ]
    },
    {
@@ -18531,10 +18543,10 @@
     "ru": "ЗАМЕДЛЕНИЕ ПЕРЕДВИЖЕНИЯ",
     "pct": true,
     "by": [
-     "15",
      "20",
-     "25",
-     "30"
+     "26",
+     "32",
+     "38"
     ]
    },
    {
@@ -18543,10 +18555,10 @@
     "ru": null,
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -18555,10 +18567,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -18567,10 +18579,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -18593,10 +18605,10 @@
     "ru": "УРОН ПО ОБЛАСТИ",
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -18605,10 +18617,10 @@
     "ru": "ДЛИТЕЛЬНОСТЬ ОГЛУШЕНИЯ",
     "pct": false,
     "by": [
-     "0.5",
-     "0.75",
+     "0.7",
      "1",
-     "1.25"
+     "1.3",
+     "1.6"
     ]
    },
    {
@@ -18617,10 +18629,10 @@
     "ru": "Дальность применения",
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -18629,10 +18641,10 @@
     "ru": "ДАЛЬНОСТЬ СКАЧКА И ПРИМЕНЕНИЯ",
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -18641,10 +18653,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -18653,10 +18665,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -19403,10 +19415,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -19415,10 +19427,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -19427,10 +19439,10 @@
     "ru": "РАДИУС",
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -19439,10 +19451,10 @@
     "ru": null,
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -19451,10 +19463,10 @@
     "ru": "ЗАМЕДЛЕНИЕ ПЕРЕДВИЖЕНИЯ",
     "pct": true,
     "by": [
-     "-4",
-     "-6",
+     "-5",
      "-8",
-     "-10"
+     "-11",
+     "-14"
     ]
    }
   ],
@@ -19465,10 +19477,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -19477,10 +19489,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -19501,10 +19513,10 @@
     "ru": "ДОП. СКОРОСТЬ АТАКИ",
     "pct": false,
     "by": [
-     "30",
-     "45",
+     "40",
      "60",
-     "75"
+     "80",
+     "100"
     ]
    }
   ],
@@ -19915,10 +19927,10 @@
     "ru": "УРОН",
     "pct": false,
     "by": [
-     "50",
-     "100",
-     "150",
-     "200"
+     "65",
+     "130",
+     "195",
+     "260"
     ]
    },
    {
@@ -19927,10 +19939,10 @@
     "ru": "МИН. ДЛИТЕЛЬНОСТЬ ОЦЕПЕНЕНИЯ",
     "pct": false,
     "by": [
-     "0.25",
-     "0.5",
-     "0.75",
-     "1"
+     "0.35",
+     "0.65",
+     "0.95",
+     "1.25"
     ]
    },
    {
@@ -19939,10 +19951,10 @@
     "ru": "МАКС. ДЛИТЕЛЬНОСТЬ ОЦЕПЕНЕНИЯ",
     "pct": false,
     "by": [
-     "0.25",
-     "0.5",
-     "0.75",
-     "1"
+     "0.35",
+     "0.65",
+     "0.95",
+     "1.25"
     ]
    },
    {
@@ -19951,10 +19963,10 @@
     "ru": "РАДИУС",
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -19963,10 +19975,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -19975,10 +19987,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -20063,10 +20075,10 @@
     "ru": "УРОН",
     "pct": false,
     "by": [
-     "100",
-     "150",
-     "200",
-     "250"
+     "125",
+     "190",
+     "255",
+     "320"
     ]
    },
    {
@@ -20075,10 +20087,10 @@
     "ru": "ЛЕЧЕНИЕ В СЕКУНДУ",
     "pct": false,
     "by": [
-     "12",
-     "16",
+     "15",
      "20",
-     "24"
+     "25",
+     "30"
     ]
    },
    {
@@ -20087,10 +20099,10 @@
     "ru": "СУММАРНОЕ ЛЕЧЕНИЕ",
     "pct": false,
     "by": [
-     "120",
-     "160",
+     "150",
      "200",
-     "240"
+     "250",
+     "300"
     ]
    },
    {
@@ -20099,10 +20111,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -20111,10 +20123,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -20511,104 +20523,6 @@
     "ru": "ДЛИТЕЛЬНОСТЬ",
     "pct": false,
     "by": [
-     "0.8",
-     "1.2",
-     "1.6",
-     "2"
-    ]
-   },
-   {
-    "k": "abilitycooldown",
-    "en": "Cooldown reduction",
-    "ru": "Снижение перезарядки",
-    "pct": true,
-    "by": [
-     "8",
-     "12",
-     "16",
-     "20"
-    ]
-   },
-   {
-    "k": "abilitymanacost",
-    "en": "Mana cost reduction",
-    "ru": "Снижение расхода маны",
-    "pct": true,
-    "by": [
-     "4",
-     "6",
-     "8",
-     "10"
-    ]
-   },
-   {
-    "k": "damage",
-    "en": "DAMAGE",
-    "ru": null,
-    "pct": false,
-    "by": [
-     "80",
-     "120",
-     "160",
-     "200"
-    ]
-   },
-   {
-    "k": "additional_levels",
-    "en": "Extra ability levels",
-    "ru": "Дополнительные уровни способности",
-    "pct": false,
-    "by": [
-     "0",
-     "0",
-     "1",
-     "2"
-    ]
-   }
-  ],
-  "windrunner_powershot_dc": [
-   {
-    "k": "powershot_damage",
-    "en": "DAMAGE",
-    "ru": "УРОН",
-    "pct": false,
-    "by": [
-     "100",
-     "150",
-     "200",
-     "250"
-    ]
-   },
-   {
-    "k": "arrow_width",
-    "en": "ARROW WIDTH",
-    "ru": null,
-    "pct": false,
-    "by": [
-     "10",
-     "20",
-     "30",
-     "40"
-    ]
-   },
-   {
-    "k": "slow",
-    "en": "SLOW",
-    "ru": "ЗАМЕДЛЕНИЕ",
-    "pct": true,
-    "by": [
-     "10",
-     "15",
-     "20",
-     "25"
-    ]
-   },
-   {
-    "k": "slow_duration",
-    "en": "SLOW DURATION",
-    "ru": "ДЛИТЕЛЬНОСТЬ ЗАМЕДЛЕНИЯ",
-    "pct": false,
-    "by": [
      "1",
      "1.5",
      "2",
@@ -20633,10 +20547,108 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
+    ]
+   },
+   {
+    "k": "damage",
+    "en": "DAMAGE",
+    "ru": null,
+    "pct": false,
+    "by": [
+     "100",
+     "150",
+     "200",
+     "250"
+    ]
+   },
+   {
+    "k": "additional_levels",
+    "en": "Extra ability levels",
+    "ru": "Дополнительные уровни способности",
+    "pct": false,
+    "by": [
+     "0",
+     "0",
+     "1",
+     "2"
+    ]
+   }
+  ],
+  "windrunner_powershot_dc": [
+   {
+    "k": "powershot_damage",
+    "en": "DAMAGE",
+    "ru": "УРОН",
+    "pct": false,
+    "by": [
+     "125",
+     "190",
+     "255",
+     "320"
+    ]
+   },
+   {
+    "k": "arrow_width",
+    "en": "ARROW WIDTH",
+    "ru": null,
+    "pct": false,
+    "by": [
+     "13",
+     "26",
+     "39",
+     "52"
+    ]
+   },
+   {
+    "k": "slow",
+    "en": "SLOW",
+    "ru": "ЗАМЕДЛЕНИЕ",
+    "pct": true,
+    "by": [
+     "13",
+     "20",
+     "27",
+     "34"
+    ]
+   },
+   {
+    "k": "slow_duration",
+    "en": "SLOW DURATION",
+    "ru": "ДЛИТЕЛЬНОСТЬ ЗАМЕДЛЕНИЯ",
+    "pct": false,
+    "by": [
+     "1.25",
+     "2",
+     "2.75",
+     "3.5"
+    ]
+   },
+   {
+    "k": "abilitycooldown",
+    "en": "Cooldown reduction",
+    "ru": "Снижение перезарядки",
+    "pct": true,
+    "by": [
+     "10",
+     "15",
+     "20",
+     "25"
+    ]
+   },
+   {
+    "k": "abilitymanacost",
+    "en": "Mana cost reduction",
+    "ru": "Снижение расхода маны",
+    "pct": true,
+    "by": [
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -20881,10 +20893,10 @@
     "ru": "КРИТИЧЕСКИЙ УРОН",
     "pct": true,
     "by": [
-     "40",
-     "60",
-     "80",
-     "100"
+     "50",
+     "75",
+     "100",
+     "125"
     ]
    },
    {
@@ -20893,10 +20905,10 @@
     "ru": "ДОП. УРОН ГЕРОЯМ",
     "pct": false,
     "by": [
-     "25",
-     "50",
-     "75",
-     "100"
+     "35",
+     "65",
+     "95",
+     "125"
     ]
    },
    {
@@ -20905,10 +20917,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -20917,10 +20929,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -20967,10 +20979,10 @@
     "ru": "ЗАМЕДЛЕНИЕ ПРИ ВКЛЮЧЕНИИ",
     "pct": true,
     "by": [
-     "-3",
-     "-6",
-     "-9",
-     "-12"
+     "-4",
+     "-8",
+     "-12",
+     "-16"
     ]
    },
    {
@@ -20979,10 +20991,10 @@
     "ru": null,
     "pct": false,
     "by": [
-     "2",
      "3",
-     "4",
-     "5"
+     "5",
+     "7",
+     "9"
     ]
    },
    {
@@ -21203,10 +21215,10 @@
     "ru": "УРОН МОЛОТА",
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -21215,10 +21227,10 @@
     "ru": "УРОН В СЕКУНДУ ОТ ОГНЕННОГО СЛЕДА",
     "pct": false,
     "by": [
-     "16",
-     "24",
-     "32",
-     "40"
+     "20",
+     "30",
+     "40",
+     "50"
     ]
    },
    {
@@ -21227,10 +21239,10 @@
     "ru": "ДЛИТЕЛЬНОСТЬ ОГНЕННОГО СЛЕДА",
     "pct": false,
     "by": [
-     "0.5",
-     "0.75",
+     "0.7",
      "1",
-     "1.25"
+     "1.3",
+     "1.6"
     ]
    },
    {
@@ -21239,10 +21251,10 @@
     "ru": "ДАЛЬНОСТЬ ПРИМЕНЕНИЯ",
     "pct": false,
     "by": [
-     "150",
-     "225",
-     "300",
-     "375"
+     "190",
+     "285",
+     "380",
+     "475"
     ]
    },
    {
@@ -21251,10 +21263,10 @@
     "ru": "РАДИУС ОГНЕННОГО СЛЕДА",
     "pct": false,
     "by": [
-     "40",
-     "60",
-     "80",
-     "100"
+     "50",
+     "75",
+     "100",
+     "125"
     ]
    },
    {
@@ -21263,10 +21275,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -21275,10 +21287,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
@@ -21621,10 +21633,10 @@
     "ru": "УРОН В СЕКУНДУ",
     "pct": false,
     "by": [
-     "10",
-     "15",
+     "13",
      "20",
-     "25"
+     "27",
+     "34"
     ]
    },
    {
@@ -21633,10 +21645,10 @@
     "ru": "УРОН ОТ ПРИТЯГИВАНИЯ",
     "pct": false,
     "by": [
-     "80",
-     "120",
-     "160",
-     "200"
+     "100",
+     "150",
+     "200",
+     "250"
     ]
    },
    {
@@ -21645,10 +21657,10 @@
     "ru": "РАДИУС",
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -21657,10 +21669,10 @@
     "ru": null,
     "pct": false,
     "by": [
-     "50",
-     "75",
+     "65",
      "100",
-     "125"
+     "135",
+     "170"
     ]
    },
    {
@@ -21669,10 +21681,10 @@
     "ru": "ЗАМЕДЛЕНИЕ ПЕРЕДВИЖЕНИЯ",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -21681,10 +21693,10 @@
     "ru": null,
     "pct": false,
     "by": [
-     "50",
-     "175",
-     "100",
-     "125"
+     "65",
+     "220",
+     "125",
+     "160"
     ]
    },
    {
@@ -21693,10 +21705,10 @@
     "ru": "Снижение перезарядки",
     "pct": true,
     "by": [
-     "8",
-     "12",
-     "16",
-     "20"
+     "10",
+     "15",
+     "20",
+     "25"
     ]
    },
    {
@@ -21705,10 +21717,10 @@
     "ru": "Снижение расхода маны",
     "pct": true,
     "by": [
-     "4",
-     "6",
-     "8",
-     "10"
+     "7",
+     "10",
+     "13",
+     "16"
     ]
    },
    {
