@@ -172,10 +172,12 @@ export function addPlayer(day, p, hero, maps, souvenirs = null, points = null) {
   const abilities = Object.keys(hero.byAbility);
   const first = souvenirs?.length ? abilities.find((a) => hero.byAbility[a].includes(souvenirs[0])) ?? null : null;
   const { build, order } = buildOf(ups, abilities, { first, early: hero.early ?? [] });
+  const items = new Set(['item_0', 'item_1', 'item_2', 'item_3', 'item_4', 'item_5', 'backpack_0', 'backpack_1', 'backpack_2'].map((s) => maps.it.get(p[s])).filter(Boolean));
+  // the hero's items over every run, its build known or not (Invoker levels his orbs: no ability gets a 4th point)
+  for (const it of items) bump((H.items ??= {}), it, win);
   if (!build) return;
   const B = (H.builds[build] ??= { n: 0, w: 0, items: {}, orders: {}, slots: [] });
   B.n++; if (win) B.w++;
-  const items = new Set(['item_0', 'item_1', 'item_2', 'item_3', 'item_4', 'item_5', 'backpack_0', 'backpack_1', 'backpack_2'].map((s) => maps.it.get(p[s])).filter(Boolean));
   for (const it of items) bump(B.items, it, win);
   bump(B.orders, order.join('>'), win);
   const own = ups.filter((a) => hero.abilities.includes(a)).slice(0, 15);
@@ -186,9 +188,9 @@ export function addPlayer(day, p, hero, maps, souvenirs = null, points = null) {
 export function sumDays(days) {
   const out = {};
   for (const d of days) for (const [hk, H] of Object.entries(d.heroes ?? {})) {
-    const O = (out[hk] ??= { n: 0, w: 0, builds: {}, sf: {}, sc: {}, bp: {} });
+    const O = (out[hk] ??= { n: 0, w: 0, builds: {}, sf: {}, sc: {}, bp: {}, items: {} });
     O.n += H.n; O.w += H.w;
-    for (const f of ['sf', 'sc', 'bp']) for (const [k, [n, w]] of Object.entries(H[f] ?? {})) { const y = (O[f][k] ??= [0, 0]); y[0] += n; y[1] += w; }
+    for (const f of ['sf', 'sc', 'bp', 'items']) for (const [k, [n, w]] of Object.entries(H[f] ?? {})) { const y = (O[f][k] ??= [0, 0]); y[0] += n; y[1] += w; }
     for (const [bk, B] of Object.entries(H.builds)) {
       const X = (O.builds[bk] ??= { n: 0, w: 0, items: {}, orders: {}, slots: [] });
       X.n += B.n; X.w += B.w;

@@ -101,6 +101,8 @@ export function withLocalIcons(data, icons) {
 
 /** Fewer runs than this and a build's win rate is not shown as a rate. */
 export const MIN_RUNS = 30;
+/** Under this many runs a build's items are a player's or two: the hero's are shown. */
+export const ITEM_RUNS = 10;
 
 export function makeBalagan({ data: raw, ru, heroes, ruNames, stats = null, icons = new Set() }) {
   const data = withLocalIcons(raw, icons);
@@ -193,7 +195,11 @@ function shiftText(m, lang) {
  * souvenirs that name the ability). Without statistics: the game's shop.
  */
 /** Items whose main effect is the same: a build takes one of each group (the most popular), never two. */
-export const ONE_OF = [['item_vladmir', 'item_ristuls_devotion', 'item_satanic', 'item_mask_of_madness', 'item_lifesteal']]; // attack lifesteal; Ristul's Devotion is the mode's Vladmir upgrade
+export const ONE_OF = [
+  ['item_vladmir', 'item_ristuls_devotion', 'item_satanic', 'item_mask_of_madness', 'item_lifesteal'], // attack lifesteal; Ristul's Devotion is the mode's Vladmir upgrade
+  // a way to move: the runs' winners end with 0.1–0.8 of these (Wind Waker most), never two
+  ['item_blink', 'item_arcane_blink', 'item_overwhelming_blink', 'item_swift_blink', 'item_force_staff', 'item_hurricane_pike', 'item_cyclone', 'item_wind_waker', 'item_caduceus'],
+];
 /** A made item this costly, inside two items of a build, makes them alternatives (Dragon Lance in Hydra's Breath and Ballista). */
 export const SHARED_PART_COST = 1000;
 /**
@@ -244,9 +250,18 @@ function heroStats(h, S, day, itemInfo, data, text) {
     const more = [...new Set([...next, ...names, ...abil.filter((x) => x !== a).map((x) => h.byAbility[x][0]), ...own])].slice(0, 3);
     builds[a] = { n, w, wr: n ? w / n : null, pick: total ? n / total : null, items: oneOfEach(items, data).slice(0, 16), orders: orders.slice(0, 3), slots, more, takes: takesAfter(S, h.byAbility[a]), style: buildStyle(B) };
   }
-  // a build with no runs (or no statistics at all): the shop's own items, most expensive first
+  // what the hero's runs end with, any build: the days that keep it (an Invoker's build is never known), else his builds' together
+  const all = S?.items && Object.keys(S.items).length ? { n: S.n, w: S.w, items: S.items } : { n: total, w: abil.reduce((x, k) => x + (S?.builds?.[k]?.w ?? 0), 0), items: {} };
+  if (all.items !== S?.items) for (const a of abil) for (const [k, [nn, ww]] of Object.entries(S?.builds?.[a]?.items ?? {})) { const y = (all.items[k] ??= [0, 0]); y[0] += nn; y[1] += ww; }
+  const heroItems = all.n >= MIN_RUNS ? Object.entries(all.items).filter(([k]) => (itemInfo(k)?.cost ?? 0) >= 1000).map(([k, [nn, ww]]) => ({ k, n: nn, w: ww, pct: all.w >= 10 ? ww / all.w : nn / all.n, byWin: all.w >= 10 })).sort((x, y) => y.pct - x.pct || y.n - x.n) : [];
+  // with too few of those, the shop's own items, most expensive first
   const shop = [...h.items].sort((x, y) => (itemInfo(y)?.cost ?? 0) - (itemInfo(x)?.cost ?? 0)).map((k) => ({ k }));
-  for (const a of abil) if (!S || !builds[a].items.length) builds[a].items = oneOfEach(shop, data).slice(0, 16);
+  const fallback = heroItems.length >= 6 ? heroItems : shop;
+  // a build of a few runs is a player's or two inventory: the hero's instead; a short list is filled up with the hero's
+  for (const a of abil) {
+    const own = builds[a].n >= ITEM_RUNS ? builds[a].items : [];
+    builds[a].items = own.length >= 9 ? own : oneOfEach([...own, ...fallback], data).slice(0, 16);
+  }
   const ok = abil.filter((a) => builds[a].n >= MIN_RUNS);
   const top = ok.length ? ok.reduce((x, y) => (builds[y].wr > builds[x].wr ? y : x)) : null;
   return { builds, order: abil, top, runs: S?.n ?? 0, wins: S?.w ?? 0, day: day ?? null, sampled: total };

@@ -99,6 +99,8 @@ describe('what a hero page suggests', () => {
 
   it('never suggests two items with the same effect (Vladmir\'s Offering and Satanic) or two pairs of boots', () => {
     expect(oneOfEach([{ k: 'item_satanic' }, { k: 'item_bkb' }, { k: 'item_vladmir' }, { k: 'item_lifesteal' }]).map((x) => x.k)).toEqual(['item_satanic', 'item_bkb']);
+    // one way to move: two Blinks, Wind Waker and Caduceus were Invoker's build
+    expect(oneOfEach([{ k: 'item_wind_waker' }, { k: 'item_arcane_blink' }, { k: 'item_overwhelming_blink' }, { k: 'item_bloodthorn' }, { k: 'item_caduceus' }]).map((x) => x.k)).toEqual(['item_wind_waker', 'item_bloodthorn']);
     const m = loadBalagan('.');
     // one Dragon Lance goes into one item: Hydra's Breath and Ballista are alternatives
     expect(oneOfEach([{ k: 'item_hydras_breath' }, { k: 'item_greater_crit' }, { k: 'item_dc_ballista' }], m.data).map((x) => x.k)).toEqual(['item_hydras_breath', 'item_greater_crit']);
@@ -108,6 +110,14 @@ describe('what a hero page suggests', () => {
         expect(seen.get(g), `${h.key} ${a}: ${x.k} with ${seen.get(g)}`).toBeUndefined();
         seen.set(g, x.k);
       }
+    }
+  });
+
+  // a build of one run showed that player's inventory (Bex: Wand of the Brine, Dagon)
+  it('fills every build\'s shop, a build of a few runs with the hero\'s items', () => {
+    const m = loadBalagan('.');
+    for (const h of m.list) for (const [a, B] of Object.entries<{ n: number; items: { k: string }[] }>(h.st.builds)) {
+      expect(B.items.length, `${h.key} ${a}`).toBeGreaterThanOrEqual(6);
     }
   });
 
@@ -300,6 +310,14 @@ describe('run statistics', () => {
     addPlayer(day, { win: true, ability_upgrades_arr: [1, 2, 1, 2, 1, 2, 1] }, LC, maps, [warhorn]);
     addPlayer(day, { win: true, ability_upgrades_arr: [4, 2, 1, 2, 1, 2, 1, 2] }, { ...LC, early: [GU] }, maps);
     expect(day.heroes.legion_commander.builds[GU].n).toBe(2);
+  });
+
+  it('keeps the hero\'s items from a run whose build is unknown', () => {
+    const day = newDay();
+    addPlayer(day, { win: true, ability_upgrades_arr: [1, 2], item_0: 112 }, LC, maps);
+    expect(day.heroes.legion_commander.builds).toEqual({});
+    expect(day.heroes.legion_commander.items).toEqual({ item_assault: [1, 1] });
+    expect(sumDays([day, day]).legion_commander.items.item_assault).toEqual([2, 2]);
   });
 
   it('counts a player\'s build, items, order and leveling, and sums days', () => {
