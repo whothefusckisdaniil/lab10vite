@@ -253,7 +253,9 @@ describe('the Midway of Madness pages', () => {
     expect(heroStyles(undefined, ['Support', 'Nuker'])).toMatchObject({ list: ['dmg', 'sup'], dmg: 'spell', by: 'roles' });
     // a damage-only hero says so
     const m2 = makeBalagan({ data, ru, heroes: JSON.parse(readFileSync('public/data/heroes.json', 'utf8')), ruNames: {}, stats: { heroes: {}, items: {}, days: { d: { runs: 1, heroes: { sniper: { n: 40, w: 20, ...build(40, { item_greater_crit: 30 }) } } } } } });
-    expect(renderBalaganHero(m2, 'sniper', 'ru')).toContain('На Sniper играют только в урон: выживание и саппорт на нём почти не собирают — по 40 забегам.');
+    expect(renderBalaganHero(m2, 'sniper', 'ru')).toContain('На Sniper играют только в урон: выживание и саппорт на нём почти не собирают.');
+    // counts only at the top of the page: a build's or a section's few runs read as a small sample
+    expect(renderBalaganHero(m2, 'sniper', 'ru')).not.toContain('по 40 забегам');
   });
 
   it('render the planner, the catalogs and the guide', () => {
@@ -413,7 +415,7 @@ describe('souvenirs from the replay metadata', () => {
     expect(panel).toContain('берут <b>40%</b>');
     expect(panel).not.toContain('Veil of Avernus');
     expect(html).toContain('побед <b>60%</b>');
-    expect(html).toContain('5 забегов');
+    expect(html).not.toContain('5 забегов');
   });
 
   describe('the Strange Exchange on a hero page', () => {
