@@ -264,7 +264,9 @@ function heroStats(h, S, day, itemInfo, data, text) {
   }
   const ok = abil.filter((a) => builds[a].n >= MIN_RUNS);
   const top = ok.length ? ok.reduce((x, y) => (builds[y].wr > builds[x].wr ? y : x)) : null;
-  return { builds, order: abil, top, runs: S?.n ?? 0, wins: S?.w ?? 0, day: day ?? null, sampled: total };
+  // a hero whose builds the leveling never tells (Invoker levels his orbs): only the replays' souvenirs do, a few
+  const souvOnly = !!S && S.n >= MIN_RUNS && total < S.n * 0.05;
+  return { builds, order: abil, top, runs: S?.n ?? 0, wins: S?.w ?? 0, day: day ?? null, sampled: total, souvOnly };
 }
 
 /**
@@ -862,6 +864,12 @@ ${step(++n, ru ? `Примочки на ${ab.name}` : `Augments for ${ab.name}`)
   const statLine = (a) => {
     const B = st.builds[a];
     // a win rate on every build that has runs; under MIN_RUNS it says how few
+    if (st.souvOnly && B.n < MIN_RUNS) {
+      // the hero's own win rate (the last day's, else the sample's) and why the build has none
+      const r = heroRate(m, h);
+      const wr = r ? r.wr : st.wins / st.runs;
+      return `<span class="wr thin" title="${esc(ru ? 'общий процент побед героя' : "the hero's win rate")}">${esc(ru ? 'герой: побед' : 'hero wins')} <b>${esc(pct(wr))}</b></span><span class="pk">${esc(ru ? 'сборку видно только по сувениру' : 'build seen only by its souvenir')}${B.n ? ` · ${esc(ru ? runsN(B.n) : `${B.n} runs`)}` : ''}</span>`;
+    }
     if (B.n) return `<span class="wr${B.n < MIN_RUNS ? ' thin' : ''}">${esc(ru ? 'побед' : 'wins')} <b>${esc(pct(B.wr))}</b></span><span class="pk">${esc(ru ? 'берут' : 'picked')} ${esc(pct(B.pick))}${B.n < MIN_RUNS ? ` · ${esc(ru ? runsN(B.n) : `${B.n} runs`)}` : ''}</span>`;
     return `<span class="pk">${esc(st.sampled ? (ru ? 'нет забегов' : 'no runs') : (ru ? 'нет статистики' : 'no stats yet'))}</span>`;
   };
@@ -906,7 +914,7 @@ ${step(++n, ru ? `Примочки на ${ab.name}` : `Augments for ${ab.name}`)
 ${miniPlan(m, h, lang)}
 <section id="build" class="bz-buildsec">
 <h2>${esc(ru ? 'Выбери сувенир — под него сборка' : 'Pick a souvenir — the build follows')}</h2>
-<p class="dim">${esc(st.sampled ? (ru ? `Сувенир усиливает одну способность — ту, что качают первой. TOP — сборка с самой большой долей побед (по ${num(st.sampled, lang)} забегам ${h.name}).` : `A souvenir boosts one ability, the one maxed first. TOP is the build with the highest win rate (from ${num(st.sampled, lang)} ${h.name} runs).`) : (ru ? 'Сувенир усиливает одну способность — ту, что качают первой.' : 'A souvenir boosts one ability, the one maxed first.'))}</p>
+<p class="dim">${esc(st.souvOnly ? (ru ? `Сувенир усиливает одну способность. ${h.name} качает сферы, а не заклинания, поэтому сборку забега видно только по первому сувениру в реплее — таких забегов пока мало. Пока их меньше ${MIN_RUNS}, у сборки показан общий процент побед героя.` : `A souvenir boosts one ability. ${h.name} levels his orbs, not his spells, so a run's build shows only in its replay's first souvenir, and few runs have that yet. Under ${MIN_RUNS} of them a build shows the hero's own win rate.`) : st.sampled ? (ru ? `Сувенир усиливает одну способность — ту, что качают первой. TOP — сборка с самой большой долей побед (по ${num(st.sampled, lang)} забегам ${h.name}).` : `A souvenir boosts one ability, the one maxed first. TOP is the build with the highest win rate (from ${num(st.sampled, lang)} ${h.name} runs).`) : (ru ? 'Сувенир усиливает одну способность — ту, что качают первой.' : 'A souvenir boosts one ability, the one maxed first.'))}</p>
 ${picker}
 ${panels}
 </section>
