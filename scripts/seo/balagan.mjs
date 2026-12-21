@@ -22,7 +22,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { absUrl, esc, frame, pageUrl, SITE } from './render.mjs';
 import { heroSlug, parseRuNames } from './heroes.mjs';
-import { sumDays, sumTotals } from '../balagan/stats.mjs';
+import { sumDays, sumTotals, BUILD_RULE } from '../balagan/stats.mjs';
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react';
 const CSS_HREF = (() => { try { return `/pages/balagan.css?v=${createHash('sha256').update(readFileSync(new URL('../../public/pages/balagan.css', import.meta.url))).digest('hex').slice(0, 10)}`; } catch { return '/pages/balagan.css'; } })();
@@ -143,7 +143,10 @@ export function makeBalagan({ data: raw, ru, heroes, ruNames, stats = null, icon
   const totals = sums?.n ? { ...sums, shift: modeShift(sums.days) } : null;
   // builds, items and leveling only from the days after the mode last changed (the day itself mixes both)
   const since = totals?.shift ? totals.shift.day : '';
-  const useDays = Object.entries(stats?.days ?? {}).filter(([d]) => d > since).map(([, v]) => v);
+  const after = Object.entries(stats?.days ?? {}).filter(([d]) => d > since).map(([, v]) => v);
+  // once there are days whose builds were called by the current rule (an ultimate's runs counted), only those
+  const current = after.filter((v) => (v.v ?? 1) >= BUILD_RULE);
+  const useDays = current.length ? current : after;
   const summed = stats ? sumDays(useDays) : {};
   const itemInfo = (k) => data.items[k] ?? data.antiques[k] ?? stats?.items?.[k] ?? null;
   // a souvenir of the hero that names the ability, the one it was filed under first (a souvenir may name two)

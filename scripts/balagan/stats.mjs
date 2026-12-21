@@ -112,16 +112,38 @@ export function idMaps(idsText, odAbilities, odItems) {
   return { ab, it };
 }
 
-/** The build of a run: the first ability (of `abilities`) to get its MAX_POINTS-th point; and the order they got there. */
-export function buildOf(upgrades, abilities) {
+/**
+ * How a day's builds were called: 2 = by the first souvenir when the replay gave it, else an ultimate learned
+ * before level 6 (its souvenir allows that), else the first ability to get its 4th point. Days before it (no `v`)
+ * called every run by the 4th point, so an ultimate (3 levels) never had a run.
+ */
+export const BUILD_RULE = 2;
+export const newDay = () => ({ runs: 0, heroes: {}, v: BUILD_RULE });
+
+/** The hero's abilities whose souvenir lets them be learned at level 1 (ultimates): learned that early, the souvenir was taken. */
+export function earlyAbilities(hero, data) {
+  return Object.entries(hero.byAbility).filter(([, ss]) => ss.some((k) => (data.souvenirs[k]?.en ?? []).some((b) => /can be learned at level 1/i.test(b.t)))).map(([a]) => a);
+}
+
+/** Upgrades before level 6: an early-learned ultimate among them calls the build. */
+const EARLY_UPGRADES = 5;
+
+/**
+ * The build of a run and the order its abilities got their MAX_POINTS-th point. The build is the ability of the first
+ * souvenir when it is known; else an `early` ability learned in the first EARLY_UPGRADES points; else the first ability
+ * to get its MAX_POINTS-th point.
+ */
+export function buildOf(upgrades, abilities, { first = null, early = [] } = {}) {
   const n = {};
   const done = [];
-  for (const a of upgrades) {
-    if (!abilities.includes(a)) continue;
+  const own = upgrades.filter((a) => abilities.includes(a));
+  for (const a of own) {
     n[a] = (n[a] ?? 0) + 1;
     if (n[a] === MAX_POINTS) done.push(a);
   }
-  return { build: done[0] ?? null, order: done };
+  const soon = own.slice(0, EARLY_UPGRADES).find((a) => early.includes(a));
+  const build = (first && abilities.includes(first) ? first : null) ?? soon ?? done[0] ?? null;
+  return { build, order: build && !done.includes(build) ? [build, ...done] : build ? [build, ...done.filter((a) => a !== build)] : done };
 }
 
 const bump = (o, k, win) => { const x = (o[k] ??= [0, 0]); x[0]++; if (win) x[1]++; };
@@ -147,7 +169,9 @@ export function addPlayer(day, p, hero, maps, souvenirs = null, points = null) {
     for (const t of new Set(rest)) if (t !== first) bump((H.sc ??= {}), `${first}>${t}`, win);
   }
   const ups = (p.ability_upgrades_arr ?? []).map((id) => maps.ab.get(id)).filter(Boolean);
-  const { build, order } = buildOf(ups, Object.keys(hero.byAbility));
+  const abilities = Object.keys(hero.byAbility);
+  const first = souvenirs?.length ? abilities.find((a) => hero.byAbility[a].includes(souvenirs[0])) ?? null : null;
+  const { build, order } = buildOf(ups, abilities, { first, early: hero.early ?? [] });
   if (!build) return;
   const B = (H.builds[build] ??= { n: 0, w: 0, items: {}, orders: {}, slots: [] });
   B.n++; if (win) B.w++;
@@ -332,7 +356,7 @@ async function readStratz(queue, days, { now, until, budget, token, heroById, ma
         await sleep(450); // under 150 a minute
       }
       if (!j?.data) { console.warn('stratz: no answer, stopping'); return { asked, runs }; }
-      const day = (days[isoDay(h)] ??= { runs: 0, heroes: {} });
+      const day = (days[isoDay(h)] ??= newDay());
       for (const m of Object.values(j.data)) {
         if (!m?.players?.length) continue;
         day.runs++; day.stratz = (day.stratz ?? 0) + 1; runs++;
@@ -358,6 +382,7 @@ async function main() {
     json(`${OD}/constants/ability_ids`), json(`${OD}/constants/item_ids`), json(`${OD}/constants/heroes`), json(`${OD}/constants/items`),
   ]);
   const maps = idMaps(idsText, odAb, odIt);
+  for (const h of data.heroes) h.early = earlyAbilities(h, data);
   const heroById = new Map();
   for (const h of Object.values(odHeroes)) { const k = h.name.replace(/^npc_dota_hero_/, ''); const x = data.heroes.find((y) => y.key === k); if (x) heroById.set(h.id, x); }
 
@@ -403,7 +428,7 @@ async function main() {
   const salt = Math.floor(Math.random() * 97);
   const ids = (await sql(`select match_id from public_matches where game_mode=${MODE} and start_time between ${now - 86400} and ${now - 3 * 3600} and match_id % 97 = ${salt} limit ${budget}`)).map((r) => r.match_id);
   const date = new Date().toISOString().slice(0, 10);
-  const day = prev.days[date] ?? { runs: 0, heroes: {} };
+  const day = prev.days[date] ?? newDay();
 
   // ask OpenDota for the replay addresses of the first runs (their souvenirs are in the replay's metadata)
   const asked = new Set();

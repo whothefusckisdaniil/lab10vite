@@ -5,7 +5,7 @@ import { parseKV1, parseKV3, locTokens } from './balagan/kv.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { fill, values, stats } from './balagan/import.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { addPlayer, buildOf, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket, sumTotals, totalsTodo, TOTALS_FROM, encodeIds, decodeIds, stratzPlayer } from './balagan/stats.mjs';
+import { addPlayer, buildOf, earlyAbilities, newDay, BUILD_RULE, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket, sumTotals, totalsTodo, TOTALS_FROM, encodeIds, decodeIds, stratzPlayer } from './balagan/stats.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { sameEffectGroups, oneOfEach, levelSlots, souvStyle, sharedFor, modeShift, partsOf, balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide, withLocalIcons, clampStats, RELIC_STATS } from './seo/balagan.mjs';
 
@@ -281,6 +281,25 @@ describe('run statistics', () => {
   it('calls a run\'s build by the first ability to get its 4th point', () => {
     expect(buildOf([OO, MOC, OO, MOC, MOC, GU, MOC, OO, OO], [OO, MOC, GU])).toEqual({ build: MOC, order: [MOC, OO] });
     expect(buildOf([OO, MOC], [OO, MOC]).build).toBeNull();
+  });
+
+  // an ultimate has 3 levels: by the 4th point alone its build never had a run
+  it('calls an ultimate\'s build by its souvenir, or by the ultimate learned before level 6', () => {
+    const ups = [GU, OO, MOC, OO, MOC, OO, MOC, OO, GU];
+    expect(buildOf(ups, [OO, MOC, GU], { early: [GU] })).toEqual({ build: GU, order: [GU, OO] });
+    expect(buildOf(ups, [OO, MOC, GU]).build).toBe(OO);
+    expect(buildOf([OO, MOC, OO, MOC, OO, GU, OO], [OO, MOC, GU], { early: [GU] }).build).toBe(OO);
+    expect(buildOf(ups, [OO, MOC, GU], { first: MOC, early: [GU] })).toEqual({ build: MOC, order: [MOC, OO] });
+    expect(earlyAbilities(LC, data)).toEqual([GU]);
+  });
+
+  it('counts a run by its first souvenir\'s ability and marks the days of the current rule', () => {
+    const day = newDay();
+    expect(day.v).toBe(BUILD_RULE);
+    const warhorn = LC.byAbility[GU][0];
+    addPlayer(day, { win: true, ability_upgrades_arr: [1, 2, 1, 2, 1, 2, 1] }, LC, maps, [warhorn]);
+    addPlayer(day, { win: true, ability_upgrades_arr: [4, 2, 1, 2, 1, 2, 1, 2] }, { ...LC, early: [GU] }, maps);
+    expect(day.heroes.legion_commander.builds[GU].n).toBe(2);
   });
 
   it('counts a player\'s build, items, order and leveling, and sums days', () => {
