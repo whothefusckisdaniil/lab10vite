@@ -492,7 +492,6 @@ const heroHref = (h, lang) => pageUrl(`${BALAGAN}/${h.slug}`, lang);
 const runsRu = (n) => `${Number(n).toLocaleString('ru-RU')} ${n % 10 === 1 && n % 100 !== 11 ? 'забегу' : 'забегам'}`;
 /** «1 забег», «3 забега», «25 забегов». */
 const runsWord = (n) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'забег' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'забега' : 'забегов'; };
-const runsN = (n) => `${Number(n).toLocaleString('ru-RU')} ${runsWord(n)}`;
 const num = (n, lang) => Number(n).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US');
 
 function blocksHtml(t, lang) {
@@ -721,7 +720,7 @@ export function renderBalaganHub(m, lang) {
   // the five heroes that win most right now (enough runs only)
   const best = m.list.map((h) => [h, rate(h)]).filter(([, r]) => r).sort((a, b) => b[1].wr - a[1].wr).slice(0, 5);
   const collage = (best.length >= 3 ? best.map(([h]) => h) : free).slice(0, 3);
-  const bestHtml = best.length >= 3 ? `<section class="bz-best"><h2>${esc(ru ? 'Чаще всех побеждают сейчас' : 'Winning most right now')}</h2><ol class="bz-podium">${best.map(([h, r], i) => `<li><a href="${heroHref(h, lang)}"><b class="pl">${i + 1}</b><img src="/heroes/${esc(h.key)}.webp" alt="" width="256" height="144" loading="lazy" decoding="async" /><span class="nm">${esc(heroName(h, lang))}</span><span class="wr">${Math.round(r.wr * 100)}%<small>${esc(ru ? runsN(r.n) : `${num(r.n, lang)} runs`)}</small></span></a></li>`).join('')}</ol></section>` : '';
+  const bestHtml = best.length >= 3 ? `<section class="bz-best"><h2>${esc(ru ? 'Чаще всех побеждают сейчас' : 'Winning most right now')}</h2><ol class="bz-podium">${best.map(([h, r], i) => `<li><a href="${heroHref(h, lang)}"><b class="pl">${i + 1}</b><img src="/heroes/${esc(h.key)}.webp" alt="" width="256" height="144" loading="lazy" decoding="async" /><span class="nm">${esc(heroName(h, lang))}</span><span class="wr">${Math.round(r.wr * 100)}%<small>${esc(ru ? 'побед за сутки' : 'wins, last day')}</small></span></a></li>`).join('')}</ol></section>` : '';
   const chips = [['', ru ? 'Все' : 'All'], ['free', ru ? 'Бесплатные' : 'Free'], ['melee', ru ? 'Ближние' : 'Melee'], ['ranged', ru ? 'Дальние' : 'Ranged']];
   const body = `<main class="wrap wide">
 <div class="hero bz-banner bz-banner-hub">
