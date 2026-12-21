@@ -625,6 +625,24 @@ bs.forEach(function(b,i){b.addEventListener('click',function(){show(b.getAttribu
 var h=location.hash.slice(1);if(!(h&&h.indexOf('b-')===0&&show(h)))show(bs[0].getAttribute('aria-controls'));})();</script>`;
 
 /**
+ * Strips that scroll sideways, for a mouse (a touchpad or a finger scrolls them already): the wheel scrolls them
+ * sideways until an end, then the page; a drag scrolls them (no click at its end); the souvenir picker gets arrows.
+ */
+export const SCROLL_JS = `<script>(function(){if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
+[].forEach.call(document.querySelectorAll('.bz-pick,.bz-tabs,.bz-others'),function(el){
+el.addEventListener('wheel',function(e){if(e.ctrlKey||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;var max=el.scrollWidth-el.clientWidth,l=el.scrollLeft;if(max<2||(e.deltaY<0&&l<=0)||(e.deltaY>0&&l>=max-1))return;e.preventDefault();el.scrollLeft=l+e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?el.clientWidth:1);},{passive:false});
+var down=false,moved=false,x0=0,l0=0;
+el.addEventListener('dragstart',function(e){e.preventDefault();});
+el.addEventListener('pointerdown',function(e){if(e.pointerType!=='mouse'||e.button!==0||el.scrollWidth-el.clientWidth<2)return;down=true;moved=false;x0=e.clientX;l0=el.scrollLeft;});
+addEventListener('pointermove',function(e){if(!down)return;var dx=e.clientX-x0;if(!moved&&Math.abs(dx)>6){moved=true;el.classList.add('bz-drag');}if(moved)el.scrollLeft=l0-dx;});
+addEventListener('pointerup',function(){if(!down)return;down=false;if(!moved)return;el.classList.remove('bz-drag');var k=function(ev){ev.stopPropagation();ev.preventDefault();};el.addEventListener('click',k,true);setTimeout(function(){el.removeEventListener('click',k,true);},0);});
+if(!el.classList.contains('bz-pick'))return;
+var w=document.createElement('div');w.className='bz-scroll';el.parentNode.insertBefore(w,el);w.appendChild(el);
+var ar=[-1,1].map(function(d){var b=document.createElement('button');b.type='button';b.className='bz-arr '+(d<0?'l':'r');b.tabIndex=-1;b.setAttribute('aria-hidden','true');b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18"><path d="'+(d<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7')+'" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';b.addEventListener('click',function(){el.scrollBy({left:d*Math.max(200,el.clientWidth*.8),behavior:'smooth'});});w.appendChild(b);return b;});
+var upd=function(){var max=el.scrollWidth-el.clientWidth;ar[0].classList.toggle('on',el.scrollLeft>2);ar[1].classList.toggle('on',el.scrollLeft<max-2);};
+el.addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);upd();});})();</script>`;
+
+/**
  * The animated background of the guide's pages, as the app's (src/index.css
  * .bg-fx) in the carnival's colours: purple and amber light drifting, the
  * diamond grid sliding, small lights in turn. CSS only; still on phones and
@@ -903,7 +921,7 @@ ${tabs(lang, BALAGAN)}
 ${BG_FX}
 ${[...cards].map((k) => `<template id="${esc(cardId(k))}">${cardHtml(m, k, lang)}</template>`).join('')}${[...souvCards].map((k) => `<template id="${esc(souvCardId(k))}">${souvenirModal(m, k, lang)}</template>`).join('')}
 </main>`;
-  return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script: PICK_JS + MINI_JS + RELIC_JS, image: `${SITE}/heroes/${h.key}.webp`, imageAlt: h.name, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]]), faqLd(faq)] });
+  return frame({ lang, slug, section: null, title: `${title} | LastPick`, description, body, extraHead: HEAD, script: PICK_JS + SCROLL_JS + MINI_JS + RELIC_JS, image: `${SITE}/heroes/${h.key}.webp`, imageAlt: h.name, ld: [pageLd(lang, slug, title, description), crumbsLd(lang, [[t.mode, BALAGAN], [heroName(h, lang), slug]]), faqLd(faq)] });
 }
 
 /* ------------------------------------------------------------------ */

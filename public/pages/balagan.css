@@ -623,3 +623,14 @@ button.bz-buy:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .bz-relic span.bz-stats > .mo { display: block; padding: 6px 0 4px 68px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .bz-relic[open] span.bz-stats > .ex, .bz-modal-card span.bz-stats > .ex { display: grid; }
 .bz-relic[open] span.bz-stats > .mo, .bz-modal-card span.bz-stats > .mo { display: none; }
+
+/* strips scrolled by a mouse (SCROLL_JS): the souvenir picker's arrows, a grab while dragging */
+.bz-scroll { position: relative; }
+.bz-arr { position: absolute; top: 50%; z-index: 2; display: grid; place-items: center; width: 36px; height: 36px; margin-top: -14px; border-radius: 50%; border: 1px solid #3a4558; background: rgba(17, 21, 28, .92); color: var(--ink); box-shadow: 0 6px 18px rgba(0, 0, 0, .5); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .12s ease, border-color .12s ease; }
+.bz-arr.l { left: -6px; }
+.bz-arr.r { right: -6px; }
+.bz-arr.on { opacity: 1; pointer-events: auto; }
+.bz-arr:hover { border-color: var(--carnival); }
+.bz-arr:active { transform: scale(.92); }
+.bz-pick.bz-drag, .bz-tabs.bz-drag, .bz-others.bz-drag { cursor: grabbing; user-select: none; }
+.bz-pick.bz-drag button, .bz-tabs.bz-drag a, .bz-tabs.bz-drag button, .bz-others.bz-drag a { cursor: grabbing; }
