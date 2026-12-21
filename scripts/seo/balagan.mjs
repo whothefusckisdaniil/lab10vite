@@ -177,16 +177,6 @@ export function modeShift(days) {
 const dayName = (d, lang) => new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-US', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 /** 15 213 004 → "15,2 млн" / "15.2M". */
 const big = (n, lang) => (n >= 1e6 ? (lang === 'ru' ? `${(n / 1e6).toFixed(1).replace('.', ',')} млн` : `${(n / 1e6).toFixed(1)}M`) : num(n, lang));
-/** The win rate's change, said once: "9 декабря режим стал сложнее: до этого побеждали в 55% забегов, после — в 33%." */
-function shiftText(m, lang) {
-  const S = m.totals?.shift;
-  if (!S) return '';
-  const harder = S.after < S.before, ru = lang === 'ru', p = (x) => `${Math.round(x * 100)}%`;
-  return ru
-    ? `${dayName(S.day, lang)} режим стал ${harder ? 'сложнее' : 'проще'}: до этого побеждали в ${p(S.before)} забегов, после — в ${p(S.after)}. Поэтому доли побед здесь — за последние сутки, а не за всё время.`
-    : `On ${dayName(S.day, lang)} the mode got ${harder ? 'harder' : 'easier'}: runs were won ${p(S.before)} of the time before, ${p(S.after)} after. That is why the win rates here are of the last day, not of all time.`;
-}
-
 /**
  * A hero's builds from the run statistics: per ability with a souvenir, its
  * runs, wins and share; the best by win rate (with MIN_RUNS); what to buy
@@ -731,7 +721,7 @@ export function renderBalaganHub(m, lang) {
   // the five heroes that win most right now (enough runs only)
   const best = m.list.map((h) => [h, rate(h)]).filter(([, r]) => r).sort((a, b) => b[1].wr - a[1].wr).slice(0, 5);
   const collage = (best.length >= 3 ? best.map(([h]) => h) : free).slice(0, 3);
-  const bestHtml = best.length >= 3 ? `<section class="bz-best"><h2>${esc(ru ? 'Чаще всех побеждают сейчас' : 'Winning most right now')}</h2><p class="dim">${esc(ru ? `Доля выигранных забегов за последние сутки (${num(m.stats.runsDay, lang)} ${runsWord(m.stats.runsDay)}); в среднем по режиму — ${Math.round(m.stats.winPct * 100)}%.` : `Share of runs won over the last day (${num(m.stats.runsDay, lang)} runs); the mode's average is ${Math.round(m.stats.winPct * 100)}%.`)}${shiftText(m, lang) ? ` ${esc(shiftText(m, lang))}` : ''}</p><ol class="bz-podium">${best.map(([h, r], i) => `<li><a href="${heroHref(h, lang)}"><b class="pl">${i + 1}</b><img src="/heroes/${esc(h.key)}.webp" alt="" width="256" height="144" loading="lazy" decoding="async" /><span class="nm">${esc(heroName(h, lang))}</span><span class="wr">${Math.round(r.wr * 100)}%<small>${esc(ru ? runsN(r.n) : `${num(r.n, lang)} runs`)}</small></span></a></li>`).join('')}</ol></section>` : '';
+  const bestHtml = best.length >= 3 ? `<section class="bz-best"><h2>${esc(ru ? 'Чаще всех побеждают сейчас' : 'Winning most right now')}</h2><ol class="bz-podium">${best.map(([h, r], i) => `<li><a href="${heroHref(h, lang)}"><b class="pl">${i + 1}</b><img src="/heroes/${esc(h.key)}.webp" alt="" width="256" height="144" loading="lazy" decoding="async" /><span class="nm">${esc(heroName(h, lang))}</span><span class="wr">${Math.round(r.wr * 100)}%<small>${esc(ru ? runsN(r.n) : `${num(r.n, lang)} runs`)}</small></span></a></li>`).join('')}</ol></section>` : '';
   const chips = [['', ru ? 'Все' : 'All'], ['free', ru ? 'Бесплатные' : 'Free'], ['melee', ru ? 'Ближние' : 'Melee'], ['ranged', ru ? 'Дальние' : 'Ranged']];
   const body = `<main class="wrap wide">
 <div class="hero bz-banner bz-banner-hub">
