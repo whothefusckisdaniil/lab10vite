@@ -12,7 +12,7 @@ export async function GET(): Promise<Response> {
   let storage = false;
   if (url && token) {
     try {
-      const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(['PING']) });
+      const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(['PING']), signal: AbortSignal.timeout(3_000) });
       storage = res.ok && ((await res.json()) as { result?: unknown }).result === 'PONG';
     } catch { storage = false; }
   }

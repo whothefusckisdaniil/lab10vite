@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { historyQuery, toHistoryRows } from '../_lib/stratzHistory';
+import { fetchHistoryPage, historyQuery, toHistoryRows } from '../_lib/stratzHistory';
 import { admit, cachePage, pageTtl, QUEUE, release, SEASON_END_S, type Redis } from '../_lib/wrappedQueue';
 import { handle, HISTORY_FROM, HISTORY_TO } from '../wrapped-history';
 
@@ -196,5 +196,38 @@ describe('Upstash stays small and is empty after the season', () => {
     const r = await handle(new Request('https://lastpick.pro/api/wrapped-history?account=5&page=0&ticket=abcdefgh'), { token: 'x', redis, fetchPage: async () => { throw new Error('no'); }, now: SEASON_END_S * 1000 });
     expect(r.status).toBe(503);
     expect(calls).toEqual([]);
+  });
+});
+
+describe('a slow STRATZ does not hold the function', () => {
+  /** A fetch that never answers until its signal gives up. */
+  const hanging = ((_: unknown, init?: RequestInit) => new Promise((_res, rej) => {
+    init?.signal?.addEventListener('abort', () => rej(init.signal!.reason));
+  })) as unknown as typeof fetch;
+
+  it('no answer in time → busy "timeout" (the page asks again), quickly', async () => {
+    const t0 = Date.now();
+    const r = await fetchHistoryPage('tok', 1, 0, 1, 0, hanging, 50);
+    expect(r).toEqual({ ok: false, busy: true, error: 'timeout' });
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
+  it('a body that stops half-way is a timeout too', async () => {
+    const slowBody = (async (_: unknown, init?: RequestInit) => new Response(new ReadableStream({
+      start(c) { c.enqueue(new TextEncoder().encode('{"data":')); init?.signal?.addEventListener('abort', () => c.error(init.signal!.reason)); },
+    }), { status: 200 })) as unknown as typeof fetch;
+    expect(await fetchHistoryPage('tok', 1, 0, 1, 0, slowBody, 50)).toEqual({ ok: false, busy: true, error: 'timeout' });
+  });
+
+  it('a network failure is still "network"', async () => {
+    const down = (async () => { throw new TypeError('fetch failed'); }) as unknown as typeof fetch;
+    expect(await fetchHistoryPage('tok', 1, 0, 1, 0, down, 50)).toEqual({ ok: false, busy: true, error: 'network' });
+  });
+
+  it('the function answers "wait 10 s" on a timeout', async () => {
+    const req = new Request('https://x/api/wrapped-history?account=5&page=0&ticket=abcdefgh12');
+    const res = await handle(req, { token: 't', redis: null, now: HISTORY_FROM * 1000 + 1000, fetchPage: async () => ({ ok: false, busy: true, error: 'timeout' }) });
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ queue: 1, retryAfter: 10 });
   });
 });

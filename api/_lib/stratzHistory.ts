@@ -112,18 +112,27 @@ export type StratzPage =
   | { ok: true; rows: HistoryRow[]; full: boolean; hidden: boolean }
   | { ok: false; busy: boolean; error: string };
 
-/** One page from STRATZ. `busy`: rate limited or overloaded — worth retrying later. */
-export async function fetchHistoryPage(token: string, accountId: number, from: number, to: number, page: number, fetchImpl: typeof fetch = fetch): Promise<StratzPage> {
+/**
+ * How long one page may take, answer and body together. A slow STRATZ must not
+ * hold the function (and its place in the line) for minutes: after this the
+ * page is `busy`, and the page asks again in a few seconds.
+ */
+export const STRATZ_TIMEOUT_MS = 8_000;
+
+/** One page from STRATZ. `busy`: rate limited, overloaded or too slow — worth retrying later. */
+export async function fetchHistoryPage(token: string, accountId: number, from: number, to: number, page: number, fetchImpl: typeof fetch = fetch, timeoutMs = STRATZ_TIMEOUT_MS): Promise<StratzPage> {
+  const signal = AbortSignal.timeout(timeoutMs);
   let res: Response;
   try {
     res = await fetchImpl(STRATZ_ENDPOINT, {
       method: 'POST',
+      signal,
       // STRATZ lets API clients through Cloudflare by this user agent plus the token
       headers: { 'Content-Type': 'application/json', 'User-Agent': 'STRATZ_API', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ query: historyQuery(accountId, from, to, page) }),
     });
   } catch {
-    return { ok: false, busy: true, error: 'network' };
+    return { ok: false, busy: true, error: signal.aborted ? 'timeout' : 'network' };
   }
   if (res.status === 429 || res.status >= 500) return { ok: false, busy: true, error: `http ${res.status}` };
   if (res.status !== 200) {
@@ -139,7 +148,7 @@ export async function fetchHistoryPage(token: string, accountId: number, from: n
     return { ok: false, busy: false, error: `http ${res.status}${why ? ` ${why}` : ''}${ray}${said ? ` — ${said}` : ''}` };
   }
   let body: { data?: { player?: { steamAccount?: { isAnonymous?: boolean | null } | null; matches?: (SMatch | null)[] | null } | null }; errors?: { message?: string; extensions?: { code?: string } }[] };
-  try { body = await res.json(); } catch { return { ok: false, busy: true, error: 'bad json' }; }
+  try { body = await res.json(); } catch { return { ok: false, busy: true, error: signal.aborted ? 'timeout' : 'bad json' }; }
   if (body.errors?.length) {
     const busy = body.errors.every((e) => e?.extensions?.code === 'SERVER_BUSY' || /SERVER_BUSY|rate|limit|capacity|temporarily/i.test(String(e?.message ?? '')));
     const code = body.errors.map((e) => e?.extensions?.code).find((c) => typeof c === 'string' && /^[A-Z_]{2,40}$/.test(c));

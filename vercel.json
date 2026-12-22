@@ -504,6 +504,27 @@
     },
     "api/moment.ts": {
       "maxDuration": 10
+    },
+    "api/wrapped-history.ts": {
+      "maxDuration": 15
+    },
+    "api/settings.ts": {
+      "maxDuration": 10
+    },
+    "api/me.ts": {
+      "maxDuration": 10
+    },
+    "api/health.ts": {
+      "maxDuration": 10
+    },
+    "api/auth/logout.ts": {
+      "maxDuration": 10
+    },
+    "api/auth/steam/login.ts": {
+      "maxDuration": 10
+    },
+    "api/auth/steam/callback.ts": {
+      "maxDuration": 15
     }
   }
 }

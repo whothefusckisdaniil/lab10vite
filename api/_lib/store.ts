@@ -23,7 +23,7 @@ const key = (accountId: number) => `lp:settings:${accountId}`;
 export function redisStore(url = env.redisUrl(), token = env.redisToken(), fetchImpl: typeof fetch = fetch): SettingsStore | null {
   if (!url || !token) return null;
   const cmd = async (args: (string | number)[]) => {
-    const res = await fetchImpl(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+    const res = await fetchImpl(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args), signal: AbortSignal.timeout(3_000) });
     if (!res.ok) throw new Error(`redis ${res.status}`);
     return ((await res.json()) as { result: unknown }).result;
   };

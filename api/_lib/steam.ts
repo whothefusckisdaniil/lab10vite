@@ -37,7 +37,7 @@ export async function verifyCallback(params: URLSearchParams, expectedReturnTo: 
   const check = new URLSearchParams();
   for (const [k, v] of params) if (k.startsWith('openid.')) check.set(k, v);
   check.set('openid.mode', 'check_authentication');
-  const res = await fetchImpl(STEAM_OPENID, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: check.toString() });
+  const res = await fetchImpl(STEAM_OPENID, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: check.toString(), signal: AbortSignal.timeout(8_000) });
   if (!res.ok) return null;
   if (!/(^|\n)is_valid\s*:\s*true(\n|$)/.test(await res.text())) return null;
   const id = accountIdOf(m[1]);

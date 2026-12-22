@@ -46,7 +46,8 @@ export type Redis = (args: (string | number)[]) => Promise<unknown>;
 export function redisCmd(url = env.redisUrl(), token = env.redisToken(), fetchImpl: typeof fetch = fetch): Redis | null {
   if (!url || !token) return null;
   return async (args) => {
-    const res = await fetchImpl(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+    // a slow Redis must not hold the function: the caller then serves without the line and the cache
+    const res = await fetchImpl(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args), signal: AbortSignal.timeout(3_000) });
     if (!res.ok) throw new Error(`redis ${res.status}`);
     return ((await res.json()) as { result: unknown }).result;
   };
