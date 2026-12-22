@@ -4,12 +4,14 @@ import { Analytics } from '@vercel/analytics/react';
 import { beforeSend } from './analytics';
 import { installErrorReporting } from './analytics/errors';
 import { installWheelScroll } from './components/wheelScroll';
+import { installStaleBuildReload } from './staleBuild';
 import App from './App';
 import { I18nProvider } from './i18n';
 import './index.css';
 
 installErrorReporting();
 installWheelScroll();
+installStaleBuildReload();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,4 +1,5 @@
 import type { MatchModel, MatchPlayer } from './model';
+import { staticUrl } from '../data/staticUrl';
 
 /**
  * Hero norms from STRATZ (public/builds/norms/<rank>.json, written by
@@ -22,7 +23,7 @@ const cache = new Map<string, Promise<NormFile | null>>();
 export function loadNorms(rank: string): Promise<NormFile | null> {
   let p = cache.get(rank);
   if (!p) {
-    p = fetch(`${import.meta.env.BASE_URL}builds/norms/${rank}.json`)
+    p = fetch(staticUrl('builds', `norms/${rank}.json`))
       .then((r) => (r.ok && (r.headers.get('content-type') ?? '').includes('json') ? (r.json() as Promise<NormFile>) : null))
       .catch(() => null);
     cache.set(rank, p);

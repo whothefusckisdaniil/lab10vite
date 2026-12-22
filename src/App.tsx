@@ -165,6 +165,10 @@ export default function App() {
   // otherwise it keeps showing a stale CandidateScore for the previous lineup.
   useEffect(() => setDetails(null), [d.enemies, d.allies, d.bans]);
   useEffect(() => setDetails(null), [page]);
+  // the tab title: the match, profile and Wrapped pages set their own; back on the draft it is the draft's again
+  useEffect(() => {
+    if (page !== 'match' && page !== 'profile' && page !== 'wrapped' && d.title) document.title = d.title;
+  }, [page, d.title]);
   useEffect(() => {
     const onPop = () => setPage((p) => pageFromUrl() ?? (p === 'match' || p === 'profile' || p === 'wrapped' ? 'main' : p));
     window.addEventListener('popstate', onPop);
@@ -417,7 +421,9 @@ export default function App() {
         )}
 
         {showMain && d.loadState.kind !== 'error' && (
-          // the skeleton in the page's own grid hands over to the page when the data arrives
+          // a crash in the draft (results, build, a card) shows a way out, not a blank page
+          <MatchErrorBoundary text={t('draft.crash')} reset={t('draft.crashReset')} onReset={() => { window.location.href = langPath(i18n.lang); }}>
+          {/* the skeleton in the page's own grid hands over to the page when the data arrives */}
           <Handoff ready={ready} skeleton={<DraftSkeleton slowText={t('load.slow')} />}>
           <div className="layout">
             {/* Desktop: the hero grid is always visible — a tap picks, no modal. */}
@@ -625,6 +631,7 @@ export default function App() {
             </main>
           </div>
           </Handoff>
+          </MatchErrorBoundary>
         )}
 
         </div>

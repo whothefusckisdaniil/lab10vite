@@ -3,7 +3,7 @@ import { langPath, useI18n } from '../../i18n';
 import type { StringKey } from '../../i18n/strings';
 import type { Hero, MatchupRow } from '../../types';
 import {
-  loadBracketTables, loadBuildIndex, loadDataset, loadHeroBuild, loadSynergy, loadSynergyByBracket,
+  loadBracketTable, loadBuildIndex, loadDataset, loadHeroBuild, loadSynergy, loadSynergyBracket,
   type BuildIndex, type Dataset,
 } from '../../data/dataset';
 import { buildDraftSearch } from '../../data/draftUrl';
@@ -475,13 +475,15 @@ export default function MatchPage() {
     (async () => {
       let matchups = dataset.matchups;
       let base = dataset.baseWinrates;
-      let synergy: Map<number, MatchupRow[]> | null = await loadSynergy(ids);
+      // all three at once: the win chance waits for the slowest, not for their sum
+      const [synAll, bt, synRank] = await Promise.all([
+        loadSynergy(ids),
+        bracket ? loadBracketTable(bracket, ids).catch(() => null) : null,
+        bracket ? loadSynergyBracket(bracket, ids).catch(() => null) : null,
+      ]);
+      let synergy: Map<number, MatchupRow[]> | null = synAll;
       let usedBracket: string | null = null;
-      if (bracket) {
-        const [tables, synBy] = await Promise.all([loadBracketTables(ids).catch(() => null), loadSynergyByBracket(ids).catch(() => null)]);
-        const bt = tables?.get(bracket);
-        if (bt) { matchups = bt.matchups; base = bt.baseWinrates; usedBracket = bracket; synergy = synBy?.get(bracket) ?? synergy; }
-      }
+      if (bracket && bt) { matchups = bt.matchups; base = bt.baseWinrates; usedBracket = bracket; synergy = synRank ?? synergy; }
       const team = model.players.filter((p) => p.radiant).map((p) => p.heroId);
       const enemies = model.players.filter((p) => !p.radiant).map((p) => p.heroId);
       const win = winChance({ team, enemies, matchupByEnemy: matchups, synergyByHero: synergy, baseWinrates: base });

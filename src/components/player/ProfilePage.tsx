@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { langPath, useI18n } from '../../i18n';
 import type { StringKey } from '../../i18n/strings';
 import type { Hero } from '../../types';
-import { loadBracketTables, loadDataset, type Dataset } from '../../data/dataset';
+import { loadBracketTable, loadDataset, type Dataset } from '../../data/dataset';
 import { parsePlayerInput } from '../../player/parseId';
 import { loadHeroGames, loadHistory, fetchProfile, fetchRecent, TURBO_GAME_MODE, type PlayMode, PlayerError, searchPlayers, type PlayerErrorKind, type PlayerProfile, type SearchHit } from '../../player/api';
 import { rankInfo } from '../../player/rankBracket';
@@ -247,8 +247,8 @@ export default function ProfilePage({ onRank, rankOptions, onUsePool }: { onRank
     let alive = true;
     const want = rank && rankOptions.includes(rank.bracket) ? rank.bracket : null;
     if (!want) { setMeta({ base: dataset.baseWinrates, rank: 'ALL' }); return; }
-    loadBracketTables(new Set(dataset.heroes.map((h) => h.id)))
-      .then((tables) => { if (alive) { const b = tables?.get(want); setMeta(b ? { base: b.baseWinrates, rank: want } : { base: dataset.baseWinrates, rank: 'ALL' }); } })
+    loadBracketTable(want, new Set(dataset.heroes.map((h) => h.id)))
+      .then((b) => { if (alive) { setMeta(b ? { base: b.baseWinrates, rank: want } : { base: dataset.baseWinrates, rank: 'ALL' }); } })
       .catch(() => alive && setMeta({ base: dataset.baseWinrates, rank: 'ALL' }));
     return () => { alive = false; };
   }, [dataset, profile, rank?.bracket, rankOptions, turbo]); // eslint-disable-line react-hooks/exhaustive-deps

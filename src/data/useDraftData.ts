@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { APP_CONFIG, type PositionFilter } from '../config';
 import type { CandidateScore, Hero, MatchupRow } from '../types';
 import {
-  loadBracketTables,
+  loadBracketTable,
   loadDataset,
   loadSynergy,
-  loadSynergyByBracket,
+  loadSynergyBracket,
   loadRoleStats,
   loadBuildIndex,
   loadHeroLanes,
@@ -111,12 +111,14 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
     }
   }, []);
   const [rank, setRankState] = useState<RankFilter>(() => urlState.rank ?? readStoredRank());
-  const [bracketTables, setBracketTables] = useState<Map<string, BracketTables> | null>(null);
+  /** Per-rank tables loaded so far (one file per rank, on demand). */
+  const [bracketTables, setBracketTables] = useState<ReadonlyMap<string, BracketTables>>(() => new Map());
   /** 'unavailable' (no rank file) | 'failed' (network/parse) — translated in the UI. */
   const [rankError, setRankError] = useState<'unavailable' | 'failed' | null>(null);
   /** undefined = not loaded yet; null = this snapshot has no synergy layer. */
   const [synergyAll, setSynergyAll] = useState<Map<number, MatchupRow[]> | null | undefined>(undefined);
-  const [synergyByBracket, setSynergyByBracket] = useState<Map<string, Map<number, MatchupRow[]>> | null | undefined>(undefined);
+  /** Per-rank synergy loaded so far; a rank absent from the map is still loading, null = no synergy for it. */
+  const [synergyByBracket, setSynergyByBracket] = useState<ReadonlyMap<string, Map<number, MatchupRow[]> | null>>(() => new Map());
 
   /** Per-position win rates (no-draft "top supports"); undefined = loading, null = absent. */
   const [roleStats, setRoleStats] = useState<RoleStats | null | undefined>(undefined);
@@ -195,13 +197,13 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
 
   // Per-rank matchup tables: only when a rank is chosen.
   useEffect(() => {
-    if (!dataset || activeRank === ALL_RANKS || bracketTables) return;
+    if (!dataset || activeRank === ALL_RANKS || bracketTables.has(activeRank)) return;
     let alive = true;
     setRankError(null);
-    loadBracketTables(heroIdSet)
+    loadBracketTable(activeRank, heroIdSet)
       .then((tables) => {
         if (!alive) return;
-        if (tables) setBracketTables(tables);
+        if (tables) setBracketTables((m) => new Map(m).set(activeRank, tables));
         else setRankError('unavailable');
       })
       .catch((e) => {
@@ -230,13 +232,13 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
   }, [dataset, hasDraft, synergyAll, heroIdSet]);
 
   useEffect(() => {
-    if (!dataset || !hasDraft || activeRank === ALL_RANKS || synergyByBracket !== undefined) return;
+    if (!dataset || !hasDraft || activeRank === ALL_RANKS || synergyByBracket.has(activeRank)) return;
     let alive = true;
-    loadSynergyByBracket(heroIdSet)
-      .then((t) => alive && setSynergyByBracket(t))
+    loadSynergyBracket(activeRank, heroIdSet)
+      .then((t) => alive && setSynergyByBracket((m) => new Map(m).set(activeRank, t)))
       .catch((e) => {
         console.error(e);
-        if (alive) setSynergyByBracket(null);
+        if (alive) setSynergyByBracket((m) => new Map(m).set(activeRank, null));
       });
     return () => {
       alive = false;
@@ -252,22 +254,26 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
       if (search !== window.location.search) {
         window.history.replaceState(window.history.state, '', `${window.location.pathname}${search}${window.location.hash}`);
       }
-      document.title = draftTitle(
-        enemies.map((id) => { const h = dataset.heroById.get(id); return h ? i18n.heroName(h) : ''; }).filter(Boolean),
-        i18n.t('title.base'),
-        i18n.t('title.draft'),
-      );
     } catch {
       /* a sandboxed frame may forbid history access — sharing just won't update */
     }
   }, [dataset, enemies, allies, bans, me, allyPosSet, position, activeRank, i18n]);
+
+  /** The tab title of the draft page (App sets it while the draft is the page shown). */
+  const title = useMemo(() => (dataset
+    ? draftTitle(
+      enemies.map((id) => { const h = dataset.heroById.get(id); return h ? i18n.heroName(h) : ''; }).filter(Boolean),
+      i18n.t('title.base'),
+      i18n.t('title.draft'),
+    )
+    : null), [dataset, enemies, i18n]);
 
   const heroes = dataset?.heroes ?? [];
   const heroById = dataset?.heroById ?? new Map<number, Hero>();
   const positions = dataset?.positions ?? {};
   // Selected rank: its own tables and baselines. While they load (or if they
   // failed) the all-ranks data is NOT silently shown under a rank label.
-  const rankTables = activeRank === ALL_RANKS ? null : bracketTables?.get(activeRank) ?? null;
+  const rankTables = activeRank === ALL_RANKS ? null : bracketTables.get(activeRank) ?? null;
   const rankLoading = activeRank !== ALL_RANKS && !rankTables && !rankError;
   const useAllRanks = activeRank === ALL_RANKS || (!rankTables && !!rankError);
   const matchups = useAllRanks
@@ -277,8 +283,8 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
 
   // Same-team tables for the active rank. A rank without synergy falls back to
   // all ranks (an optional layer must not hide the counterpick results).
-  const synergyRank = useAllRanks ? undefined : synergyByBracket === undefined ? undefined : synergyByBracket?.get(activeRank) ?? null;
-  const synergyLoading = hasDraft && (synergyAll === undefined || (!useAllRanks && synergyByBracket === undefined));
+  const synergyRank = useAllRanks ? undefined : synergyByBracket.has(activeRank) ? synergyByBracket.get(activeRank) ?? null : undefined;
+  const synergyLoading = hasDraft && (synergyAll === undefined || (!useAllRanks && !synergyByBracket.has(activeRank)));
   const synergy = useAllRanks ? synergyAll ?? null : synergyRank ?? synergyAll ?? null;
   /** Allies are picked but this snapshot has no same-team data. */
   const synergyUnavailable = allies.length > 0 && !synergyLoading && !synergy;
@@ -402,6 +408,7 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
   const taken = useMemo(() => new Set([...enemies, ...allies, ...bans, ...meList]), [enemies, allies, bans, meList]);
 
   return {
+    title,
     heroes,
     heroById,
     loadState,

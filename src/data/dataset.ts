@@ -2,6 +2,7 @@ import { APP_CONFIG } from '../config';
 import { ruNamesFor, searchHeroes as searchHeroesLocal } from './heroes';
 import { computeBaseWinrates } from '../scoring/baseline';
 import { dropSameEffect } from './sameEffect';
+import { staticUrl } from './staticUrl';
 import type {
   Hero,
   HeroPositionEntry,
@@ -84,47 +85,6 @@ export interface BracketTables {
   baseWinrates: Map<number, number>;
 }
 
-let bracketCache: Map<string, BracketTables> | null = null;
-let bracketInflight: Promise<Map<string, BracketTables> | null> | null = null;
-
-/**
- * Lazily load the per-rank tables (only when a rank is chosen). Returns null
- * when the dataset has none (OpenDota fallback) — the UI then hides the rank
- * selector. Baselines are per rank: a hero's usual win rate differs by rank.
- */
-export async function loadBracketTables(heroIds: Set<number>): Promise<Map<string, BracketTables> | null> {
-  if (bracketCache) return bracketCache;
-  if (bracketInflight) return bracketInflight;
-  bracketInflight = (async () => {
-    const raw = await fetchOptionalJson<Record<string, Record<string, MatchupRow[]>>>('matchups-by-bracket.json');
-    if (!raw) return null;
-    const out = new Map<string, BracketTables>();
-    for (const [bracket, tables] of Object.entries(raw)) {
-      const matchups = new Map<number, MatchupRow[]>();
-      for (const [id, rows] of Object.entries(tables)) {
-        const numId = Number(id);
-        if (heroIds.has(numId) && Array.isArray(rows)) matchups.set(numId, rows);
-      }
-      out.set(bracket, { matchups, baseWinrates: computeBaseWinrates(matchups) });
-    }
-    bracketCache = out;
-    return out;
-  })();
-  try {
-    return await bracketInflight;
-  } finally {
-    bracketInflight = null;
-  }
-}
-
-/**
- * Same-team (synergy) tables — `heroId -> teammate rows`, `wins` = wins of the
- * team with both heroes. Optional layer: null when the snapshot has none.
- * `all` is loaded when any draft exists; `byBracket` only when a rank is chosen.
- */
-const synergyCache: { all?: Map<number, MatchupRow[]> | null; byBracket?: Map<string, Map<number, MatchupRow[]>> | null } = {};
-const synergyInflight: { all?: Promise<Map<number, MatchupRow[]> | null>; byBracket?: Promise<Map<string, Map<number, MatchupRow[]>> | null> } = {};
-
 function toTables(raw: Record<string, MatchupRow[]>, heroIds: Set<number>): Map<number, MatchupRow[]> {
   const m = new Map<number, MatchupRow[]>();
   for (const [id, rows] of Object.entries(raw)) {
@@ -134,8 +94,8 @@ function toTables(raw: Record<string, MatchupRow[]>, heroIds: Set<number>): Map<
   return m;
 }
 
-async function fetchOptionalJson<T>(file: string, dir = 'data'): Promise<T | null> {
-  const res = await fetch(`${import.meta.env.BASE_URL}${dir}/${file}`);
+async function fetchOptionalJson<T>(file: string, dir: 'data' | 'builds' = 'data'): Promise<T | null> {
+  const res = await fetch(staticUrl(dir, file));
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Failed to load ${file} (${res.status}).`);
   const type = res.headers.get('content-type') ?? '';
@@ -144,22 +104,78 @@ async function fetchOptionalJson<T>(file: string, dir = 'data'): Promise<T | nul
   return (await res.json()) as T;
 }
 
-export async function loadSynergy(heroIds: Set<number>): Promise<Map<number, MatchupRow[]> | null> {
-  if (synergyCache.all !== undefined) return synergyCache.all;
-  synergyInflight.all ??= fetchOptionalJson<Record<string, MatchupRow[]>>('synergy.json').then((raw) => {
-    synergyCache.all = raw ? toTables(raw, heroIds) : null;
-    return synergyCache.all;
-  }).finally(() => { synergyInflight.all = undefined; });
-  return synergyInflight.all;
+/** A promise cached by key; a failed load is forgotten so the next call retries. */
+function memo<T>(cache: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> {
+  let p = cache.get(key);
+  if (!p) {
+    p = load().catch((e) => {
+      cache.delete(key);
+      throw e;
+    });
+    cache.set(key, p);
+  }
+  return p;
 }
 
-export async function loadSynergyByBracket(heroIds: Set<number>): Promise<Map<string, Map<number, MatchupRow[]>> | null> {
-  if (synergyCache.byBracket !== undefined) return synergyCache.byBracket;
-  synergyInflight.byBracket ??= fetchOptionalJson<Record<string, Record<string, MatchupRow[]>>>('synergy-by-bracket.json').then((raw) => {
-    synergyCache.byBracket = raw ? new Map(Object.entries(raw).map(([b, t]) => [b, toTables(t, heroIds)])) : null;
-    return synergyCache.byBracket;
-  }).finally(() => { synergyInflight.byBracket = undefined; });
-  return synergyInflight.byBracket;
+type ByRank = Record<string, Record<string, MatchupRow[]>>;
+const wholeFiles = new Map<string, Promise<ByRank | null>>();
+const rankFiles = new Map<string, Promise<Record<string, MatchupRow[]> | null>>();
+
+/**
+ * One rank's rows of a by-bracket file. The build splits them into
+ * data/rank/<kind>-<RANK>.json (scripts/static-data.mjs) — a page that needs
+ * one rank downloads a quarter of the data. Without the split (vite dev, an
+ * old deploy) the whole by-bracket file is read once instead.
+ */
+function rankRows(kind: 'matchups' | 'synergy', bracket: string): Promise<Record<string, MatchupRow[]> | null> {
+  return memo(rankFiles, `${kind}:${bracket}`, async () => {
+    const own = await fetchOptionalJson<Record<string, MatchupRow[]>>(`rank/${kind}-${bracket}.json`);
+    if (own) return own;
+    const whole = await memo(wholeFiles, kind, () => fetchOptionalJson<ByRank>(`${kind}-by-bracket.json`));
+    return whole?.[bracket] ?? null;
+  });
+}
+
+const bracketCache = new Map<string, Promise<BracketTables | null>>();
+
+/**
+ * Lazily load one rank's matchup tables (only when that rank is chosen).
+ * Returns null when the dataset has no tables for it (OpenDota fallback) —
+ * the UI then hides the rank selector. Baselines are per rank: a hero's usual
+ * win rate differs by rank.
+ */
+export function loadBracketTable(bracket: string, heroIds: Set<number>): Promise<BracketTables | null> {
+  return memo(bracketCache, bracket, async () => {
+    const raw = await rankRows('matchups', bracket);
+    if (!raw) return null;
+    const matchups = toTables(raw, heroIds);
+    return { matchups, baseWinrates: computeBaseWinrates(matchups) };
+  });
+}
+
+/**
+ * Same-team (synergy) tables — `heroId -> teammate rows`, `wins` = wins of the
+ * team with both heroes. Optional layer: null when the snapshot has none.
+ * All ranks are loaded when any draft exists; one rank only when it is chosen.
+ */
+let synergyAll: Promise<Map<number, MatchupRow[]> | null> | null = null;
+const synergyRanks = new Map<string, Promise<Map<number, MatchupRow[]> | null>>();
+
+export function loadSynergy(heroIds: Set<number>): Promise<Map<number, MatchupRow[]> | null> {
+  synergyAll ??= fetchOptionalJson<Record<string, MatchupRow[]>>('synergy.json')
+    .then((raw) => (raw ? toTables(raw, heroIds) : null))
+    .catch((e) => {
+      synergyAll = null;
+      throw e;
+    });
+  return synergyAll;
+}
+
+export function loadSynergyBracket(bracket: string, heroIds: Set<number>): Promise<Map<number, MatchupRow[]> | null> {
+  return memo(synergyRanks, bracket, async () => {
+    const raw = await rankRows('synergy', bracket);
+    return raw ? toTables(raw, heroIds) : null;
+  });
 }
 
 /** Per-position win rates by rank: `{ ALL | bracket: { heroId: [[games, wins] × 5] } }`. Optional. */
@@ -284,10 +300,10 @@ export async function loadDataset(): Promise<Dataset> {
   if (inflight) return inflight;
   inflight = (async () => {
     const [heroesRes, matchupsRes, positionsRes, metaRes] = await Promise.all([
-      fetch(`${import.meta.env.BASE_URL}data/heroes.json`),
-      fetch(`${import.meta.env.BASE_URL}data/matchups.json`),
-      fetch(`${import.meta.env.BASE_URL}data/positions.json`),
-      fetch(`${import.meta.env.BASE_URL}data/meta.json`),
+      fetch(staticUrl('data', 'heroes.json')),
+      fetch(staticUrl('data', 'matchups.json')),
+      fetch(staticUrl('data', 'positions.json')),
+      fetch(staticUrl('data', 'meta.json')),
     ]);
     if (!heroesRes.ok) throw new Error(`Failed to load hero data (${heroesRes.status}).`);
     if (!matchupsRes.ok) throw new Error(`Failed to load matchup data (${matchupsRes.status}).`);

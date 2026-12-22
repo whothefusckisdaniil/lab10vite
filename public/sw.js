@@ -1,7 +1,10 @@
 /* LASTPICK service worker: works offline during the pick phase.
  *  - pages: network first, the cached app shell when offline (only the app's
  *    own page is stored as the shell, never a static page);
- *  - /data/*.json: network first (refreshed daily), cache when offline;
+ *  - /data/*.json, /builds/*.json: network first, cache when offline. Their
+ *    URLs carry the build's data hash (?v=), which the browser caches for
+ *    good; the offline copy is kept under the bare path, so each refresh
+ *    replaces it instead of piling up;
  *  - hashed assets, portraits, medals, icons, fonts: cache first.
  * Bump VERSION to drop old caches. */
 const VERSION = 'lastpick-v2';
@@ -54,7 +57,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.origin === self.location.origin) {
-    if (url.pathname.startsWith('/data/') || url.pathname.startsWith('/builds/')) event.respondWith(networkFirst(req));
+    if (url.pathname.startsWith('/data/') || url.pathname.startsWith('/builds/')) event.respondWith(networkFirst(req, url.pathname));
     else if (/^\/(assets|heroes|ranks|icons|brand)\//.test(url.pathname) || url.pathname === '/favicon.svg') event.respondWith(cacheFirst(req));
     return;
   }
