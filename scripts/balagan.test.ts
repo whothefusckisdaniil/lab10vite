@@ -303,6 +303,9 @@ describe('run statistics', () => {
     expect(buildOf([OO, MOC, OO, MOC, OO, GU, OO], [OO, MOC, GU], { early: [GU] }).build).toBe(OO);
     expect(buildOf(ups, [OO, MOC, GU], { first: MOC, early: [GU] })).toEqual({ build: MOC, order: [MOC, OO] });
     expect(earlyAbilities(LC, data)).toEqual([GU]);
+    // a point in an ability with no souvenir counts too: here the ultimate comes at level 6, not before
+    const OT = 'legion_commander_outfight_them';
+    expect(buildOf([OO, OT, OO, OT, OO, GU, OO], [OO, MOC, GU], { early: [GU], all: [OO, MOC, GU, OT] }).build).toBe(OO);
   });
 
   it('counts a run by its first souvenir\'s ability and marks the days of the current rule', () => {

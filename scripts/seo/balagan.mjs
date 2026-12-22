@@ -146,9 +146,11 @@ export function makeBalagan({ data: raw, ru, heroes, ruNames, stats = null, icon
   // builds, items and leveling only from the days after the mode last changed (the day itself mixes both)
   const since = totals?.shift ? totals.shift.day : '';
   const after = Object.entries(stats?.days ?? {}).filter(([d]) => d > since).map(([, v]) => v);
-  // once there are days whose builds were called by the current rule (an ultimate's runs counted), only those
+  // once there are days whose builds were called by the current rule (an ultimate's runs counted), only those;
+  // until then the days of the first rule (no `v`), not those of a rule since dropped
   const current = after.filter((v) => (v.v ?? 1) >= BUILD_RULE);
-  const useDays = current.length ? current : after;
+  const first = after.filter((v) => !v.v);
+  const useDays = current.length ? current : first.length ? first : after;
   const summed = stats ? sumDays(useDays) : {};
   const itemInfo = (k) => data.items[k] ?? data.antiques[k] ?? stats?.items?.[k] ?? null;
   // a souvenir of the hero that names the ability, the one it was filed under first (a souvenir may name two)

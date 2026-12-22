@@ -113,11 +113,13 @@ export function idMaps(idsText, odAbilities, odItems) {
 }
 
 /**
- * How a day's builds were called: 2 = by the first souvenir when the replay gave it, else an ultimate learned
+ * How a day's builds were called: 3 = by the first souvenir when the replay gave it, else an ultimate learned
  * before level 6 (its souvenir allows that), else the first ability to get its 4th point. Days before it (no `v`)
- * called every run by the 4th point, so an ultimate (3 levels) never had a run.
+ * called every run by the 4th point, so an ultimate (3 levels) never had a run; 2 counted the first upgrades among the
+ * abilities with a souvenir only, so a hero leveling one without (Snapfire's Scatterblast) reached level 6 in them and
+ * nearly every run was the ultimate's.
  */
-export const BUILD_RULE = 2;
+export const BUILD_RULE = 3;
 export const newDay = () => ({ runs: 0, heroes: {}, v: BUILD_RULE });
 
 /** The hero's abilities whose souvenir lets them be learned at level 1 (ultimates): learned that early, the souvenir was taken. */
@@ -125,15 +127,16 @@ export function earlyAbilities(hero, data) {
   return Object.entries(hero.byAbility).filter(([, ss]) => ss.some((k) => (data.souvenirs[k]?.en ?? []).some((b) => /can be learned at level 1/i.test(b.t)))).map(([a]) => a);
 }
 
-/** Upgrades before level 6: an early-learned ultimate among them calls the build. */
+/** Upgrades before level 6 (of all the hero's abilities): an early-learned ultimate among them calls the build. */
 const EARLY_UPGRADES = 5;
 
 /**
  * The build of a run and the order its abilities got their MAX_POINTS-th point. The build is the ability of the first
- * souvenir when it is known; else an `early` ability learned in the first EARLY_UPGRADES points; else the first ability
- * to get its MAX_POINTS-th point.
+ * souvenir when it is known; else an `early` ability learned in the first EARLY_UPGRADES points (`all`: the hero's
+ * abilities, those without a souvenir too; the upgrades as given without it); else the first ability to get its
+ * MAX_POINTS-th point.
  */
-export function buildOf(upgrades, abilities, { first = null, early = [] } = {}) {
+export function buildOf(upgrades, abilities, { first = null, early = [], all = null } = {}) {
   const n = {};
   const done = [];
   const own = upgrades.filter((a) => abilities.includes(a));
@@ -141,7 +144,7 @@ export function buildOf(upgrades, abilities, { first = null, early = [] } = {}) 
     n[a] = (n[a] ?? 0) + 1;
     if (n[a] === MAX_POINTS) done.push(a);
   }
-  const soon = own.slice(0, EARLY_UPGRADES).find((a) => early.includes(a));
+  const soon = (all ? upgrades.filter((a) => all.includes(a)) : upgrades).slice(0, EARLY_UPGRADES).find((a) => early.includes(a));
   const build = (first && abilities.includes(first) ? first : null) ?? soon ?? done[0] ?? null;
   return { build, order: build && !done.includes(build) ? [build, ...done] : build ? [build, ...done.filter((a) => a !== build)] : done };
 }
@@ -171,7 +174,7 @@ export function addPlayer(day, p, hero, maps, souvenirs = null, points = null) {
   const ups = (p.ability_upgrades_arr ?? []).map((id) => maps.ab.get(id)).filter(Boolean);
   const abilities = Object.keys(hero.byAbility);
   const first = souvenirs?.length ? abilities.find((a) => hero.byAbility[a].includes(souvenirs[0])) ?? null : null;
-  const { build, order } = buildOf(ups, abilities, { first, early: hero.early ?? [] });
+  const { build, order } = buildOf(ups, abilities, { first, early: hero.early ?? [], all: hero.abilities });
   const items = new Set(['item_0', 'item_1', 'item_2', 'item_3', 'item_4', 'item_5', 'backpack_0', 'backpack_1', 'backpack_2'].map((s) => maps.it.get(p[s])).filter(Boolean));
   // the hero's items over every run, its build known or not (Invoker levels his orbs: no ability gets a 4th point)
   for (const it of items) bump((H.items ??= {}), it, win);
