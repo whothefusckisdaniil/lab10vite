@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain .mjs script
-import { duration, message, tail } from './notify-telegram.mjs';
+import { duration, message, netFetch, tail } from './notify-telegram.mjs';
 
 const run = (conclusion: string) => ({
   name: 'Update Dota dataset', conclusion, status: 'completed', event: 'schedule', run_attempt: 1,
@@ -54,5 +54,19 @@ describe('Telegram message for a finished run', () => {
   it('durations read like a person would say them', () => {
     expect(duration('2026-12-22T03:00:00Z', '2026-12-22T03:00:09Z')).toBe('9s');
     expect(duration('2026-12-22T03:00:00Z', '2026-12-22T04:03:00Z')).toBe('1h 3m');
+  });
+});
+
+describe('network requests of the notifier', () => {
+  it('tries again after a network blink', async () => {
+    let n = 0;
+    const r = await netFetch('Telegram', 'u', {}, { pause: 0, fetchImpl: async () => { if (n++ < 2) throw new TypeError('fetch failed'); return new Response('ok'); } });
+    expect(await r.text()).toBe('ok');
+    expect(n).toBe(3);
+  });
+  it('says which request failed and why', async () => {
+    const err = Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } });
+    await expect(netFetch('Telegram sendMessage', 'u', {}, { pause: 0, fetchImpl: async () => { throw err; } }))
+      .rejects.toThrow('Telegram sendMessage: no answer after 3 tries (fetch failed, ECONNRESET)');
   });
 });

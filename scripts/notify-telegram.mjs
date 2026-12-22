@@ -83,8 +83,28 @@ export function message(run, jobs, logs = {}) {
 
 /* ------------------------------------------------------------------ */
 
+/**
+ * fetch, tried 3 times on a network error (a runner's connection blinks now
+ * and then). The error says which request (`what`) and why ("fetch failed"
+ * alone says neither): the cause's code, never the address (the bot's token
+ * is in Telegram's).
+ */
+export async function netFetch(what, url, init, { tries = 3, pause = 3_000, fetchImpl = fetch } = {}) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try {
+      return await fetchImpl(url, { ...init, signal: AbortSignal.timeout(30_000) });
+    } catch (e) {
+      last = e;
+      if (i + 1 < tries) await new Promise((r) => setTimeout(r, pause));
+    }
+  }
+  const cause = last?.cause?.code ?? last?.cause?.name ?? last?.name ?? '';
+  throw new Error(`${what}: no answer after ${tries} tries (${[last?.message, cause].filter(Boolean).join(', ')})`);
+}
+
 async function gh(url, token) {
-  const r = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(30_000) });
+  const r = await netFetch(`GitHub ${new URL(url).pathname.replace(/^\/repos\/[^/]+\/[^/]+/, '')}`, url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' } });
   if (!r.ok) throw new Error(`GitHub ${r.status} ${url}`);
   return r;
 }
@@ -126,11 +146,10 @@ async function main() {
   const logs = await stepLogs(api, runId, token, jobs);
   const { text, silent } = message(run, jobs, logs);
   const send = async (body) => {
-    const r = await fetch(`https://api.telegram.org/bot${bot.trim()}/sendMessage`, {
+    const r = await netFetch('Telegram sendMessage', `https://api.telegram.org/bot${bot.trim()}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: chat.trim(), disable_web_page_preview: true, disable_notification: silent, ...body }),
-      signal: AbortSignal.timeout(30_000),
     });
     // the answer's text only (Telegram's description), never the bot's address
     return { ok: r.ok, status: r.status, why: r.ok ? '' : String((await r.json().catch(() => ({}))).description ?? '') };
@@ -147,5 +166,10 @@ export const plain = (html) => html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<'
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   // as an annotation: the reason shows on the run's page without opening its log
-  main().catch((e) => { console.log(`::error::${String(e.message).replace(/\r?\n/g, ' ')}`); process.exit(1); });
+  const secret = (process.env.TELEGRAM_BOT_TOKEN ?? '').trim();
+  main().catch((e) => {
+    const why = String(e.message).replace(/\r?\n/g, ' ');
+    console.log(`::error::${secret ? why.split(secret).join('***') : why}`);
+    process.exit(1);
+  });
 }
