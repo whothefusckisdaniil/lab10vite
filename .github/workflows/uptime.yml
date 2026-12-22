@@ -2,8 +2,9 @@ name: Uptime
 
 # Every 3 hours (GitHub may start it late): the site answers, the server has its
 # session secret and storage, the address is right, the old address redirects.
-# A failure fails the run — GitHub e-mails the repository owner. For minute-level
-# alerts use an external monitor too (README → Monitoring).
+# And the data is fresh (a stuck refresh leaves the site on old numbers).
+# A failure fails the run: GitHub e-mails the owner and Telegram rings
+# (notify.yml). For minute-level alerts use an external monitor too (README → Monitoring).
 on:
   schedule:
     - cron: '41 */3 * * *'
@@ -31,4 +32,24 @@ jobs:
           echo "$health" | grep -q '"siteUrl":"https://lastpick.pro"' || fail "site URL is not https://lastpick.pro"
           loc=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code} %{redirect_url}' 'https://lastpick-pro.vercel.app/?match=1')
           [ "$loc" = "301 https://lastpick.pro/?match=1" ] || fail "old address redirect: $loc"
-          echo "all good"
+          echo "site and API: good"
+
+      - name: Data is fresh
+        # the site keeps working on old data, so a stuck refresh would go unseen:
+        # the dataset is refreshed 4 times a day, the Midway statistics twice,
+        # the hero builds weekly
+        run: |
+          set -eu
+          fail() { echo "::error::$1"; exit 1; }
+          now=$(date -u +%s)
+          age() { echo $(( (now - $(date -u -d "$1" +%s)) / 3600 )); }
+          data=$(curl -sS --max-time 30 "https://lastpick.pro/data/meta.json?v=$now" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).generatedAt))') || fail "meta.json did not answer"
+          builds=$(curl -sS --max-time 30 "https://lastpick.pro/builds/index.json?v=$now" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).generatedAt))') || fail "builds/index.json did not answer"
+          balagan=$(curl -sS --max-time 30 -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" "https://api.github.com/repos/${{ github.repository }}/commits?path=scripts/balagan/stats.json&per_page=1" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0].commit.committer.date))') || fail "could not read the Midway statistics' last commit"
+          echo "dataset: $data ($(age "$data") h old)"
+          echo "hero builds: $builds ($(age "$builds") h old)"
+          echo "Midway statistics: $balagan ($(age "$balagan") h old)"
+          [ "$(age "$data")" -le 48 ] || fail "the dataset is $(age "$data") h old (over 48 h): check 'Update Dota dataset'"
+          [ "$(age "$balagan")" -le 36 ] || fail "the Midway statistics are $(age "$balagan") h old (over 36 h): check 'Update Midway of Madness guide'"
+          [ "$(age "$builds")" -le 216 ] || fail "the hero builds are $(age "$builds") h old (over 9 days): check 'Update hero builds'"
+          echo "all fresh"

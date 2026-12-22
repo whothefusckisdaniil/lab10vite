@@ -1,0 +1,41 @@
+name: Telegram notifications
+
+# After every run of the other workflows: a Telegram message with how it went
+# (scripts/notify-telegram.mjs). A run that went through comes silently, a
+# failure rings. Needs the repository secrets TELEGRAM_BOT_TOKEN and
+# TELEGRAM_CHAT_ID (Settings → Secrets and variables → Actions); without them
+# the message is just not sent.
+on:
+  workflow_run:
+    workflows:
+      - CI
+      - Update Dota dataset
+      - Update hero builds
+      - Update Midway of Madness guide
+      - Uptime
+      - Backup settings
+      - IndexNow
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # only the notifier itself, from main: nothing of the run that triggered it is executed
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+          sparse-checkout: scripts/notify-telegram.mjs
+          sparse-checkout-cone-mode: false
+      - name: Send
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: node scripts/notify-telegram.mjs
