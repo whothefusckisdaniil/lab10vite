@@ -17,6 +17,7 @@ import { HeroPortrait } from '../HeroPortrait';
 import { DiamondLoader } from '../Brand';
 import type { RecapCard, RecapCardRow } from '../../share/matchCards';
 import { scrollOnce } from './focusScroll';
+import { perspectiveOf, type Persp } from './side';
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react';
 const itemImg = (key: string) => `${CDN}/items/${key}.png`;
@@ -76,10 +77,27 @@ export interface Slide { id: string; title: string; node: ReactNode; card: () =>
 /* ---------- small helpers ---------- */
 
 export const kGold = (v: number, lang: string) => `${(Math.abs(v) / 1000).toFixed(1).replace('.', lang === 'ru' ? ',' : '.')}k`;
-const teamName = (c: RecapCtx, radiant: boolean) => c.i18n.t(radiant ? 'match.radiant' : 'match.dire');
+/** Whose eyes: with a chosen player "your team" is green, first and up on charts; else Radiant. */
+const perspCache = new WeakMap<RecapCtx, Persp>();
+const side = (c: RecapCtx): Persp => {
+  let p = perspCache.get(c);
+  if (!p) { p = perspectiveOf(c.i18n, c.m, c.me); perspCache.set(c, p); }
+  return p;
+};
+const teamName = (c: RecapCtx, radiant: boolean) => side(c).label(radiant);
+const toneOf = (c: RecapCtx, radiant: boolean) => side(c).tone(radiant);
+const textTone = (c: RecapCtx, radiant: boolean) => (side(c).ours(radiant) ? 'text-pos' : 'text-neg');
+const bgTone = (c: RecapCtx, radiant: boolean) => (side(c).ours(radiant) ? 'bg-pos' : 'bg-neg');
+const borderTone = (c: RecapCtx, radiant: boolean) => (side(c).ours(radiant) ? 'border-pos' : 'border-neg');
+const fillTone = (c: RecapCtx, radiant: boolean) => (side(c).ours(radiant) ? 'var(--color-pos)' : 'var(--color-neg)');
 const heroName = (c: RecapCtx, p: MatchPlayer) => { const h = c.heroOf(p); return h ? c.i18n.heroName(h) : `#${p.heroId}`; };
 const teamHeroes = (c: RecapCtx, radiant: boolean) => c.m.players.filter((p) => p.radiant === radiant).flatMap((p) => { const h = c.heroOf(p); return h ? [h] : []; });
 const meHeroId = (c: RecapCtx) => (c.me != null ? c.m.players[c.me]?.heroId ?? null : null);
+/** A card's two team rows: the good side on top. */
+const cardTeams = (c: RecapCtx) => {
+  const [a, b] = side(c).order;
+  return { top: teamHeroes(c, a), bottom: teamHeroes(c, b), topLabel: teamName(c, a), bottomLabel: teamName(c, b), topWin: c.m.radiantWin === a, highlight: meHeroId(c) };
+};
 
 function Portrait({ c, p, size = 40, ring }: { c: RecapCtx; p: MatchPlayer; size?: number; ring?: boolean }) {
   const h = c.heroOf(p);
@@ -105,13 +123,13 @@ function Note({ children }: { children: ReactNode }) {
 /* ---------- 1. cover ---------- */
 
 export function coverHeadline(c: RecapCtx): string {
-  const { t, lang } = c.i18n;
+  const { lang } = c.i18n;
   const v = c.verdict;
-  const vars = { team: teamName(c, v.radiantWin), min: v.minute, gold: v.kind === 'comeback' ? `−${kGold(v.deficit ?? 0, lang)}` : kGold(v.maxLead ?? 0, lang) };
+  const vars = { min: v.minute, gold: v.kind === 'comeback' ? `−${kGold(v.deficit ?? 0, lang)}` : kGold(v.maxLead ?? 0, lang) };
   const key: StringKey = v.kind === 'comeback' ? (v.deficit == null ? 'cover.comebackScore' : 'cover.comeback')
     : v.kind === 'stomp' ? (v.maxLead == null ? 'cover.stompScore' : 'cover.stomp')
       : v.kind === 'close' ? 'cover.close' : 'cover.steady';
-  return t(key, vars);
+  return side(c).say(key, v.radiantWin, vars);
 }
 
 function meLine(c: RecapCtx): string | null {
@@ -133,13 +151,13 @@ function TeamLine({ c, radiant }: { c: RecapCtx; radiant: boolean }) {
   const ps = c.m.players.filter((p) => p.radiant === radiant);
   return (
     <div>
-      <div className={`label mb-1.5 ${win ? (radiant ? 'text-pos' : 'text-neg') : ''}`}>
+      <div className={`label mb-1.5 ${win ? textTone(c, radiant) : ''}`}>
         {teamName(c, radiant)}{win ? ` · ${c.i18n.t('match.win')}` : ''}
       </div>
       <ul className="grid grid-cols-5 gap-1.5 sm:gap-2">
         {ps.map((p) => (
           <li key={p.slot} className="min-w-0">
-            <span className={`block aspect-square overflow-hidden rounded-lg border-b-4 ${radiant ? 'border-pos' : 'border-neg'} ${c.me === p.slot ? 'ring-2 ring-accent' : ''}`}>
+            <span className={`block aspect-square overflow-hidden rounded-lg border-b-4 ${borderTone(c, radiant)} ${c.me === p.slot ? 'ring-2 ring-accent' : ''}`}>
               {c.heroOf(p) && <HeroPortrait hero={c.heroOf(p)!} fill />}
             </span>
             <span className="mt-1 block truncate text-center text-[11px] leading-[14px] text-muted">{heroName(c, p)}</span>
@@ -155,6 +173,9 @@ export function coverSlide(c: RecapCtx): Slide {
   const { t } = c.i18n;
   const me = meLine(c);
   const head = coverHeadline(c);
+  const [first, second] = side(c).order;
+  const [s1, s2] = side(c).pair(c.m.radiantScore, c.m.direScore);
+  const firstWon = c.m.radiantWin === first;
   return {
     id: 'cover',
     title: t('slide.cover'),
@@ -165,7 +186,7 @@ export function coverSlide(c: RecapCtx): Slide {
         {me && <p className="mt-1 text-[14px] leading-5 text-muted">{head}</p>}
         <div className="mt-4 flex items-start justify-center gap-5 font-display font-bold">
           <span className="text-center">
-            <span className={`tnum block text-[40px] leading-none ${c.m.radiantWin ? 'text-pos' : 'text-muted'}`}>{c.m.radiantScore}</span>
+            <span className={`tnum block text-[40px] leading-none ${firstWon ? 'text-pos' : 'text-muted'}`}>{s1}</span>
             <span className="mt-1 block font-sans text-[11px] font-medium text-muted">{t('cover.kills')}</span>
           </span>
           <span className="pt-3 text-center">
@@ -173,15 +194,15 @@ export function coverSlide(c: RecapCtx): Slide {
             <span className="mt-1 block font-sans text-[11px] font-medium text-muted">{t('cover.duration')}</span>
           </span>
           <span className="text-center">
-            <span className={`tnum block text-[40px] leading-none ${!c.m.radiantWin ? 'text-neg' : 'text-muted'}`}>{c.m.direScore}</span>
+            <span className={`tnum block text-[40px] leading-none ${!firstWon ? 'text-neg' : 'text-muted'}`}>{s2}</span>
             <span className="mt-1 block font-sans text-[11px] font-medium text-muted">{t('cover.kills')}</span>
           </span>
         </div>
         <p className="mt-3 text-center text-[11px] text-muted">{t('cover.kda')}</p>
         {c.turbo && <p className="notice mt-4 !text-[12px] !leading-4">{t('turbo.matchNote')}</p>}
         <div className="mt-5 grid gap-5">
-          <TeamLine c={c} radiant />
-          <TeamLine c={c} radiant={false} />
+          <TeamLine c={c} radiant={first} />
+          <TeamLine c={c} radiant={second} />
         </div>
       </div>
     ),
@@ -189,8 +210,8 @@ export function coverSlide(c: RecapCtx): Slide {
       kicker: metaLine(c),
       title: me ?? head,
       subtitle: me ? head : undefined,
-      teams: { top: teamHeroes(c, true), bottom: teamHeroes(c, false), topLabel: teamName(c, true), bottomLabel: teamName(c, false), topWin: c.m.radiantWin, highlight: meHeroId(c) },
-      score: { left: c.m.radiantScore, right: c.m.direScore, mid: t('match.min', { n: c.verdict.minute }), leftWin: c.m.radiantWin },
+      teams: cardTeams(c),
+      score: { left: s1, right: s2, mid: t('match.min', { n: c.verdict.minute }), leftWin: firstWon },
       ...c.card,
     }),
   };
@@ -201,10 +222,11 @@ export function coverSlide(c: RecapCtx): Slide {
 function draftSentence(c: RecapCtx, w: WinChance): string {
   const { t } = c.i18n;
   const r = Math.round(w.chance * 100);
-  if (Math.abs(r - 50) <= 2) return t('draft.even', { a: r, b: 100 - r });
+  if (Math.abs(r - 50) <= 2) { const [a, b] = side(c).pair(r, 100 - r); return t('draft.even', { a, b }); }
   const favRadiant = r > 50;
-  const head = t('draft.fav', { team: teamName(c, favRadiant), a: Math.max(r, 100 - r), b: Math.min(r, 100 - r) });
-  return `${head} — ${favRadiant === c.m.radiantWin ? t('draft.held') : t('draft.upset', { team: teamName(c, c.m.radiantWin) })}`;
+  const P = side(c);
+  const head = P.say('draft.fav', favRadiant, { a: Math.max(r, 100 - r), b: Math.min(r, 100 - r) });
+  return `${head} — ${favRadiant === c.m.radiantWin ? P.say('draft.held', favRadiant) : P.say('draft.upset', c.m.radiantWin)}`;
 }
 
 const toPts = (delta: number) => delta * 0.0345 * 25;
@@ -227,6 +249,8 @@ function DraftBody({ c }: { c: RecapCtx }) {
   if (c.draft.status !== 'ready') return <p className="notice mt-4">{t('draft.unavailable')}</p>;
   const d = c.draft.value;
   const r = Math.round(d.win.chance * 100);
+  const first = side(c).order[0];
+  const r1 = first ? r : 100 - r;
   const rankName = d.bracket ? t(`rank.${d.bracket}` as StringKey) : t('rank.all');
   const picks = c.m.picksBans;
   const hero = (id: number) => c.m.players.find((p) => p.heroId === id);
@@ -234,27 +258,27 @@ function DraftBody({ c }: { c: RecapCtx }) {
     <>
       <Headline>{draftSentence(c, d.win)}</Headline>
       <div className="mt-4 flex items-end justify-between">
-        <div><div className="text-[11px] text-pos">{teamName(c, true)}</div><div className="tnum font-display text-[30px] font-bold leading-9 text-pos">{r}%</div></div>
-        <div className="text-right"><div className="text-[11px] text-neg">{teamName(c, false)}</div><div className="tnum font-display text-[30px] font-bold leading-9 text-neg">{100 - r}%</div></div>
+        <div><div className="text-[11px] text-pos">{teamName(c, first)}</div><div className="tnum font-display text-[30px] font-bold leading-9 text-pos">{r1}%</div></div>
+        <div className="text-right"><div className="text-[11px] text-neg">{teamName(c, !first)}</div><div className="tnum font-display text-[30px] font-bold leading-9 text-neg">{100 - r1}%</div></div>
       </div>
-      <div className="mt-1 flex h-2 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`${r}% — ${100 - r}%`}>
-        <i className="block h-full bg-pos" style={{ width: `${r}%` }} />
+      <div className="mt-1 flex h-2 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`${r1}% — ${100 - r1}%`}>
+        <i className="block h-full bg-pos" style={{ width: `${r1}%` }} />
         <i className="block h-full flex-1 bg-neg" />
       </div>
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
-        {[true, false].map((radiant) => {
+        {side(c).order.map((radiant) => {
           const rows = edgeRows(c, d.win, radiant);
           if (!rows.length) return null;
           return (
             <div key={String(radiant)}>
-              <h4 className="label mb-2">{t('draft.edges', { team: teamName(c, radiant) })}</h4>
+              <h4 className="label mb-2">{side(c).say('draft.edges', radiant)}</h4>
               <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                 {rows.map((x) => (
                   <li key={`${x.a.slot}-${x.b.slot}`} className="panel-2 flex items-center gap-2 px-2 py-1.5">
                     <Portrait c={c} p={x.a} size={28} />
                     <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{heroName(c, x.a)} <span className="text-muted">vs</span> {heroName(c, x.b)}</span>
                     <Portrait c={c} p={x.b} size={28} />
-                    <span className={`tnum w-12 flex-none text-right text-[13px] font-semibold ${radiant ? 'text-pos' : 'text-neg'}`}>+{x.pts.toFixed(1)}%</span>
+                    <span className={`tnum w-12 flex-none text-right text-[13px] font-semibold ${textTone(c, radiant)}`}>+{x.pts.toFixed(1)}%</span>
                   </li>
                 ))}
               </ul>
@@ -273,7 +297,7 @@ function DraftBody({ c }: { c: RecapCtx }) {
               const name = hh ? i18n.heroName(hh) : `#${x.heroId}`;
               return (
                 <li key={`${x.order}-${x.heroId}`} title={`${x.order + 1}. ${name}${x.pick ? '' : ` (${t('draft.bans').toLowerCase()})`}`}
-                  className={`relative h-8 w-8 overflow-hidden rounded-md border-b-2 ${x.radiant ? 'border-pos' : 'border-neg'} ${x.pick ? '' : 'opacity-35 grayscale'}`}>
+                  className={`relative h-8 w-8 overflow-hidden rounded-md border-b-2 ${borderTone(c, x.radiant)} ${x.pick ? '' : 'opacity-35 grayscale'}`}>
                   {p && c.heroOf(p) ? <HeroPortrait hero={c.heroOf(p)!} fill /> : <BanPortrait c={c} id={x.heroId} />}
                 </li>
               );
@@ -311,14 +335,14 @@ export function draftSlide(c: RecapCtx): Slide {
     node: <div><Kicker>{t('slide.draft')}</Kicker><DraftBody c={c} /></div>,
     card: () => {
       const d = c.draft.status === 'ready' ? c.draft.value : null;
-      const rows: RecapCardRow[] = d ? [true, false].flatMap((radiant) => edgeRows(c, d.win, radiant).slice(0, 2).map((x) => ({
-        hero: c.heroOf(x.a), title: `${heroName(c, x.a)} vs ${heroName(c, x.b)}`, value: `+${x.pts.toFixed(1)}%`, tone: (radiant ? 'pos' : 'neg') as 'pos' | 'neg',
+      const rows: RecapCardRow[] = d ? side(c).order.flatMap((radiant) => edgeRows(c, d.win, radiant).slice(0, 2).map((x) => ({
+        hero: c.heroOf(x.a), title: `${heroName(c, x.a)} vs ${heroName(c, x.b)}`, value: `+${x.pts.toFixed(1)}%`, tone: toneOf(c, radiant),
       }))) : [];
       return {
         kicker: t('slide.draft'),
         title: d ? draftSentence(c, d.win) : t('slide.draft'),
-        subtitle: d ? `${teamName(c, true)} ${Math.round(d.win.chance * 100)}% — ${100 - Math.round(d.win.chance * 100)}% ${teamName(c, false)}` : undefined,
-        teams: { top: teamHeroes(c, true), bottom: teamHeroes(c, false), topLabel: teamName(c, true), bottomLabel: teamName(c, false), topWin: c.m.radiantWin, highlight: meHeroId(c) },
+        subtitle: d ? (() => { const [a, b] = side(c).order; const [pa, pb] = side(c).pair(Math.round(d.win.chance * 100), 100 - Math.round(d.win.chance * 100)); return `${teamName(c, a)} ${pa}% — ${pb}% ${teamName(c, b)}`; })() : undefined,
+        teams: cardTeams(c),
         rows,
         ...c.card,
       };
@@ -351,8 +375,11 @@ function useFocusScroll<T extends HTMLElement>(focused: boolean, n: number | nul
   return ref;
 }
 
+/** `values`: the lead of the good side (yours, else Radiant's) — up = ahead. */
 function GoldChart({ c, values }: { c: RecapCtx; values: number[] }) {
   const { t, lang } = c.i18n;
+  const P = side(c);
+  const [first, second] = P.order;
   const [hover, setHover] = useState<number | null>(null);
   const W = 640, H = 220, PADL = 44, PADB = 22;
   const iw = W - PADL - 8, ih = H - PADB - 8;
@@ -388,11 +415,11 @@ function GoldChart({ c, values }: { c: RecapCtx; values: number[] }) {
         <path d={area} fill="var(--color-neg)" fillOpacity="0.22" clipPath="url(#gc-bot)" />
         <path d={line} fill="none" stroke="var(--color-ink)" strokeWidth="2" strokeLinejoin="round" />
         {objs.map((o, k) => c.focusTime != null && Math.abs(o.time - c.focusTime) <= 1 && (
-          <circle key={`f${k}`} cx={x(o.time / 60)} cy={o.radiant ? 14 : H - PADB - 6} r={10} fill="none" stroke="var(--color-accent)" strokeWidth="2" className="chart-pulse" />
+          <circle key={`f${k}`} cx={x(o.time / 60)} cy={P.ours(o.radiant) ? 14 : H - PADB - 6} r={10} fill="none" stroke="var(--color-accent)" strokeWidth="2" className="chart-pulse" />
         ))}
         {objs.map((o, k) => (
-          <circle key={k} cx={x(o.time / 60)} cy={o.radiant ? 14 : H - PADB - 6} r={o.kind === 'roshan' ? 5 : o.kind === 'tower' ? 3 : 4}
-            fill={o.kind === 'roshan' ? 'var(--color-accent)' : o.radiant ? 'var(--color-pos)' : 'var(--color-neg)'} stroke="var(--color-surface)" strokeWidth="2">
+          <circle key={k} cx={x(o.time / 60)} cy={P.ours(o.radiant) ? 14 : H - PADB - 6} r={o.kind === 'roshan' ? 5 : o.kind === 'tower' ? 3 : 4}
+            fill={o.kind === 'roshan' ? 'var(--color-accent)' : fillTone(c, o.radiant)} stroke="var(--color-surface)" strokeWidth="2">
             <title>{`${Math.floor(o.time / 60)}:${String(o.time % 60).padStart(2, '0')} ${teamName(c, o.radiant)} · ${OBJ_LABEL[o.kind] ? t(OBJ_LABEL[o.kind]!) : o.kind}`}</title>
           </circle>
         ))}
@@ -417,12 +444,12 @@ function GoldChart({ c, values }: { c: RecapCtx; values: number[] }) {
       {hover != null && hv != null && (
         <div className="pointer-events-none absolute top-0 rounded-md border border-line bg-bg px-2 py-1 text-[12px] text-ink shadow-lg"
           style={{ left: `${(x(hover) / W) * 100}%`, transform: `translateX(${hover > values.length / 2 ? '-105%' : '5%'})` }}>
-          {t('flow.at', { min: hover, team: teamName(c, hv >= 0), gold: kGold(hv, lang) })}
+          {P.say('flow.at', hv >= 0 ? first : second, { min: hover, gold: kGold(hv, lang) })}
         </div>
       )}
       <div className="mt-1 flex justify-between text-[11px]">
-        <span className="text-pos">▲ {t('flow.ahead', { team: teamName(c, true) })}</span>
-        <span className="text-neg">▼ {t('flow.ahead', { team: teamName(c, false) })}</span>
+        <span className="text-pos">▲ {P.say('flow.ahead', first)}</span>
+        <span className="text-neg">▼ {P.say('flow.ahead', second)}</span>
       </div>
       <table className="sr-only">
         <caption>{t('flow.tableTitle')}</caption>
@@ -437,7 +464,7 @@ function SwingRow({ c, s }: { c: RecapCtx; s: Swing }) {
   const ref = useFocusScroll<HTMLLIElement>(focused, c.focusN);
   return (
     <li ref={ref} className={`panel-2 flex items-start gap-2 px-3 py-2 text-[13px] leading-[18px] text-ink ${focused ? 'moment-focus' : ''}`}>
-      <span className={`mt-1 h-2 w-2 flex-none rounded-full ${s.delta > 0 ? 'bg-pos' : 'bg-neg'}`} aria-hidden="true" />
+      <span className={`mt-1 h-2 w-2 flex-none rounded-full ${bgTone(c, s.delta > 0)}`} aria-hidden="true" />
       {swingText(c, s)}
     </li>
   );
@@ -446,7 +473,9 @@ function SwingRow({ c, s }: { c: RecapCtx; s: Swing }) {
 function FlowBody({ c }: { c: RecapCtx }) {
   const { t } = c.i18n;
   const [kind, setKind] = useState<'gold' | 'xp'>('gold');
-  const values = kind === 'gold' ? c.m.goldAdv : c.m.xpAdv;
+  const raw = kind === 'gold' ? c.m.goldAdv : c.m.xpAdv;
+  const sign = side(c).sign;
+  const values = useMemo(() => (raw && sign < 0 ? raw.map((v) => -v) : raw), [raw, sign]);
   const inSwing = c.focusTime != null && c.swings.some((s) => c.focusTime! >= s.from * 60 && c.focusTime! <= s.to * 60);
   const chartRef = useFocusScroll<HTMLDivElement>(c.focusTime != null && !inSwing, c.focusN);
   if (!c.m.goldAdv) return <p className="notice mt-4">{t('flow.unparsed')}</p>;
@@ -469,6 +498,13 @@ function FlowBody({ c }: { c: RecapCtx }) {
   );
 }
 
+/** The gold graph on a card: the good side's lead, up = ahead. */
+function goldCardChart(c: RecapCtx) {
+  if (!c.m.goldAdv) return undefined;
+  const P = side(c);
+  return { values: c.m.goldAdv.map((v) => v * P.sign), topLabel: P.say('flow.ahead', P.order[0]), bottomLabel: P.say('flow.ahead', P.order[1]) };
+}
+
 export function flowSlide(c: RecapCtx): Slide {
   const { t } = c.i18n;
   return {
@@ -479,8 +515,8 @@ export function flowSlide(c: RecapCtx): Slide {
       kicker: t('slide.flow'),
       title: coverHeadline(c),
       subtitle: c.swings[0] ? swingText(c, [...c.swings].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0]) : undefined,
-      chart: c.m.goldAdv ? { values: c.m.goldAdv, topLabel: t('flow.ahead', { team: teamName(c, true) }), bottomLabel: t('flow.ahead', { team: teamName(c, false) }) } : undefined,
-      rows: c.swings.map((s) => ({ title: swingText(c, s).split(' — ')[1] ?? '', sub: `${s.from}:00–${s.to}:00`, value: `${s.delta > 0 ? '▲' : '▼'} ${kGold(s.delta, c.i18n.lang)}`, tone: (s.delta > 0 ? 'pos' : 'neg') as 'pos' | 'neg' })),
+      chart: goldCardChart(c),
+      rows: c.swings.map((s) => ({ title: swingText(c, s).split(' — ')[1] ?? '', sub: `${s.from}:00–${s.to}:00`, value: `${side(c).ours(s.delta > 0) ? '▲' : '▼'} ${kGold(s.delta, c.i18n.lang)}`, tone: toneOf(c, s.delta > 0) })),
       ...c.card,
     }),
   };
@@ -534,20 +570,21 @@ function EconomyBody({ c }: { c: RecapCtx }) {
   const e = c.economy;
   const maxNw = Math.max(...c.m.players.map((p) => p.netWorth), 1);
   const total = e.radiant.netWorth + e.dire.netWorth || 1;
+  const [nw1, nw2] = side(c).pair(e.radiant.netWorth, e.dire.netWorth);
   const [l1, l2] = ecoLines(c);
   return (
     <>
       <Headline>{l1}</Headline>
       <p className="mt-1 text-[14px] leading-5 text-muted">{l2}</p>
-      <div className="mt-3 text-[12px] text-muted">{t('eco.teamShare', { a: kGold(e.radiant.netWorth, lang), b: kGold(e.dire.netWorth, lang) })}</div>
+      <div className="mt-3 text-[12px] text-muted">{t('eco.teamShare', { a: kGold(nw1, lang), b: kGold(nw2, lang) })}</div>
       <div className="mt-1 flex h-2 gap-[2px] overflow-hidden rounded-full">
-        <i className="block h-full rounded-l-full bg-pos" style={{ width: `${(e.radiant.netWorth / total) * 100}%` }} />
+        <i className="block h-full rounded-l-full bg-pos" style={{ width: `${(nw1 / total) * 100}%` }} />
         <i className="block h-full flex-1 rounded-r-full bg-neg" />
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        {[true, false].map((radiant) => (
+        {side(c).order.map((radiant) => (
           <div key={String(radiant)}>
-            <h4 className={`label mb-2 ${radiant ? 'text-pos' : 'text-neg'}`}>{teamName(c, radiant)}</h4>
+            <h4 className={`label mb-2 ${textTone(c, radiant)}`}>{teamName(c, radiant)}</h4>
             <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
               {c.m.players.filter((p) => p.radiant === radiant).sort((a, b) => b.netWorth - a.netWorth).map((p) => (
                 <li key={p.slot} className={`panel-2 flex items-center gap-2 px-2 py-1.5 ${c.me === p.slot ? '!border-accent' : ''}`}>
@@ -558,7 +595,7 @@ function EconomyBody({ c }: { c: RecapCtx }) {
                       <span className="tnum text-[13px] font-semibold text-ink">{kGold(p.netWorth, lang)}</span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface">
-                      <i className={`block h-full rounded-full ${radiant ? 'bg-pos' : 'bg-neg'}`} style={{ width: `${(p.netWorth / maxNw) * 100}%` }} />
+                      <i className={`block h-full rounded-full ${bgTone(c, radiant)}`} style={{ width: `${(p.netWorth / maxNw) * 100}%` }} />
                     </div>
                     <div className={`mt-0.5 truncate text-[11px] leading-[14px] ${ecoTone(c, p)}`}>{gpmText(c, p)}</div>
                   </div>
@@ -582,9 +619,9 @@ export function economySlide(c: RecapCtx): Slide {
     card: () => ({
       kicker: t('slide.economy'),
       title: ecoLines(c)[0],
-      subtitle: t('eco.teamShare', { a: kGold(c.economy.radiant.netWorth, lang), b: kGold(c.economy.dire.netWorth, lang) }),
+      subtitle: (() => { const [a, b] = side(c).pair(c.economy.radiant.netWorth, c.economy.dire.netWorth); return t('eco.teamShare', { a: kGold(a, lang), b: kGold(b, lang) }); })(),
       rows: [...c.m.players].sort((a, b) => b.netWorth - a.netWorth).slice(0, 6).map((p) => ({
-        hero: c.heroOf(p), title: heroName(c, p), sub: gpmText(c, p), value: kGold(p.netWorth, lang), tone: (p.radiant ? 'pos' : 'neg') as 'pos' | 'neg',
+        hero: c.heroOf(p), title: heroName(c, p), sub: gpmText(c, p), value: kGold(p.netWorth, lang), tone: toneOf(c, p.radiant),
       })),
       ...c.card,
     }),
@@ -609,7 +646,7 @@ function PlayerPicker({ c, value, onChange, label }: { c: RecapCtx; value: numbe
       <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={label}>
         {c.m.players.map((p) => (
           <button key={p.slot} type="button" role="radio" aria-checked={value === p.slot} onClick={() => onChange(p.slot)} title={heroName(c, p)}
-            className={`h-9 w-9 overflow-hidden rounded-md border-b-2 ${p.radiant ? 'border-pos' : 'border-neg'} ${value === p.slot ? 'ring-2 ring-accent' : 'opacity-60 hover:opacity-100'}`}>
+            className={`h-9 w-9 overflow-hidden rounded-md border-b-2 ${borderTone(c, p.radiant)} ${value === p.slot ? 'ring-2 ring-accent' : 'opacity-60 hover:opacity-100'}`}>
             {c.heroOf(p) && <HeroPortrait hero={c.heroOf(p)!} fill />}
           </button>
         ))}
@@ -755,7 +792,7 @@ function Faces({ c, slots, size = 28, dim }: { c: RecapCtx; slots: number[]; siz
   return (
     <span className="flex flex-wrap gap-1">
       {slots.map((s) => (
-        <span key={s} title={heroName(c, c.m.players[s])} className={`overflow-hidden rounded-md border-b-2 ${c.m.players[s].radiant ? 'border-pos' : 'border-neg'} ${dim ? 'opacity-60 grayscale' : ''} ${c.me === s ? 'ring-2 ring-accent' : ''}`} style={{ width: size, height: size }}>
+        <span key={s} title={heroName(c, c.m.players[s])} className={`overflow-hidden rounded-md border-b-2 ${borderTone(c, c.m.players[s].radiant)} ${dim ? 'opacity-60 grayscale' : ''} ${c.me === s ? 'ring-2 ring-accent' : ''}`} style={{ width: size, height: size }}>
           {c.heroOf(c.m.players[s]) && <HeroPortrait hero={c.heroOf(c.m.players[s])!} fill />}
         </span>
       ))}
@@ -769,7 +806,7 @@ function KillPair({ c, killer, victim, n }: { c: RecapCtx; killer: number; victi
     const p = c.m.players[slot];
     const h = c.heroOf(p);
     return (
-      <span className={`h-6 w-6 flex-none overflow-hidden rounded border-b-2 ${p.radiant ? 'border-pos' : 'border-neg'} ${dead ? 'opacity-60 grayscale' : ''} ${c.me === slot ? 'ring-2 ring-accent' : ''}`}>
+      <span className={`h-6 w-6 flex-none overflow-hidden rounded border-b-2 ${borderTone(c, p.radiant)} ${dead ? 'opacity-60 grayscale' : ''} ${c.me === slot ? 'ring-2 ring-accent' : ''}`}>
         {h && <HeroPortrait hero={h} fill />}
       </span>
     );
@@ -792,13 +829,16 @@ function lanesHead(c: RecapCtx, l: Laning): string {
   const { t } = c.i18n;
   const r = l.lanes.filter((x) => x.winner === 'radiant').length;
   const d = l.lanes.filter((x) => x.winner === 'dire').length;
-  if (r === d) return t('lanes.headEven', { r, d });
-  return t('lanes.head', { team: teamName(c, r > d), n: Math.max(r, d), total: l.lanes.length });
+  if (r === d) { const [a, b] = side(c).pair(r, d); return t('lanes.headEven', { r: a, d: b }); }
+  return side(c).say('lanes.head', r > d, { n: Math.max(r, d), total: l.lanes.length });
 }
 
+/** "won by Radiant" — or, for a chosen player, "won" / "lost" for their team. */
 function laneVerdict(c: RecapCtx, x: LaneResult): string {
-  return x.winner === 'even' ? c.i18n.t('lanes.even') : c.i18n.t('lanes.won', { team: teamName(c, x.winner === 'radiant') });
+  return x.winner === 'even' ? c.i18n.t('lanes.even') : side(c).say('lanes.won', x.winner === 'radiant');
 }
+
+const laneTone = (c: RecapCtx, x: LaneResult) => (x.winner === 'even' ? 'muted' as const : toneOf(c, x.winner === 'radiant'));
 
 function cs10Norm(c: RecapCtx, slot: number): number | null {
   if (c.norms.status !== 'ready') return null;
@@ -808,13 +848,13 @@ function cs10Norm(c: RecapCtx, slot: number): number | null {
   return n && pos ? normAt(n.file, p.heroId, pos, 'cs', 10) : null;
 }
 
-function LaneSide({ c, ps, radiant }: { c: RecapCtx; ps: LaneResult['radiant']; radiant: boolean }) {
+function LaneSide({ c, ps, right }: { c: RecapCtx; ps: LaneResult['radiant']; right: boolean }) {
   const { t, number } = c.i18n;
   if (!ps.length) return <div className="text-[12px] text-muted">{t('lanes.empty')}</div>;
   return (
     <ul className="grid gap-1">
       {ps.map((p) => (
-        <li key={p.slot} className={`flex items-center gap-2 ${radiant ? '' : 'flex-row-reverse text-right'}`}>
+        <li key={p.slot} className={`flex items-center gap-2 ${right ? 'flex-row-reverse text-right' : ''}`}>
           <Portrait c={c} p={c.m.players[p.slot]} size={30} ring={c.me === p.slot} />
           <div className="min-w-0">
             <div className="truncate text-[13px] font-semibold text-ink">{heroName(c, c.m.players[p.slot])}</div>
@@ -850,11 +890,10 @@ export function lanesSlide(c: RecapCtx, l: Laning): Slide {
             <li key={x.lane} className="panel-2 p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="label">{t(`lanes.${x.lane}` as StringKey)}</span>
-                <span className={`text-[12px] font-semibold ${x.winner === 'radiant' ? 'text-pos' : x.winner === 'dire' ? 'text-neg' : 'text-muted'}`}>{laneVerdict(c, x)}</span>
+                <span className={`text-[12px] font-semibold ${TONE_TEXT[laneTone(c, x)]}`}>{laneVerdict(c, x)}</span>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <LaneSide c={c} ps={x.radiant} radiant />
-                <LaneSide c={c} ps={x.dire} radiant={false} />
+                {side(c).pair(x.radiant, x.dire).map((ps, k) => <LaneSide key={k} c={c} ps={ps} right={k === 1} />)}
               </div>
             </li>
           ))}
@@ -869,14 +908,16 @@ export function lanesSlide(c: RecapCtx, l: Laning): Slide {
       subtitle: t('lanes.cols', { min: l.minute }),
       rows: l.lanes.map((x) => {
         const core = (ps: LaneResult['radiant']) => [...ps].sort((a, b) => b.gold - a.gold)[0];
-        const r = core(x.radiant);
-        const d = core(x.dire);
+        const [ra, da] = side(c).pair(x.radiant, x.dire);
+        const r = core(ra);
+        const d = core(da);
+        const tone = laneTone(c, x);
         return {
           hero: r ? c.heroOf(c.m.players[r.slot]) : d ? c.heroOf(c.m.players[d.slot]) : undefined,
-          title: `${t(`lanes.${x.lane}` as StringKey)}: ${x.radiant.length ? names(c, x.radiant.map((p) => p.slot)) : '—'} vs ${x.dire.length ? names(c, x.dire.map((p) => p.slot)) : '—'}`,
+          title: `${t(`lanes.${x.lane}` as StringKey)}: ${ra.length ? names(c, ra.map((p) => p.slot)) : '—'} vs ${da.length ? names(c, da.map((p) => p.slot)) : '—'}`,
           sub: `${r ? `${c.i18n.number(r.gold)} · ${r.lh}/${r.dn}` : '—'}  vs  ${d ? `${c.i18n.number(d.gold)} · ${d.lh}/${d.dn}` : '—'}`,
-          value: x.winner === 'even' ? '=' : x.winner === 'radiant' ? '▲' : '▼',
-          tone: (x.winner === 'radiant' ? 'pos' : x.winner === 'dire' ? 'neg' : 'muted') as 'pos' | 'neg' | 'muted',
+          value: tone === 'muted' ? '=' : tone === 'pos' ? '▲' : '▼',
+          tone,
         };
       }),
       ...c.card,
@@ -890,13 +931,20 @@ function fightsHead(c: RecapCtx): string {
   const { t } = c.i18n;
   const s = fightScore(c.fights);
   if (s.radiant === s.dire) return t('fights.headEven', { a: s.radiant, b: s.dire });
-  return t('fights.head', { team: teamName(c, s.radiant > s.dire), n: Math.max(s.radiant, s.dire), total: c.fights.length });
+  return side(c).say('fights.head', s.radiant > s.dire, { n: Math.max(s.radiant, s.dire), total: c.fights.length });
 }
 
-function fightScoreText(f: FightSummary): string {
-  // the winner's kills first
-  return f.radiantWon === false ? `${f.radiantDeaths}:${f.direDeaths}` : `${f.direDeaths}:${f.radiantDeaths}`;
+function fightScoreText(c: RecapCtx, f: FightSummary): string {
+  // a chosen player's team's kills first ("Defeat 2:5"); else the winner's
+  const radiantFirst = side(c).mine != null ? side(c).mine! : f.radiantWon !== false;
+  return radiantFirst ? `${f.direDeaths}:${f.radiantDeaths}` : `${f.radiantDeaths}:${f.direDeaths}`;
 }
+
+/** "Radiant 5:2" — or "Victory 5:2" / "Defeat 2:5" for a chosen player; "trade" when even. */
+const fightWho = (c: RecapCtx, f: FightSummary) =>
+  f.radiantWon == null ? c.i18n.t('fights.trade') : side(c).mine != null ? side(c).say('ov.won', f.radiantWon) : teamName(c, f.radiantWon);
+const fightLabel = (c: RecapCtx, f: FightSummary) => `${fightWho(c, f)} ${fightScoreText(c, f)}`;
+const fightTone = (c: RecapCtx, f: FightSummary) => (f.radiantWon == null ? 'bg-line-2' : bgTone(c, f.radiantWon));
 
 function FightRow({ c, f }: { c: RecapCtx; f: FightSummary }) {
   const { t, lang } = c.i18n;
@@ -909,17 +957,19 @@ function FightRow({ c, f }: { c: RecapCtx; f: FightSummary }) {
     setOpen(true);
     if (c.focusN != null) scrollOnce(`row-${c.focusN}`, () => row.current, 500, 'center');
   }, [focused, c.focusN]);
-  const tone = f.radiantWon === true ? 'bg-pos' : f.radiantWon === false ? 'bg-neg' : 'bg-line-2';
+  const tone = fightTone(c, f);
+  const gold = f.goldSwing * side(c).sign;
+  const [label, score] = [fightWho(c, f), fightScoreText(c, f)];
   return (
     <li ref={row} className={`panel-2 overflow-hidden ${f.decisive ? '!border-accent' : ''} ${focused ? 'moment-focus' : ''}`}>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-2.5 px-3 py-2 text-left">
         <span className={`h-2.5 w-2.5 flex-none rounded-full ${tone}`} aria-hidden="true" />
         <span className="tnum w-11 flex-none text-[13px] text-muted">{clock(f.start)}</span>
         <span className="min-w-0 flex-1 truncate text-[13px] text-ink">
-          {f.radiantWon == null ? t('fights.trade') : teamName(c, f.radiantWon)} <span className="tnum font-semibold">{fightScoreText(f)}</span>
+          {label} <span className="tnum font-semibold">{score}</span>
           {f.decisive && <span className="ml-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-accent">{t('fights.decisive')}</span>}
         </span>
-        <span className={`tnum flex-none text-[13px] font-semibold ${f.goldSwing > 0 ? 'text-pos' : f.goldSwing < 0 ? 'text-neg' : 'text-muted'}`}>{f.goldSwing >= 0 ? '▲' : '▼'} {kGold(f.goldSwing, lang)}</span>
+        <span className={`tnum flex-none text-[13px] font-semibold ${gold > 0 ? 'text-pos' : gold < 0 ? 'text-neg' : 'text-muted'}`}>{gold >= 0 ? '▲' : '▼'} {kGold(gold, lang)}</span>
         <span className={`flex-none text-muted transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true">›</span>
       </button>
       {open && (
@@ -958,15 +1008,15 @@ export function fightsSlide(c: RecapCtx): Slide {
         {c.fights.length === 0 ? <p className="notice mt-3">{t('fights.none')}</p> : (
           <>
             <Headline>{fightsHead(c)}</Headline>
-            <div className="mt-3 flex h-2 gap-[2px] overflow-hidden rounded-full" role="img" aria-label={`${s.radiant}:${s.dire}`}>
+            <div className="mt-3 flex h-2 gap-[2px] overflow-hidden rounded-full" role="img" aria-label={side(c).pair(s.radiant, s.dire).join(':')}>
               {c.fights.map((f, k) => (
-                <i key={k} className={`block h-full flex-1 ${f.radiantWon === true ? 'bg-pos' : f.radiantWon === false ? 'bg-neg' : 'bg-line-2'} ${f.decisive ? 'ring-1 ring-accent' : ''}`} />
+                <i key={k} className={`block h-full flex-1 ${fightTone(c, f)} ${f.decisive ? 'ring-1 ring-accent' : ''}`} />
               ))}
             </div>
             <p className="mt-2 text-[12px] text-muted">{t('fights.tap')}</p>
             <div className="mt-3 flex items-baseline justify-between gap-3 px-3 text-[11px] text-muted">
               <span>{t('fights.colLeft')}</span>
-              <span className="text-right">{t('fights.colGold', { team: teamName(c, true) })}</span>
+              <span className="text-right">{side(c).say('fights.colGold', side(c).order[0])}</span>
             </div>
             <ul className="mt-1 grid gap-1.5">{c.fights.map((f) => <FightRow key={f.start} c={c} f={f} />)}</ul>
             <Note>{t('fights.note')}</Note>
@@ -979,13 +1029,16 @@ export function fightsSlide(c: RecapCtx): Slide {
       return {
         kicker: t('slide.fights'),
         title: c.fights.length ? fightsHead(c) : t('fights.none'),
-        chart: c.m.goldAdv ? { values: c.m.goldAdv, topLabel: t('flow.ahead', { team: teamName(c, true) }), bottomLabel: t('flow.ahead', { team: teamName(c, false) }) } : undefined,
-        rows: top.map((f) => ({
-          title: `${clock(f.start)} · ${f.radiantWon == null ? t('fights.trade') : teamName(c, f.radiantWon)} ${fightScoreText(f)}${f.decisive ? ` · ${t('fights.decisive')}` : ''}`,
-          sub: f.dead.length ? `${t('fights.dead')}: ${names(c, f.dead)}` : undefined,
-          value: `${f.goldSwing >= 0 ? '▲' : '▼'} ${kGold(f.goldSwing, lang)}`,
-          tone: (f.goldSwing >= 0 ? 'pos' : 'neg') as 'pos' | 'neg',
-        })),
+        chart: goldCardChart(c),
+        rows: top.map((f) => {
+          const gold = f.goldSwing * side(c).sign;
+          return {
+            title: `${clock(f.start)} · ${fightLabel(c, f)}${f.decisive ? ` · ${t('fights.decisive')}` : ''}`,
+            sub: f.dead.length ? `${t('fights.dead')}: ${names(c, f.dead)}` : undefined,
+            value: `${gold >= 0 ? '▲' : '▼'} ${kGold(gold, lang)}`,
+            tone: (gold >= 0 ? 'pos' : 'neg') as 'pos' | 'neg',
+          };
+        }),
         ...c.card,
       };
     },
@@ -1022,7 +1075,7 @@ function DeathTimeline({ c, d }: { c: RecapCtx; d: DeathsSummary }) {
   const W = 640, H = 92, L = 8, R = 8;
   const end = Math.max(60, c.m.duration);
   const x = (sec: number) => L + (Math.max(0, sec) / end) * (W - L - R);
-  const rowY = (radiant: boolean) => (radiant ? 22 : 56);
+  const rowY = (radiant: boolean) => (side(c).ours(radiant) ? 22 : 56);
   const ticks = Array.from({ length: Math.floor(end / 600) }, (_, k) => (k + 1) * 600).filter((s) => s < end);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block w-full" role="img" aria-label={t('deaths.timeline')}>
@@ -1032,7 +1085,7 @@ function DeathTimeline({ c, d }: { c: RecapCtx; d: DeathsSummary }) {
         const p = c.m.players[e.slot];
         return (
           <circle key={k} cx={x(e.time)} cy={rowY(p.radiant)} r={c.me === e.slot ? 8 : 6}
-            fill={p.radiant ? 'var(--color-pos)' : 'var(--color-neg)'} stroke={c.me === e.slot ? 'var(--color-accent)' : 'var(--color-surface)'} strokeWidth="2">
+            fill={fillTone(c, p.radiant)} stroke={c.me === e.slot ? 'var(--color-accent)' : 'var(--color-surface)'} strokeWidth="2">
             <title>{`${clock(e.time)} · ${heroName(c, p)}`}</title>
           </circle>
         );
@@ -1074,9 +1127,9 @@ export function deathsSlide(c: RecapCtx, d: DeathsSummary): Slide {
         <h4 className="label mb-1 mt-4">{t('deaths.timeline')}</h4>
         <DeathTimeline c={c} d={d} />
         <div className="flex justify-between text-[11px]">
-          <span className="text-pos">● {teamName(c, true)}</span>
+          <span className="text-pos">● {teamName(c, side(c).order[0])}</span>
           <span className="text-accent">◆ {t('deaths.buybackMark')}</span>
-          <span className="text-neg">● {teamName(c, false)}</span>
+          <span className="text-neg">● {teamName(c, side(c).order[1])}</span>
         </div>
         <h4 className="label mb-2 mt-4">{t('deaths.costly')}</h4>
         {d.costly.length ? (
@@ -1125,7 +1178,7 @@ function WardMap({ c, wards }: { c: RecapCtx; wards: WardSummary['wards'] }) {
       <MapBackdrop patchId={c.m.patchId} size={S} />
       {wards.map((w, k) => {
         const cx = w.x * S, cy = (1 - w.y) * S;
-        const color = w.radiant ? 'var(--color-pos)' : 'var(--color-neg)';
+        const color = fillTone(c, w.radiant);
         const mine = c.me === w.slot;
         const who = heroName(c, c.m.players[w.slot]);
         const tip = [
@@ -1147,15 +1200,21 @@ function WardMap({ c, wards }: { c: RecapCtx; wards: WardSummary['wards'] }) {
   );
 }
 
+function wardsHead(c: RecapCtx, w: WardSummary): string {
+  const [a, b] = side(c).pair(w.radiant, w.dire);
+  return c.i18n.t('wards.head', { a: a.obs, b: b.obs, c: a.dewards, d: b.dewards });
+}
+
 function WardsBody({ c, w }: { c: RecapCtx; w: WardSummary }) {
   const { t } = c.i18n;
   const [phase, setPhase] = useState('all');
-  const [side, setSide] = useState<'both' | 'radiant' | 'dire'>('both');
+  const [team, setTeam] = useState<'both' | 'radiant' | 'dire'>('both');
   const ph = WARD_PHASES.find((x) => x.id === phase)!;
-  const shown = w.wards.filter((x) => inPhase(x, ph) && (side === 'both' || x.radiant === (side === 'radiant')));
+  const shown = w.wards.filter((x) => inPhase(x, ph) && (team === 'both' || x.radiant === (team === 'radiant')));
+  const P = side(c);
   return (
     <>
-      <Headline>{t('wards.head', { a: w.radiant.obs, b: w.dire.obs, c: w.radiant.dewards, d: w.dire.dewards })}</Headline>
+      <Headline>{wardsHead(c, w)}</Headline>
       <div className="mt-3 flex flex-wrap gap-2">
         <div className="seg seg-sm max-w-full [&_.seg-btn]:px-2 sm:[&_.seg-btn]:px-2.5" role="tablist">
           {WARD_PHASES.map((x) => (
@@ -1163,8 +1222,8 @@ function WardsBody({ c, w }: { c: RecapCtx; w: WardSummary }) {
           ))}
         </div>
         <div className="seg seg-sm max-w-full" role="tablist">
-          {(['both', 'radiant', 'dire'] as const).map((x) => (
-            <button key={x} type="button" role="tab" aria-selected={side === x} onClick={() => setSide(x)} className={`seg-btn ${side === x ? 'is-active' : ''}`}>
+          {(['both' as const, ...P.order.map((r) => (r ? 'radiant' as const : 'dire' as const))]).map((x) => (
+            <button key={x} type="button" role="tab" aria-selected={team === x} onClick={() => setTeam(x)} className={`seg-btn ${team === x ? 'is-active' : ''}`}>
               {x === 'both' ? t('wards.both') : teamName(c, x === 'radiant')}
             </button>
           ))}
@@ -1176,16 +1235,16 @@ function WardsBody({ c, w }: { c: RecapCtx; w: WardSummary }) {
           {shown.length === 0 && <p className="mt-2 text-[13px] text-muted">{t('wards.none')}</p>}
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
             <span>● {t('wards.obs')}</span><span>◇ {t('wards.sen')}</span><span>✕ {t('wards.killed')}</span>
-            <span className="text-pos">■ {teamName(c, true)}</span><span className="text-neg">■ {teamName(c, false)}</span>
+            <span className="text-pos">■ {teamName(c, P.order[0])}</span><span className="text-neg">■ {teamName(c, P.order[1])}</span>
             {c.me != null && <span className="text-accent">○ {t('match.you')}</span>}
           </div>
         </div>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">
-          {[true, false].map((r) => {
+          {P.order.map((r) => {
             const v = r ? w.radiant : w.dire;
             return (
               <div key={String(r)} className="panel-2 p-2.5 text-[12px] leading-[16px]">
-                <div className={`label mb-1 ${r ? 'text-pos' : 'text-neg'}`}>{teamName(c, r)}</div>
+                <div className={`label mb-1 ${textTone(c, r)}`}>{teamName(c, r)}</div>
                 <div className="tnum text-ink">{t('wards.row', { obs: v.obs, sen: v.sen, dw: v.dewards })}</div>
                 {v.obsLife != null && <div className="text-muted">{t('wards.obsLife', { t: clock(v.obsLife) })}</div>}
               </div>
@@ -1217,8 +1276,9 @@ export function wardsSlide(c: RecapCtx, w: WardSummary): Slide {
     node: <div><Kicker>{t('slide.wards')}</Kicker><WardsBody c={c} w={w} /></div>,
     card: () => ({
       kicker: t('slide.wards'),
-      title: t('wards.head', { a: w.radiant.obs, b: w.dire.obs, c: w.radiant.dewards, d: w.dire.dewards }),
-      map: { wards: w.wards.map((x) => ({ x: x.x, y: x.y, radiant: x.radiant, obs: x.kind === 'obs', dead: x.killedBy != null, mine: c.me === x.slot })) },
+      title: wardsHead(c, w),
+      // the card colours by this flag: the good side green
+      map: { wards: w.wards.map((x) => ({ x: x.x, y: x.y, radiant: side(c).ours(x.radiant), obs: x.kind === 'obs', dead: x.killedBy != null, mine: c.me === x.slot })) },
       ...c.card,
     }),
   };
@@ -1341,12 +1401,12 @@ function PlayersBody({ c }: { c: RecapCtx }) {
   ];
   return (
     <div className="mt-3 grid gap-4">
-      {[true, false].map((radiant) => {
+      {side(c).order.map((radiant) => {
         const ps = c.m.players.filter((p) => p.radiant === radiant).sort((a, b) => b.netWorth - a.netWorth);
         const win = radiant === c.m.radiantWin;
         return (
           <div key={String(radiant)}>
-            <h4 className={`label mb-1.5 ${radiant ? 'text-pos' : 'text-neg'}`}>{teamName(c, radiant)}{win ? ` · ${t('match.win')}` : ''}</h4>
+            <h4 className={`label mb-1.5 ${textTone(c, radiant)}`}>{teamName(c, radiant)}{win ? ` · ${t('match.win')}` : ''}</h4>
             {/* wide screens: a table — fixed layout, so the numbers never squeeze the hero's name out */}
             <table className="tnum hidden w-full table-fixed text-[13px] lg:table">
               <colgroup><col />{cols.map((col) => <col key={col.key} style={{ width: col.w }} />)}{c.onCompare && <col style={{ width: 40 }} />}</colgroup>
@@ -1425,7 +1485,7 @@ export function playersSlide(c: RecapCtx): Slide {
       kicker: t('section.players'),
       title: coverHeadline(c),
       rows: [...c.m.players].sort((a, b) => b.netWorth - a.netWorth).slice(0, 7).map((p) => ({
-        hero: c.heroOf(p), title: heroName(c, p), sub: `${p.kills}/${p.deaths}/${p.assists} · ${t('pl.gpm')} ${p.gpm}`, value: kGold(p.netWorth, lang), tone: (p.radiant ? 'pos' : 'neg') as 'pos' | 'neg',
+        hero: c.heroOf(p), title: heroName(c, p), sub: `${p.kills}/${p.deaths}/${p.assists} · ${t('pl.gpm')} ${p.gpm}`, value: kGold(p.netWorth, lang), tone: toneOf(c, p.radiant),
       })),
       ...c.card,
     }),
@@ -1453,7 +1513,7 @@ function ObjectiveRow({ c, o, scrollTo }: { c: RecapCtx; o: MatchObjective; scro
   return (
     <li ref={ref} className={`flex items-center gap-2.5 rounded-xl border px-2.5 py-1.5 ${focused ? 'moment-focus border-transparent' : 'border-line'} ${major ? 'bg-surface-2/60' : ''}`}>
       <span className="tnum w-11 flex-none text-right text-[12px] font-semibold text-muted">{clock(o.time)}</span>
-      <span className={`h-2 w-2 flex-none rounded-full ${o.kind === 'roshan' ? 'bg-accent' : o.radiant ? 'bg-pos' : 'bg-neg'}`} aria-hidden="true" />
+      <span className={`h-2 w-2 flex-none rounded-full ${o.kind === 'roshan' ? 'bg-accent' : bgTone(c, o.radiant)}`} aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate text-[13px] text-ink">
         <b className={`font-semibold ${major ? '' : 'font-medium'}`}>{t(OBJ_KEY[o.kind as keyof typeof OBJ_KEY])}</b>
         <span className="text-muted"> · {teamName(c, o.radiant)}</span>
@@ -1479,9 +1539,9 @@ function ObjectivesBody({ c }: { c: RecapCtx }) {
   return (
     <>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        {[true, false].map((radiant) => (
+        {side(c).order.map((radiant) => (
           <div key={String(radiant)} className="panel-2 px-3 py-2">
-            <div className={`label ${radiant ? '!text-pos' : '!text-neg'}`}>{teamName(c, radiant)}</div>
+            <div className={`label ${side(c).ours(radiant) ? '!text-pos' : '!text-neg'}`}>{teamName(c, radiant)}</div>
             <dl className="tnum mt-1 grid grid-cols-3 gap-1 text-center">
               {(['roshan', 'tower', 'barracks'] as const).map((k) => (
                 <div key={k}><dd className="text-[18px] font-bold leading-6 text-ink">{count(radiant, k)}</dd><dt className="text-[11px] text-muted">{t(`obj.count.${k}` as StringKey)}</dt></div>
@@ -1508,18 +1568,19 @@ export function objectivesSlide(c: RecapCtx): Slide {
   const { t } = c.i18n;
   const list = c.m.objectives.filter((o) => o.kind !== 'firstblood');
   const n = (radiant: boolean, kind: MatchObjective['kind']) => list.filter((o) => o.radiant === radiant && o.kind === kind).length;
+  const [first, second] = side(c).order;
   return {
     id: 'objectives',
     title: t('section.objectives'),
-    node: <div><Kicker>{t('section.objectives')}</Kicker><Headline>{t('obj.head', { a: n(true, 'roshan'), b: n(false, 'roshan') })}</Headline><ObjectivesBody c={c} /></div>,
+    node: <div><Kicker>{t('section.objectives')}</Kicker><Headline>{t('obj.head', { a: n(first, 'roshan'), b: n(second, 'roshan') })}</Headline><ObjectivesBody c={c} /></div>,
     card: () => ({
       kicker: t('section.objectives'),
-      title: t('obj.head', { a: n(true, 'roshan'), b: n(false, 'roshan') }),
+      title: t('obj.head', { a: n(first, 'roshan'), b: n(second, 'roshan') }),
       rows: list.filter((o) => o.kind !== 'tower').slice(0, 7).map((o) => ({
         title: `${clock(o.time)} · ${t(OBJ_KEY[o.kind as keyof typeof OBJ_KEY])}`,
         sub: teamName(c, o.radiant),
         hero: o.by != null ? c.heroOf(c.m.players[o.by]) : undefined,
-        tone: (o.kind === 'roshan' ? 'accent' : o.radiant ? 'pos' : 'neg') as 'accent' | 'pos' | 'neg',
+        tone: (o.kind === 'roshan' ? 'accent' : toneOf(c, o.radiant)) as 'accent' | 'pos' | 'neg',
       })),
       ...c.card,
     }),

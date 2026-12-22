@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../../i18n';
 import type { StringKey } from '../../../i18n/strings';
 import { trackEvent } from '../../../analytics';
@@ -10,6 +10,7 @@ import {
   type MapBuilding, type MapEvent, type MapKill, type TrackPoint, type MapLayer, type MapMode, type MapPoint, type TimelineMark,
 } from '../../../match/map';
 import { HeroPortrait, localPortraitUrl } from '../../HeroPortrait';
+import { perspective, perspectiveOf, type Persp } from '../side';
 import { clock } from '../momentText';
 import { MapBackdrop } from './MapBase';
 import { CONTROL_WINDOW, controlGrid, controlHeat, controlShare, observerCells, type ControlGrid } from '../../../match/map/control';
@@ -21,7 +22,13 @@ const RATE = 20;
 const SPEEDS = [1, 2, 4] as const;
 const MAX_ZOOM = 5;
 
-const teamColor = (radiant: boolean) => (radiant ? 'var(--color-pos)' : 'var(--color-neg)');
+/** Whose eyes: a chosen player's team green (else Radiant), for every part of the map. */
+const PerspCtx = createContext<Persp | null>(null);
+function usePersp(): Persp {
+  const i18n = useI18n();
+  return useContext(PerspCtx) ?? perspective(i18n, null);
+}
+const sideColor = (P: Persp, radiant: boolean) => (P.ours(radiant) ? 'var(--color-pos)' : 'var(--color-neg)');
 const px = (p: MapPoint) => ({ x: p.x * S, y: (1 - p.y) * S });
 
 /**
@@ -97,10 +104,12 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
     if (slot != null) { setSide('both'); trackEvent('match_map_player_picked', { own: slot === me }); }
   };
   const toggle = (l: MapLayer) => setLayers((s) => { const n = new Set(s); if (n.has(l)) n.delete(l); else n.add(l); return n; });
-  const team = (radiant: boolean) => t(radiant ? 'match.radiant' : 'match.dire');
+  const P = useMemo(() => perspectiveOf(i18n, m, me), [i18n, m, me]);
+  const team = P.label;
   const heroLabel = (slot: number) => { const h = heroOf(slot); return h ? i18n.heroName(h) : `#${m.players[slot]?.heroId ?? '?'}`; };
 
   return (
+    <PerspCtx.Provider value={P}>
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('mm.layers')}>
@@ -114,7 +123,7 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <div className="seg seg-sm" role="radiogroup" aria-label={t('mm.side')}>
-          {(['both', 'radiant', 'dire'] as const).map((x) => (
+          {(['both' as const, ...P.order.map((r) => (r ? 'radiant' as const : 'dire' as const))]).map((x) => (
             <button key={x} type="button" role="radio" aria-checked={side === x && player == null} onClick={() => { setSide(x); setPlayer(null); }} className={`seg-btn ${side === x && player == null ? 'is-active' : ''}`}>
               {x === 'both' ? t('mm.side.both') : team(x === 'radiant')}
             </button>
@@ -133,7 +142,7 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
         <span className="mr-0.5 text-[12px] font-semibold text-muted">{t('mm.player')}</span>
         <button type="button" role="radio" aria-checked={player == null} onClick={() => pick(null)}
           className={`min-h-[32px] rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${player == null ? 'border-accent bg-accent/10 text-ink' : 'border-line-2 text-muted hover:text-ink'}`}>{t('mm.player.all')}</button>
-        {[true, false].map((radiant) => (
+        {P.order.map((radiant) => (
           <span key={String(radiant)} className="flex gap-1">
             {m.players.filter((p) => p.radiant === radiant).map((p) => {
               const h = heroOf(p.slot);
@@ -141,7 +150,7 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
               return (
                 <button key={p.slot} type="button" role="radio" aria-checked={on} onClick={() => pick(on ? null : p.slot)}
                   aria-label={t('mm.player.pick', { hero: heroLabel(p.slot) })} title={`${heroLabel(p.slot)}${me === p.slot ? ` · ${t('match.you')}` : ''}`}
-                  className={`relative h-8 w-8 overflow-hidden rounded-lg border-2 transition-[opacity,border-color] ${on ? 'border-accent' : radiant ? 'border-pos/40' : 'border-neg/40'} ${player != null && !on ? 'opacity-45 hover:opacity-100' : ''}`}>
+                  className={`relative h-8 w-8 overflow-hidden rounded-lg border-2 transition-[opacity,border-color] ${on ? 'border-accent' : P.ours(radiant) ? 'border-pos/40' : 'border-neg/40'} ${player != null && !on ? 'opacity-45 hover:opacity-100' : ''}`}>
                   {h ? <HeroPortrait hero={h} fill /> : <span className="text-[10px] text-muted">#{p.heroId}</span>}
                   {me === p.slot && <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full border border-bg bg-accent" aria-hidden="true" />}
                 </button>
@@ -174,8 +183,8 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
                   const on = sel === w.id;
                   // observers: what they see; sentries: their true sight (dashed). Faint when the whole match is shown at once
                   return w.kind === 'obs'
-                    ? <circle key={`v-${w.id}`} cx={p.x} cy={p.y} r={wardRadius('obs') * S} fill={teamColor(w.radiant)} fillOpacity={on ? 0.2 : mode === 'history' ? 0.035 : 0.09}
-                        stroke={teamColor(w.radiant)} strokeOpacity={on ? 0.9 : mode === 'history' ? 0.12 : 0.35} strokeWidth={0.25 / Math.sqrt(k)} pointerEvents="none" />
+                    ? <circle key={`v-${w.id}`} cx={p.x} cy={p.y} r={wardRadius('obs') * S} fill={sideColor(P, w.radiant)} fillOpacity={on ? 0.2 : mode === 'history' ? 0.035 : 0.09}
+                        stroke={sideColor(P, w.radiant)} strokeOpacity={on ? 0.9 : mode === 'history' ? 0.12 : 0.35} strokeWidth={0.25 / Math.sqrt(k)} pointerEvents="none" />
                     : <circle key={`v-${w.id}`} cx={p.x} cy={p.y} r={wardRadius('sen') * S} fill="var(--color-ally)" fillOpacity={on ? 0.1 : 0}
                         stroke="var(--color-ally)" strokeOpacity={on ? 0.9 : mode === 'history' ? 0.15 : 0.45} strokeWidth={0.25 / Math.sqrt(k)} strokeDasharray={`${0.9 / k} ${0.7 / k}`} pointerEvents="none" />;
                 })}
@@ -193,14 +202,14 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
                       <title>{`${t(w.kind === 'obs' ? 'mm.k.obs' : 'mm.k.sen')} · ${heroLabel(w.slot)} · ${clock(w.time)}`}</title>
                       <circle cx={p.x} cy={p.y} r={r * 1.9} fill="transparent" />
                       <path d={`M${p.x - r * 1.25},${p.y}Q${p.x},${p.y - r * 1.15} ${p.x + r * 1.25},${p.y}Q${p.x},${p.y + r * 1.15} ${p.x - r * 1.25},${p.y}Z`}
-                        fill={w.kind === 'obs' ? teamColor(w.radiant) : 'var(--color-bg-2)'} stroke={sel === w.id ? 'var(--color-accent)' : teamColor(w.radiant)} strokeWidth={0.32 / Math.sqrt(k)} />
+                        fill={w.kind === 'obs' ? sideColor(P, w.radiant) : 'var(--color-bg-2)'} stroke={sel === w.id ? 'var(--color-accent)' : sideColor(P, w.radiant)} strokeWidth={0.32 / Math.sqrt(k)} />
                       <circle cx={p.x} cy={p.y} r={r * 0.42} fill={w.kind === 'obs' ? 'var(--color-bg)' : 'var(--color-ally)'} />
                       {me === w.slot && <circle cx={p.x} cy={p.y} r={r * 1.7} fill="none" stroke="var(--color-accent)" strokeWidth={0.25 / Math.sqrt(k)} />}
                     </g>
                   );
                 })}
                 {view.fights.map((f) => {
-                  const color = f.winner ? teamColor(f.winner === 'radiant') : 'var(--color-muted)';
+                  const color = f.winner ? sideColor(P, f.winner === 'radiant') : 'var(--color-muted)';
                   const a = f.winner === 'dire' ? f.radiantDeaths : f.direDeaths;
                   const b = f.winner === 'dire' ? f.direDeaths : f.radiantDeaths;
                   // one circle per place the fight ran in; the score on the biggest, a join line between them
@@ -232,7 +241,7 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
                       {/* appears with a short burst (once, when it comes onto the map) */}
                       {mode === 'time' && <circle className="mm-burst" cx={p.x} cy={p.y} r={r * 1.4} fill="none" stroke="var(--color-neg)" strokeWidth={0.5 / Math.sqrt(k)} />}
                       <g className={mode === 'time' ? 'mm-pop' : undefined}>
-                      <circle cx={p.x} cy={p.y} r={r + 0.5 / Math.sqrt(k)} fill={sel === x.id ? 'var(--color-accent)' : teamColor(x.radiant)} />
+                      <circle cx={p.x} cy={p.y} r={r + 0.5 / Math.sqrt(k)} fill={sel === x.id ? 'var(--color-accent)' : sideColor(P, x.radiant)} />
                       {h ? <image href={localPortraitUrl(h)} x={p.x - r} y={p.y - r} width={r * 2} height={r * 2} preserveAspectRatio="xMidYMid slice" clipPath="url(#mm-round)" />
                         : <circle cx={p.x} cy={p.y} r={r} fill="var(--color-surface-2)" />}
                       <g transform={`translate(${p.x + r * 0.8},${p.y + r * 0.8}) scale(${1 / Math.sqrt(k)})`}>
@@ -272,10 +281,10 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
           </div>
           {layers.has('vision') && <VisionStrip d={d} time={time} mode={mode} team={team} />}
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted" aria-hidden="true">
-            <span className="text-pos">■ {team(true)}</span><span className="text-neg">■ {team(false)}</span>
+            <span className="text-pos">■ {team(P.order[0])}</span><span className="text-neg">■ {team(P.order[1])}</span>
             <span>{t('mm.legend.dead')}</span><span>⊠ {t('mm.legend.fallen')}</span>
             {layers.has('vision') && <span>◯ {t('mm.legend.vision')}</span>}
-            {ctlOn && <span>▦ {t('mm.legend.control')}</span>}
+            {ctlOn && <span>▦ {t(P.mine != null ? 'mm.legend.control.us' : 'mm.legend.control')}</span>}
           </div>
           {view.kills.length + view.fights.length + view.wards.length === 0 && !layers.has('buildings') && (
             <p className="mt-2 text-[12px] text-muted">{t('mm.empty')}</p>
@@ -295,6 +304,7 @@ export default function MatchMap({ m, moments, heroOf, me, onOpenMoment }: {
 
       <p className="text-[11px] leading-[15px] text-muted">{t('mm.note')}</p>
     </div>
+    </PerspCtx.Provider>
   );
 }
 
@@ -330,12 +340,13 @@ function buildingName(b: MapBuilding, t: ReturnType<typeof useI18n>['t']): strin
 }
 
 function BuildingMark({ b, k, now, history, selected, title, onOpen }: { b: MapBuilding; k: number; now: number; history: boolean; selected: boolean; title: string; onOpen: () => void }) {
+  const P = usePersp();
   const p = px(b.at!);
   const fallen = b.time != null;
   const fresh = fallen && !history && now - b.time! <= RECENT;
   const z = 1 / Math.sqrt(k);
   const [w, h] = b.type === 'ancient' ? [3.4, 3.4] : b.type === 'tower' ? [1.9, 1.9] : [2.2, 1.3];
-  const color = teamColor(b.radiant);
+  const color = sideColor(P, b.radiant);
   return (
     <g className="cursor-pointer" onClick={onOpen} transform={`translate(${p.x},${p.y}) scale(${z})`}>
       <title>{title}</title>
@@ -456,6 +467,7 @@ function Timeline({ d, marks, time, mode, sel, team, onScrub, onOpen }: {
   onOpen: (e: MapEvent) => void;
 }) {
   const { t } = useI18n();
+  const P = usePersp();
   const span = Math.max(1, d.to - d.from);
   const pct = (x: number) => `${((x - d.from) / span) * 100}%`;
   const fights = marks.filter((x) => x.kind === 'fight');
@@ -473,11 +485,11 @@ function Timeline({ d, marks, time, mode, sel, team, onScrub, onOpen }: {
         {fights.map((f) => (
           <button key={f.id} type="button" onClick={() => onOpen(f)} aria-label={`${t('mm.k.fight')} ${clock(f.time)}`} title={`${t('mm.k.fight')} · ${clock(f.time)}`}
             className={`absolute top-[11px] h-[10px] rounded-sm ${sel === f.id ? 'ring-2 ring-accent' : ''}`}
-            style={{ left: pct(f.time), width: `max(6px, ${((f.end - f.time) / span) * 100}%)`, background: f.winner ? teamColor(f.winner === 'radiant') : 'var(--color-muted)', opacity: 0.75 }} />
+            style={{ left: pct(f.time), width: `max(6px, ${((f.end - f.time) / span) * 100}%)`, background: f.winner ? sideColor(P, f.winner === 'radiant') : 'var(--color-muted)', opacity: 0.75 }} />
         ))}
         {kills.map((x) => (
           <span key={x.id} aria-hidden="true" className="pointer-events-none absolute h-[5px] w-[5px] -translate-x-1/2 rounded-full"
-            style={{ left: pct(x.time), top: x.radiant ? 25 : 31, background: teamColor(x.radiant), opacity: x.at ? 0.95 : 0.45 }} />
+            style={{ left: pct(x.time), top: P.ours(x.radiant) ? 25 : 31, background: sideColor(P, x.radiant), opacity: x.at ? 0.95 : 0.45 }} />
         ))}
         {objs.map((o) => {
           const label = o.kind === 'roshan' ? `${t('mm.k.roshan')} · ${team(o.radiant)} · ${clock(o.time)}` : `${t('mm.k.building')} · ${team(o.radiant)} · ${clock(o.time ?? 0)}`;
@@ -485,9 +497,9 @@ function Timeline({ d, marks, time, mode, sel, team, onScrub, onOpen }: {
             <button key={o.id} type="button" onClick={() => onOpen(o)} aria-label={label} title={label}
               className="absolute bottom-[1px] grid h-[11px] w-[11px] -translate-x-1/2 place-items-center" style={{ left: pct(o.time ?? 0) }}>
               {o.kind === 'roshan'
-                ? <span className={`block h-[8px] w-[8px] rotate-45 border-[1.5px] ${sel === o.id ? 'border-ink' : 'border-accent'}`} style={{ background: teamColor(o.radiant) }} />
+                ? <span className={`block h-[8px] w-[8px] rotate-45 border-[1.5px] ${sel === o.id ? 'border-ink' : 'border-accent'}`} style={{ background: sideColor(P, o.radiant) }} />
                 // a building: the colour of the side that lost it
-                : <span className={`block h-[6px] w-[6px] rounded-[1px] ${sel === o.id ? 'ring-2 ring-accent' : ''}`} style={{ background: teamColor(o.radiant) }} />}
+                : <span className={`block h-[6px] w-[6px] rounded-[1px] ${sel === o.id ? 'ring-2 ring-accent' : ''}`} style={{ background: sideColor(P, o.radiant) }} />}
             </button>
           );
         })}
@@ -505,6 +517,9 @@ function Timeline({ d, marks, time, mode, sel, team, onScrub, onOpen }: {
  */
 function VisionStrip({ d, time, mode, team }: { d: ReturnType<typeof mapData>; time: number; mode: MapMode; team: (radiant: boolean) => string }) {
   const { t } = useI18n();
+  const P = usePersp();
+  // the good side up
+  const [up, down] = P.order.map((r) => (r ? 'r' as const : 'd' as const));
   const STEP = 30;
   const series = useMemo(() => {
     const ts: number[] = [];
@@ -516,7 +531,7 @@ function VisionStrip({ d, time, mode, team }: { d: ReturnType<typeof mapData>; t
   const MAX = Math.max(0.05, ...series.map((p) => Math.max(p.r, p.d)));
   const H = 18;
   const area = (k: 'r' | 'd') => {
-    const s = k === 'r' ? -1 : 1;
+    const s = k === up ? -1 : 1;
     const pts = series.map((p) => `${X(p.t).toFixed(1)},${(H + s * Math.min(1, p[k] / MAX) * H).toFixed(1)}`);
     return series.length ? `M${X(series[0].t).toFixed(1)},${H}L${pts.join('L')}L${X(series[series.length - 1].t).toFixed(1)},${H}Z` : '';
   };
@@ -525,12 +540,12 @@ function VisionStrip({ d, time, mode, team }: { d: ReturnType<typeof mapData>; t
     <div>
       <div className="mb-0.5 flex items-baseline justify-between gap-2 text-[10px] leading-3 text-muted">
         <span>{t('mm.vision.strip')}</span>
-        <span className="tnum"><span className="text-pos">{t('mm.vision.peak', { team: team(true), n: peak('r') })}</span> · <span className="text-neg">{t('mm.vision.peak', { team: team(false), n: peak('d') })}</span></span>
+        <span className="tnum"><span className="text-pos">{P.say('mm.vision.peak', P.order[0], { n: peak(up) })}</span> · <span className="text-neg">{P.say('mm.vision.peak', P.order[1], { n: peak(down) })}</span></span>
       </div>
       <svg viewBox={`0 0 1000 ${H * 2}`} preserveAspectRatio="none" className="block h-[30px] w-full rounded-md border border-line bg-bg-2" role="img"
-        aria-label={t('mm.vision.stripLabel', { a: peak('r'), b: peak('d') })}>
-        <path d={area('r')} fill="var(--color-pos)" fillOpacity="0.45" />
-        <path d={area('d')} fill="var(--color-neg)" fillOpacity="0.45" />
+        aria-label={P.mine != null ? t('mm.vision.stripLabel.us', { a: peak(up), b: peak(down) }) : t('mm.vision.stripLabel', { a: peak('r'), b: peak('d') })}>
+        <path d={area(up)} fill="var(--color-pos)" fillOpacity="0.45" />
+        <path d={area(down)} fill="var(--color-neg)" fillOpacity="0.45" />
         <line x1="0" x2="1000" y1={H} y2={H} stroke="var(--color-line-2)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
         {mode === 'time' && <line x1={X(time)} x2={X(time)} y1="0" y2={H * 2} stroke="var(--color-accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
       </svg>
@@ -544,6 +559,8 @@ function StatusPanel({ d, time, team, heroLabel, control }: {
   control: { g: ControlGrid; history: boolean } | null;
 }) {
   const { t } = useI18n();
+  const P = usePersp();
+  const [first, second] = P.order;
   // kills of a side = deaths of the other
   const kills = (radiant: boolean) => d.kills.filter((k) => k.time <= time && k.radiant !== radiant).length;
   const lost = (radiant: boolean) => d.buildings.filter((b) => b.time != null && b.time <= time && b.radiant !== radiant).length;
@@ -559,11 +576,11 @@ function StatusPanel({ d, time, team, heroLabel, control }: {
   return (
     <div className="panel-2 grid gap-2 p-3">
       <div className="label">{t('mm.at', { t: clock(time) })}</div>
-      <div className="flex justify-between text-[11px] font-semibold"><span className="text-pos">{team(true)}</span><span className="text-neg">{team(false)}</span></div>
-      <Row label={t('mm.st.kills')} a={kills(true)} b={kills(false)} />
-      <Row label={t('mm.st.buildings')} a={lost(true)} b={lost(false)} />
-      <Row label={t('mm.st.wards')} a={wards(true)} b={wards(false)} />
-      <Row label={t('mm.st.vision')} a={share(true)} b={share(false)} />
+      <div className="flex justify-between text-[11px] font-semibold"><span className="text-pos">{team(first)}</span><span className="text-neg">{team(second)}</span></div>
+      <Row label={t('mm.st.kills')} a={kills(first)} b={kills(second)} />
+      <Row label={t('mm.st.buildings')} a={lost(first)} b={lost(second)} />
+      <Row label={t('mm.st.wards')} a={wards(first)} b={wards(second)} />
+      <Row label={t('mm.st.vision')} a={share(first)} b={share(second)} />
       <div className="flex items-center justify-between gap-2 text-[13px]">
         <span className="text-muted">{t('mm.st.rosh')}</span>
         <span className="text-right text-ink">{rosh ? `${team(rosh.radiant)} · ${clock(rosh.time)}${rosh.by != null ? ` · ${heroLabel(rosh.by)}` : ''}` : <span className="text-muted">{t('mm.st.roshNone')}</span>}</span>
@@ -577,13 +594,15 @@ function StatusPanel({ d, time, team, heroLabel, control }: {
 /** Each side's lead in vision over its own half and the enemy's. */
 function ControlRows({ g, history, Row }: { g: ControlGrid; history: boolean; Row: (p: { label: string; a: number | string; b: number | string }) => ReactNode }) {
   const { t } = useI18n();
+  const P = usePersp();
   const s = controlShare(g);
+  const [a, b] = P.pair(s.radiant, s.dire);
   const pc = (x: number) => `${Math.round(x * 100)}%`;
   return (
     <div className="mt-1 grid gap-1.5 border-t border-line pt-2">
       <div className="label">{t(history ? 'mm.ctl.titleAll' : 'mm.ctl.title')}</div>
-      <Row label={t('mm.ctl.own')} a={pc(s.radiant.own)} b={pc(s.dire.own)} />
-      <Row label={t('mm.ctl.enemy')} a={pc(s.radiant.enemy)} b={pc(s.dire.enemy)} />
+      <Row label={t('mm.ctl.own')} a={pc(a.own)} b={pc(b.own)} />
+      <Row label={t('mm.ctl.enemy')} a={pc(a.enemy)} b={pc(b.enemy)} />
       <p className="text-[11px] leading-[15px] text-muted">{t('mm.ctl.note')}</p>
     </div>
   );
@@ -594,6 +613,8 @@ function ControlRows({ g, history, Row }: { g: ControlGrid; history: boolean; Ro
  * stretched over the map — not thousands of shapes.
  */
 function ControlLayer({ g, history }: { g: ControlGrid; history: boolean }) {
+  const P = usePersp();
+  const radiantGood = P.ours(true);
   const href = useMemo(() => {
     if (typeof document === 'undefined') return null;
     const n = Math.round(Math.sqrt(g.radiant.length));
@@ -613,7 +634,7 @@ function ControlLayer({ g, history }: { g: ControlGrid; history: boolean }) {
     const heat = controlHeat(g, history ? maxLead / 2 : CONTROL_WINDOW / 2);
     const img = ctx.createImageData(n, n);
     heat.forEach((h, c) => {
-      const col = h.side === 'radiant' ? pos : neg;
+      const col = (h.side === 'radiant') === radiantGood ? pos : neg;
       img.data.set([col[0], col[1], col[2], Math.round(h.w * 150)], c * 4);
     });
     ctx.putImageData(img, 0, 0);
@@ -627,7 +648,7 @@ function ControlLayer({ g, history }: { g: ControlGrid; history: boolean }) {
     if ('filter' in bx) bx.filter = 'blur(4px)';
     bx.drawImage(canvas, 0, 0, big.width, big.height);
     return big.toDataURL();
-  }, [g, history]);
+  }, [g, history, radiantGood]);
   if (!href) return null;
   return <image href={href} x="0" y="0" width={S} height={S} preserveAspectRatio="none" pointerEvents="none" style={{ imageRendering: 'auto' }} />;
 }
@@ -639,12 +660,13 @@ function ControlLayer({ g, history }: { g: ControlGrid; history: boolean }) {
  */
 function KillFeed({ kills, heroOf, heroLabel, onOpen, sel }: { kills: MapKill[]; heroOf: (slot: number) => Hero | undefined; heroLabel: (slot: number) => string; onOpen: (k: MapKill) => void; sel: string | null }) {
   const { t } = useI18n();
+  const P = usePersp();
   const rows = [...kills].sort((a, b) => b.time - a.time).slice(0, 5);
   if (!rows.length) return null;
   const Face = ({ slot, dead = false }: { slot: number; dead?: boolean }) => {
     const h = heroOf(slot);
     return (
-      <span className={`relative block h-[17px] w-[30px] overflow-hidden rounded-[4px] border sm:h-[22px] sm:w-[38px] sm:rounded-[5px] ${slot < 5 ? 'border-pos/70' : 'border-neg/70'}`}>
+      <span className={`relative block h-[17px] w-[30px] overflow-hidden rounded-[4px] border sm:h-[22px] sm:w-[38px] sm:rounded-[5px] ${P.ours(slot < 5) ? 'border-pos/70' : 'border-neg/70'}`}>
         {h ? <HeroPortrait hero={h} fill /> : null}
         {dead && <span className="absolute inset-0 bg-neg/30 mix-blend-multiply" aria-hidden="true" />}
       </span>
@@ -707,6 +729,7 @@ function PlayerPanel({ d, m, slot, hero, name, time, track }: {
   track: { points: number; last: TrackPoint | null; heat: boolean; all: boolean } | null;
 }) {
   const { t } = useI18n();
+  const P = usePersp();
   const p = m.players[slot];
   const upTo = (list: number[] | null | undefined) => (list ?? []).filter((x) => x <= time).length;
   const rows: [string, number][] = [
@@ -719,7 +742,7 @@ function PlayerPanel({ d, m, slot, hero, name, time, track }: {
     <div className="panel-2 grid gap-2 p-3">
       <div className="label">{t('mm.at', { t: clock(time) })}</div>
       <div className="flex items-center gap-2">
-        {hero && <span className={`overflow-hidden rounded-md border-2 ${p?.radiant ? 'border-pos/60' : 'border-neg/60'}`}><HeroPortrait hero={hero} size={30} /></span>}
+        {hero && <span className={`overflow-hidden rounded-md border-2 ${P.ours(p?.radiant ?? true) ? 'border-pos/60' : 'border-neg/60'}`}><HeroPortrait hero={hero} size={30} /></span>}
         <span className="min-w-0 truncate text-[14px] font-semibold text-ink">{name}</span>
       </div>
       {rows.map(([label, v]) => (
@@ -756,9 +779,10 @@ function EventCard({ e, d, m, now, moment, heroOf, heroLabel, team, onClose, onJ
   onOpenMoment: (k: KeyMoment) => void;
 }) {
   const { t } = useI18n();
+  const P = usePersp();
   const Faces = ({ slots }: { slots: number[] }) => (
     <div className="flex flex-wrap gap-1">
-      {slots.map((s) => { const h = heroOf(s); return h ? <span key={s} className={`overflow-hidden rounded-md border-2 ${m.players[s]?.radiant ? 'border-pos/60' : 'border-neg/60'}`} title={heroLabel(s)}><HeroPortrait hero={h} size={30} /></span> : null; })}
+      {slots.map((s) => { const h = heroOf(s); return h ? <span key={s} className={`overflow-hidden rounded-md border-2 ${P.ours(m.players[s]?.radiant ?? true) ? 'border-pos/60' : 'border-neg/60'}`} title={heroLabel(s)}><HeroPortrait hero={h} size={30} /></span> : null; })}
     </div>
   );
   let kind = '', title = '', lines: ReactNode[] = [];
@@ -770,7 +794,7 @@ function EventCard({ e, d, m, now, moment, heroOf, heroLabel, team, onClose, onJ
       kind = t('mm.k.fight');
       const a = e.winner === 'dire' ? e.radiantDeaths : e.direDeaths;
       const b = e.winner === 'dire' ? e.direDeaths : e.radiantDeaths;
-      title = e.winner ? t('mm.fight.win', { team: team(e.winner === 'radiant'), a, b }) : t('mm.fight.even', { a, b });
+      title = e.winner ? P.say('mm.fight.win', e.winner === 'radiant', { a, b }) : t('mm.fight.even', { a, b });
       lines = [
         <span key="w" className="tnum">{clock(e.time)}–{clock(e.end)}</span>,
         e.dead.length ? <div key="d"><div className="label mb-1">{t('mm.fight.dead')}</div><Faces slots={e.dead} /></div> : null,
@@ -813,7 +837,7 @@ function EventCard({ e, d, m, now, moment, heroOf, heroLabel, team, onClose, onJ
     }
     case 'roshan': {
       kind = t('mm.k.roshan');
-      title = t('mm.rosh.took', { team: team(e.radiant) });
+      title = P.say('mm.rosh.took', e.radiant);
       lines = [
         e.by != null ? <span key="a">{t('mm.rosh.aegis', { hero: heroLabel(e.by) })}</span> : null,
         <span key="w" className="text-[11px]">{t('mm.rosh.where')}</span>,

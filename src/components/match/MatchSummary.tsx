@@ -5,6 +5,7 @@ import type { KeyMoment, MatchOverview, OverviewFact, Side } from '../../match/s
 import type { Hero } from '../../types';
 import { HeroPortrait } from '../HeroPortrait';
 import { clock, kGold, momentText, momentTitle, type MomentView } from './momentText';
+import { perspective, perspectiveOf } from './side';
 
 /**
  * The Overview tab, block by block: the result, what happened, the top three
@@ -18,20 +19,20 @@ export function MatchResult({ m, me, heroOf, turbo }: {
 }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const team = (radiant: boolean) => t(radiant ? 'match.radiant' : 'match.dire');
+  const P = perspectiveOf(i18n, m, me);
   const mine = me != null ? m.players[me] : null;
   const myHero = mine ? heroOf(mine.slot) : undefined;
   const line = (radiant: boolean) => {
     const ps = m.players.filter((p) => p.radiant === radiant);
     return (
       <div className="min-w-0">
-        <div className={`label mb-1 ${radiant ? '!text-pos' : '!text-neg'}`}>{team(radiant)}{radiant === m.radiantWin ? ` · ${t('match.win')}` : ''}</div>
+        <div className={`label mb-1 ${P.ours(radiant) ? '!text-pos' : '!text-neg'}`}>{P.label(radiant)}{radiant === m.radiantWin ? ` · ${t('match.win')}` : ''}</div>
         <ul className="grid grid-cols-5 gap-1">
           {ps.map((p: MatchPlayer) => {
             const h = heroOf(p.slot);
             return (
               <li key={p.slot} className="min-w-0" title={h ? i18n.heroName(h) : undefined}>
-                <span className={`block aspect-square overflow-hidden rounded-md border-b-2 ${radiant ? 'border-pos' : 'border-neg'} ${me === p.slot ? 'ring-2 ring-accent' : ''}`}>{h && <HeroPortrait hero={h} fill />}</span>
+                <span className={`block aspect-square overflow-hidden rounded-md border-b-2 ${P.ours(radiant) ? 'border-pos' : 'border-neg'} ${me === p.slot ? 'ring-2 ring-accent' : ''}`}>{h && <HeroPortrait hero={h} fill />}</span>
                 <span className="tnum mt-0.5 block text-center text-[10px] font-semibold leading-3 text-muted">{p.kills}/{p.deaths}/{p.assists}</span>
               </li>
             );
@@ -47,20 +48,21 @@ export function MatchResult({ m, me, heroOf, turbo }: {
         {mine && (
           <span className="text-[13px] text-muted">
             <b className={mine.radiant === m.radiantWin ? 'text-pos' : 'text-neg'}>{t(mine.radiant === m.radiantWin ? 'ov.victory' : 'ov.defeat')}</b>
-            {' · '}{t('ov.as', { hero: myHero ? i18n.heroName(myHero) : `#${mine.heroId}`, team: team(mine.radiant) })}
+            {' · '}{P.say('ov.as', mine.radiant, { hero: myHero ? i18n.heroName(myHero) : `#${mine.heroId}` })}
           </span>
         )}
       </div>
       {turbo && <p className="notice mt-3 !text-[12px] !leading-4">{t('turbo.matchNote')}</p>}
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 sm:gap-5">{line(true)}{line(false)}</div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 sm:gap-5">{line(P.order[0])}{line(P.order[1])}</div>
     </section>
   );
 }
 
 /** 02 · what happened: one headline and up to three facts from the data. */
-export function SummaryBlock({ overview }: { overview: MatchOverview }) {
-  const { t, lang } = useI18n();
-  const team = (s: Side) => t(s === 'radiant' ? 'match.radiant' : 'match.dire');
+export function SummaryBlock({ overview, mySide = null }: { overview: MatchOverview; mySide?: Side | null }) {
+  const i18n = useI18n();
+  const { t, lang } = i18n;
+  const P = perspective(i18n, mySide == null ? null : mySide === 'radiant');
   const deficit = overview.facts.find((f) => f.kind === 'deficit');
   const lead = overview.facts.find((f) => f.kind === 'lead');
   const factText = (f: OverviewFact) => {
@@ -77,7 +79,7 @@ export function SummaryBlock({ overview }: { overview: MatchOverview }) {
     <section className="panel p-4 sm:p-6" aria-labelledby="summary-title">
       <div className="label text-accent">{t('summary.kicker')}</div>
       <h2 id="summary-title" className="mt-1 font-display text-[19px] font-bold leading-6 text-ink sm:text-[22px] sm:leading-7">
-        {t(`summary.head.${overview.reason}` as StringKey, { team: team(overview.winner), min: overview.minute, gold: deficit && 'gold' in deficit ? kGold(deficit.gold, lang) : lead && 'gold' in lead ? kGold(lead.gold, lang) : '' })}
+        {P.say(`summary.head.${overview.reason}` as StringKey, overview.winner === 'radiant', { min: overview.minute, gold: deficit && 'gold' in deficit ? kGold(deficit.gold, lang) : lead && 'gold' in lead ? kGold(lead.gold, lang) : '' })}
       </h2>
       {overview.facts.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-1.5">

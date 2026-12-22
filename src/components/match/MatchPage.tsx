@@ -26,6 +26,7 @@ import { DiamondLoader } from '../Brand';
 import { MyMatches } from './MyMatches';
 import { MatchReviewCard, type ReviewState } from './MatchReviewCard';
 import { MatchResult, SummaryBlock, TopMoments } from './MatchSummary';
+import { perspectiveOf } from './side';
 import { isSectionId, MatchAnalysis, SectionChips, sectionsOf, ShareMenu, type SectionId } from './MatchAnalysis';
 import { evidenceFor, feedOf, getMatchEvents, matchOverview, mineOf, performanceVerdict, topMoments, type KeyMoment } from '../../match/summary';
 import { FEED_UI, KeyMomentsFeed, SharedMoment, type FeedUi, type MomentFilter } from './KeyMomentsFeed';
@@ -715,6 +716,9 @@ export default function MatchPage() {
       {model && ctx && !waiting && (() => {
         const heroOfSlot = (slot: number) => heroById?.get(model.players[slot]?.heroId);
         const mySide = mePlayer ? (mePlayer.radiant ? 'radiant' as const : 'dire' as const) : null;
+        const P = perspectiveOf(i18n, model, me);
+        const [first, second] = P.order;
+        const [score1, score2] = P.pair(model.radiantScore, model.direScore);
         const personal = reviewState?.kind === 'ready' && reviewState.review.kind === 'personal' ? reviewState.review : null;
         const toWho = () => document.getElementById('match-who')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         const current = sections.find((s) => s.id === section) ?? null;
@@ -736,9 +740,9 @@ export default function MatchPage() {
                     </span>
                   </div>
                   <div className="tnum mt-1 flex flex-wrap items-baseline gap-x-1.5 text-[13px] font-semibold text-ink sm:gap-x-2 sm:text-[16px]">
-                    <span className={model.radiantWin ? 'text-pos' : 'text-muted'}>{t('match.radiant')}</span>
-                    <span className="whitespace-nowrap font-display text-[17px] font-bold sm:text-[18px]">{model.radiantScore} : {model.direScore}</span>
-                    <span className={!model.radiantWin ? 'text-neg' : 'text-muted'}>{t('match.dire')}</span>
+                    <span className={model.radiantWin === first ? 'text-pos' : 'text-muted'}>{P.label(first)}</span>
+                    <span className="whitespace-nowrap font-display text-[17px] font-bold sm:text-[18px]">{score1} : {score2}</span>
+                    <span className={model.radiantWin === second ? 'text-neg' : 'text-muted'}>{P.label(second)}</span>
                   </div>
                   <div className="mt-0.5 truncate text-[12px] text-muted"><b className="tnum font-semibold text-ink">{clock(model.duration)}</b> · {metaLine(ctx).replace(/^[^·]*·\s*/, '')}</div>
                 </div>
@@ -760,7 +764,7 @@ export default function MatchPage() {
                     return (
                       <button key={p.slot} type="button" role="radio" aria-checked={me === p.slot} onClick={() => chooseMe(p.slot)}
                         title={p.name ? `${name} · ${p.name}` : name} aria-label={name}
-                        className={`aspect-square min-w-0 max-w-10 flex-1 overflow-hidden rounded-md border-b-2 ${p.radiant ? 'border-pos' : 'border-neg'} ${me === p.slot ? 'ring-2 ring-accent' : me == null ? '' : 'opacity-50 hover:opacity-100'} ${p.slot === 5 ? 'ml-2 sm:ml-3' : ''}`}>
+                        className={`aspect-square min-w-0 max-w-10 flex-1 overflow-hidden rounded-md border-b-2 ${P.ours(p.radiant) ? 'border-pos' : 'border-neg'} ${me === p.slot ? 'ring-2 ring-accent' : me == null ? '' : 'opacity-50 hover:opacity-100'} ${p.slot === 5 ? 'ml-2 sm:ml-3' : ''}`}>
                         {h && <HeroPortrait hero={h} fill />}
                       </button>
                     );
@@ -820,7 +824,7 @@ export default function MatchPage() {
               {nav.tab === 'overview' && summary && (
                 <>
                   <MatchResult m={model} me={me} heroOf={heroOfSlot} turbo={ctx.turbo} />
-                  <SummaryBlock overview={summary.overview} />
+                  <SummaryBlock overview={summary.overview} mySide={mySide} />
                   <section className="panel p-4 sm:p-6" aria-labelledby="yours-title">
                     <h2 id="yours-title" className="label mb-2">{t('summary.yours')}</h2>
                     {reviewState && mePlayer ? (
@@ -871,7 +875,7 @@ export default function MatchPage() {
                     compare: cmpState != null,
                     onMode: (compare) => (compare ? openCompare() : navigate({ cmp: null })),
                     node: cmpState && analysis && summary ? (
-                      <PlayerCompare m={model} heroOf={heroOfSlot} pos={analysis.pos.bySlot} posGuessed={analysis.pos.guessed} events={summary.events}
+                      <PlayerCompare m={model} me={me} heroOf={heroOfSlot} pos={analysis.pos.bySlot} posGuessed={analysis.pos.guessed} events={summary.events}
                         components={itemIx?.components} itemName={(k) => itemIx?.names.get(k) ?? k.replace(/_/g, ' ')}
                         state={cmpState} onChange={setCompare} onOpenMoment={(k) => openMoment(k)} />
                     ) : null,

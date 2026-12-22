@@ -9,6 +9,7 @@ import {
 } from '../../match/analyze/compare';
 import type { Hero } from '../../types';
 import { HeroPortrait } from '../HeroPortrait';
+import { perspectiveOf } from './side';
 import { clock } from './momentText';
 import { RecommendationFeedback } from '../RecommendationFeedback';
 
@@ -24,8 +25,10 @@ export interface CompareState { a: number | null; b: number | null; at: Checkpoi
  * every number comes from match/analyze/compare.ts, which never spreads a
  * final total over time; a value missing at a moment shows as "—" with why.
  */
-export function PlayerCompare({ m, heroOf, pos, posGuessed, events, components, itemName, state, onChange, onOpenMoment }: {
+export function PlayerCompare({ m, me = null, heroOf, pos, posGuessed, events, components, itemName, state, onChange, onOpenMoment }: {
   m: MatchModel;
+  /** The chosen player: their team is green. */
+  me?: number | null;
   heroOf: (slot: number) => Hero | undefined;
   pos: Map<number, Pos>;
   posGuessed: boolean;
@@ -40,6 +43,7 @@ export function PlayerCompare({ m, heroOf, pos, posGuessed, events, components, 
   const { t } = i18n;
   const pa = state.a != null ? m.players[state.a] : null;
   const pb = state.b != null ? m.players[state.b] : null;
+  const P = perspectiveOf(i18n, m, me);
   const hero = (slot: number) => { const h = heroOf(slot); return h ? i18n.heroName(h) : `#${m.players[slot]?.heroId}`; };
   const pick = (which: 'a' | 'b', slot: number) => {
     const other = which === 'a' ? state.b : state.a;
@@ -71,7 +75,7 @@ export function PlayerCompare({ m, heroOf, pos, posGuessed, events, components, 
                 return (
                   <button key={p.slot} type="button" role="radio" aria-checked={sel} aria-label={hero(p.slot)} title={p.name ? `${hero(p.slot)} · ${p.name}` : hero(p.slot)}
                     onClick={() => pick(which, p.slot)}
-                    className={`aspect-square min-w-0 max-w-10 flex-1 overflow-hidden rounded-md border-b-2 ${p.radiant ? 'border-pos' : 'border-neg'} ${sel ? `ring-2 ${which === 'a' ? 'ring-accent' : 'ring-ally'}` : 'opacity-45 hover:opacity-100'} ${p.slot === 5 ? 'ml-2 sm:ml-3' : ''}`}>
+                    className={`aspect-square min-w-0 max-w-10 flex-1 overflow-hidden rounded-md border-b-2 ${P.ours(p.radiant) ? 'border-pos' : 'border-neg'} ${sel ? `ring-2 ${which === 'a' ? 'ring-accent' : 'ring-ally'}` : 'opacity-45 hover:opacity-100'} ${p.slot === 5 ? 'ml-2 sm:ml-3' : ''}`}>
                     {h && <HeroPortrait hero={h} fill />}
                   </button>
                 );
@@ -92,15 +96,15 @@ export function PlayerCompare({ m, heroOf, pos, posGuessed, events, components, 
       {!pa || !pb ? (
         <p className="notice">{t(!pa && !pb ? 'pvp.pickBoth' : 'pvp.pickOther')}</p>
       ) : (
-        <Comparison m={m} a={pa} b={pb} heroOf={heroOf} hero={hero} pos={pos} posGuessed={posGuessed} events={events} components={components}
+        <Comparison m={m} me={me} a={pa} b={pb} heroOf={heroOf} hero={hero} pos={pos} posGuessed={posGuessed} events={events} components={components}
           itemName={itemName} at={state.at} onAt={(at) => onChange({ ...state, at })} onOpenMoment={onOpenMoment} />
       )}
     </div>
   );
 }
 
-function Comparison({ m, a, b, heroOf, hero, pos, posGuessed, events, components, itemName, at, onAt, onOpenMoment }: {
-  m: MatchModel; a: MatchPlayer; b: MatchPlayer;
+function Comparison({ m, me, a, b, heroOf, hero, pos, posGuessed, events, components, itemName, at, onAt, onOpenMoment }: {
+  m: MatchModel; me: number | null; a: MatchPlayer; b: MatchPlayer;
   heroOf: (slot: number) => Hero | undefined; hero: (slot: number) => string;
   pos: Map<number, Pos>; posGuessed: boolean; events: KeyMoment[];
   components: Map<string, string[]> | undefined; itemName: (key: string) => string;
@@ -111,6 +115,7 @@ function Comparison({ m, a, b, heroOf, hero, pos, posGuessed, events, components
   const cps = checkpointsFor(m, a, b);
   const cp = cps.find((c) => c.cp === at)?.available ? at : 'end';
   const sameTeam = a.radiant === b.radiant;
+  const P = perspectiveOf(i18n, m, me);
   const [lead, setLead] = useState<LeadMetric>('gold');
   const adv = useMemo(() => advantage(a, b, lead), [a, b, lead]);
   const found = useMemo(() => insights(m, a, b, events, components), [m, a, b, events, components]);
@@ -132,7 +137,7 @@ function Comparison({ m, a, b, heroOf, hero, pos, posGuessed, events, components
           </div>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
-          <span className={p.radiant ? 'text-pos' : 'text-neg'}>{t(p.radiant ? 'match.radiant' : 'match.dire')}</span>
+          <span className={P.ours(p.radiant) ? 'text-pos' : 'text-neg'}>{P.label(p.radiant)}</span>
           {ps && <span>· {t('pvp.pos', { n: ps })}{posGuessed ? ' ≈' : ''}</span>}
         </div>
         <div className="tnum mt-1 text-[18px] font-bold leading-6 text-ink">{p.kills}/{p.deaths}/{p.assists}</div>
