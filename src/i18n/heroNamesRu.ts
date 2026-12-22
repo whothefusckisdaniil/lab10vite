@@ -144,4 +144,5 @@ export const HERO_NAMES_RU: Record<string, RuHeroName> = {
   muerta: { ru: 'Муэрта', aliases: ['муерта'] },
   kez: { ru: 'Кез', aliases: [] },
   largo: { ru: 'Ларго', aliases: ['жаба'] },
+  bex: { ru: 'Бекс и Богг', aliases: ['бекс', 'богг', 'бекс энд богг'] },
 };

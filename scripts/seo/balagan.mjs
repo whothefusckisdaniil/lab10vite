@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { absUrl, esc, frame, pageUrl, SITE } from './render.mjs';
-import { heroSlug, parseRuNames } from './heroes.mjs';
+import { heroSlug, parseEnAliases, parseRuNames } from './heroes.mjs';
 import { sumDays, sumTotals, BUILD_RULE } from '../balagan/stats.mjs';
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react';
@@ -69,6 +69,7 @@ export function loadBalagan(root) {
     ru: JSON.parse(read('scripts/balagan/ru.json')),
     heroes: JSON.parse(read('public/data/heroes.json')),
     ruNames: parseRuNames(read('src/i18n/heroNamesRu.ts')),
+    enAliases: parseEnAliases(read('src/i18n/heroAliasesEn.ts')),
     icons: localIcons(path.join(root, 'public', ICONS_DIR)),
   });
 }
@@ -104,13 +105,22 @@ export const MIN_RUNS = 30;
 /** Under this many runs a build's items are a player's or two: the hero's are shown. */
 export const ITEM_RUNS = 10;
 
-export function makeBalagan({ data: raw, ru, heroes, ruNames, stats = null, icons = new Set() }) {
+/** Initials of a multi-word name, the pair's "&" / "и" left out (as src/data/heroes.ts initialsOf): "Bex & Bogg" → "bb". */
+const findInitials = (name) => {
+  const w = name.toLowerCase().replace(/ё/g, 'е').replace(/['’`]/g, '').split(/[\s.-]+/).filter((x) => x && x !== '&' && !(x === 'и' && name.includes(' и ')));
+  return w.length > 1 ? w.map((x) => x[0]).join('') : '';
+};
+
+export function makeBalagan({ data: raw, ru, heroes, ruNames, enAliases = {}, stats = null, icons = new Set() }) {
   const data = withLocalIcons(raw, icons);
   const byKey = new Map(heroes.map((h) => [h.key.replace(/^npc_dota_hero_/, ''), h]));
   const list = data.heroes.map((h) => {
     const base = byKey.get(h.key);
     const name = base?.name ?? h.key;
-    return { ...h, name, ru: ruNames[h.key]?.ru ?? name, slug: heroSlug(name), melee: base?.attackType === 'Melee', attr: base?.primaryAttr ?? null, roles: base?.roles ?? [] };
+    const ruName = ruNames[h.key]?.ru ?? name;
+    // what the hub's search matches: both names, their initials and the players' slang ("bb" finds Bristleback and Bex & Bogg)
+    const find = [name, ruName, findInitials(name), findInitials(ruName), ...(ruNames[h.key]?.aliases ?? []), ...(enAliases[h.key] ?? [])].filter(Boolean).join(' ').toLowerCase();
+    return { ...h, name, ru: ruName, find, slug: heroSlug(name), melee: base?.attackType === 'Melee', attr: base?.primaryAttr ?? null, roles: base?.roles ?? [] };
   }).sort((a, b) => a.name.localeCompare(b.name));
   const hero = new Map(list.map((h) => [h.key, h]));
   // which heroes can be offered each souvenir and relic
@@ -717,7 +727,7 @@ export function renderBalaganHub(m, lang) {
   const rate = (h) => heroRate(m, h);
   const heroes = [...m.list].sort((a, b) => heroName(a, lang).localeCompare(heroName(b, lang), lang)).map((h, i) => {
     const r = rate(h);
-    return `<a class="bz-hero" href="${heroHref(h, lang)}" data-n="${esc(`${h.name} ${h.ru}`.toLowerCase())}" data-f="${h.free ? 'free ' : ''}${h.melee ? 'melee' : 'ranged'}" data-i="${i}" data-wr="${r ? r.wr.toFixed(4) : ''}"><span class="art"><img src="/heroes/${esc(h.key)}.webp" alt="" width="256" height="144" loading="lazy" decoding="async" />${h.free ? `<em class="fr">${esc(t.free)}</em>` : ''}${r ? `<em class="wr${r.cls}" title="${esc(ru ? `${num(r.n, lang)} забегов за сутки` : `${num(r.n, lang)} runs in the last day`)}">${Math.round(r.wr * 100)}%</em>` : ''}</span><span class="nm">${esc(heroName(h, lang))}</span><span class="sub${h.free ? ' free' : ''}">${esc(h.free ? (h.melee ? t.melee : t.ranged) : t.cogs(h.cost))}${h.chapter2 ? ` · ${esc(t.ch2)}` : ''}</span></a>`;
+    return `<a class="bz-hero" href="${heroHref(h, lang)}" data-n="${esc(h.find)}" data-f="${h.free ? 'free ' : ''}${h.melee ? 'melee' : 'ranged'}" data-i="${i}" data-wr="${r ? r.wr.toFixed(4) : ''}"><span class="art"><img src="/heroes/${esc(h.key)}.webp" alt="" width="256" height="144" loading="lazy" decoding="async" />${h.free ? `<em class="fr">${esc(t.free)}</em>` : ''}${r ? `<em class="wr${r.cls}" title="${esc(ru ? `${num(r.n, lang)} забегов за сутки` : `${num(r.n, lang)} runs in the last day`)}">${Math.round(r.wr * 100)}%</em>` : ''}</span><span class="nm">${esc(heroName(h, lang))}</span><span class="sub${h.free ? ' free' : ''}">${esc(h.free ? (h.melee ? t.melee : t.ranged) : t.cogs(h.cost))}${h.chapter2 ? ` · ${esc(t.ch2)}` : ''}</span></a>`;
   }).join('');
   // the five heroes that win most right now (enough runs only)
   const best = m.list.map((h) => [h, rate(h)]).filter(([, r]) => r).sort((a, b) => b[1].wr - a[1].wr).slice(0, 5);

@@ -39,9 +39,13 @@ function normSearch(s: string): string {
   return s.toLowerCase().replace(/ё/g, 'е').replace(/['’`]/g, '').replace(/[\s.-]+/g, ' ').trim();
 }
 
-/** Initials of a multi-word name: "Sand King" → "sk", "Queen of Pain" → "qop", "Anti-Mage" → "am". */
+/**
+ * Initials of a multi-word name: "Sand King" → "sk", "Queen of Pain" → "qop",
+ * "Anti-Mage" → "am". A pair joined by "&" / "и" counts its two names only:
+ * "Bex & Bogg" → "bb", "Бекс и Богг" → "бб".
+ */
 export function initialsOf(name: string): string | null {
-  const words = normSearch(name).split(' ').filter(Boolean);
+  const words = normSearch(name).split(' ').filter((w) => w && w !== '&' && !(w === 'и' && name.includes(' и ')));
   return words.length > 1 ? words.map((w) => w[0]).join('') : null;
 }
 
@@ -68,10 +72,10 @@ export function searchHeroes(heroes: Hero[], query: string, limit: number = APP_
       ...ruNames.aliases,
       ...(HERO_ALIASES_EN[bare] ?? []),
     ].map(normSearch).filter(Boolean);
-    const initials = initialsOf(h.name);
+    const initials = [initialsOf(h.name), initialsOf(h.nameRu || ruNames.ru)];
     // Exact alias/abbreviation hits ("сф", "вд", "ам", "wr") go first.
     if (fields.some((f) => f === q)) exact.push(h);
-    else if (initials === q) exactInitials.push(h);
+    else if (initials.includes(q)) exactInitials.push(h);
     else if (fields.some((f) => f.startsWith(q))) starts.push(h);
     else if (fields.some((f) => f.includes(q))) contains.push(h);
   }

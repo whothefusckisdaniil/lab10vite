@@ -351,9 +351,10 @@ html:not(.bz-js) .bz-chips, html:not(.bz-js) .bz-find[data-only] select { displa
 .bz-hero:hover, .bz-hero:focus-visible { transform: translateY(-3px); border-color: var(--carnival); box-shadow: 0 14px 30px -14px rgba(192, 75, 255, .55); outline: none; }
 .bz-hero[hidden] { display: none; }
 .bz-hero .art { position: relative; display: block; overflow: hidden; }
-.bz-hero .art img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; transition: transform .3s ease; }
-.bz-hero:hover .art img { transform: scale(1.06); }
-.bz-hero .art::after { content: ''; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, var(--surface)); }
+.bz-hero .art img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; transform: translateZ(0); backface-visibility: hidden; transition: transform .3s ease; }
+.bz-hero:hover .art img { transform: translateZ(0) scale(1.06); }
+/* the fade sits on its own layer above the zooming picture and ends in the card colour, so the zoom never shows a bright seam under it */
+.bz-hero .art::after { content: ''; position: absolute; z-index: 1; inset: 50% 0 0; background: linear-gradient(transparent, var(--surface) 92%); transform: translateZ(0); pointer-events: none; }
 .bz-hero em { position: absolute; top: 7px; z-index: 1; padding: 2px 8px; border-radius: 999px; font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .02em; backdrop-filter: blur(6px); }
 .bz-hero em.fr { left: 7px; color: #06140d; background: var(--pos); }
 .bz-hero em.wr { right: 7px; color: var(--ink); background: rgba(9, 11, 15, .72); border: 1px solid rgba(255, 255, 255, .12); font-variant-numeric: tabular-nums; }

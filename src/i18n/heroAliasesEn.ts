@@ -82,4 +82,5 @@ export const HERO_ALIASES_EN: Record<string, string[]> = {
   snapfire: ['snap'],
   dawnbreaker: ['dawn'],
   primal_beast: ['primal'],
+  bex: ['b&b', 'bex and bogg', 'bogg'],
 };

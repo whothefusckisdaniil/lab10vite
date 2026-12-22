@@ -48,6 +48,12 @@ describe('English hero search', () => {
     expect(initialsOf('Axe')).toBeNull();
   });
 
+  it('a pair hero is found by its two initials, after the hero that owns them as slang', () => {
+    expect(initialsOf('Bex & Bogg')).toBe('bb');
+    for (const q of ['bb', 'бб']) expect(searchHeroes(heroes, q).slice(0, 2).map((h) => h.name), q).toEqual(['Bristleback', 'Bex & Bogg']);
+    for (const q of ['bex', 'bogg', 'b&b', 'бекс']) expect(first(q), q).toBe('Bex & Bogg');
+  });
+
   it('the alias list names real heroes and no alias points to two of them', () => {
     const keys = new Set(heroes.map((h) => h.key.replace('npc_dota_hero_', '')));
     for (const k of Object.keys(HERO_ALIASES_EN)) expect(keys, k).toContain(k);
