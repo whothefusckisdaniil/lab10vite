@@ -119,23 +119,33 @@ async function stepLogs(api, runId, token, jobs) {
 
 async function main() {
   const { TELEGRAM_BOT_TOKEN: bot, TELEGRAM_CHAT_ID: chat, GITHUB_TOKEN: token, GITHUB_REPOSITORY: repo, RUN_ID: runId } = process.env;
-  if (!bot || !chat) { console.log('TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID are not set: nothing sent.'); return; }
+  if (!bot?.trim() || !chat?.trim()) { console.log('TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID are not set: nothing sent.'); return; }
   const api = `https://api.github.com/repos/${repo}`;
   const run = await (await gh(`${api}/actions/runs/${runId}`, token)).json();
   const jobs = (await (await gh(`${api}/actions/runs/${runId}/jobs?per_page=50`, token)).json()).jobs ?? [];
   const logs = await stepLogs(api, runId, token, jobs);
   const { text, silent } = message(run, jobs, logs);
-  const r = await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true, disable_notification: silent }),
-    signal: AbortSignal.timeout(30_000),
-  });
-  // the answer's text only (Telegram's description), never the bot's address
-  if (!r.ok) throw new Error(`Telegram ${r.status}: ${(await r.json().catch(() => ({}))).description ?? ''}`);
+  const send = async (body) => {
+    const r = await fetch(`https://api.telegram.org/bot${bot.trim()}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chat.trim(), disable_web_page_preview: true, disable_notification: silent, ...body }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    // the answer's text only (Telegram's description), never the bot's address
+    return { ok: r.ok, status: r.status, why: r.ok ? '' : String((await r.json().catch(() => ({}))).description ?? '') };
+  };
+  let res = await send({ text, parse_mode: 'HTML' });
+  // markup Telegram does not take: the same text, plain
+  if (!res.ok && /parse entities/i.test(res.why)) res = await send({ text: plain(text) });
+  if (!res.ok) throw new Error(`Telegram ${res.status}: ${res.why}`);
   console.log(`sent: ${run.name} ${run.conclusion}`);
 }
 
+/** The message without its HTML tags, for a plain-text retry. */
+export const plain = (html) => html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  main().catch((e) => { console.error(e.message); process.exit(1); });
+  // as an annotation: the reason shows on the run's page without opening its log
+  main().catch((e) => { console.log(`::error::${String(e.message).replace(/\r?\n/g, ' ')}`); process.exit(1); });
 }
