@@ -1,3 +1,4 @@
+import { logError } from './log.js';
 import satori from 'satori';
 import { Resvg } from '@resvg/resvg-wasm';
 import { env } from './env.js';
@@ -130,12 +131,12 @@ export async function tierPage(req: Request): Promise<Response> {
   const lang = q?.lang ?? (url.searchParams.get('lang') === 'ru' ? 'ru' : 'en');
   const [page, list] = await Promise.all([
     fetch(`${url.origin}/pages/${lang}/heroes.html`, { signal: AbortSignal.timeout(4000) }).then((p) => p.text()),
-    q ? loadHeroes(url.origin).catch(() => null) : null,
+    q ? loadHeroes(url.origin).catch(async (e) => { await logError('tierlist heroes', e, req); return null; }) : null,
   ]);
   let html = page;
   if (q && list) {
     const names = new Map(list.map((h) => [h.id, h.name]));
-    try { html = withTierHead(html, q, (id) => names.get(id)); } catch { /* the plain page */ }
+    try { html = withTierHead(html, q, (id) => names.get(id)); } catch (e) { await logError('tierlist head', e, req); /* the plain page */ }
   }
   // the list is in the address: the same address is always the same page
   return new Response(html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, s-maxage=86400' } });
@@ -208,7 +209,8 @@ export async function tierImage(req: Request): Promise<Response> {
       status: 200,
       headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400, s-maxage=604800, immutable' },
     });
-  } catch {
+  } catch (e) {
+    await logError('tierlist image', e, req);
     return fallback();
   }
 }

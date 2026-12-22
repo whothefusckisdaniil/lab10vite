@@ -1,3 +1,4 @@
+import { logError } from './log.js';
 import { env } from './env.js';
 import { decodeShare, readPlayer, shareTexts, type Lang, type ShareSummary } from './wrappedShare.js';
 
@@ -59,12 +60,12 @@ export async function wrappedPage(req: Request): Promise<Response> {
   const lang = q?.lang ?? (url.searchParams.get('lang') === 'ru' ? 'ru' : 'en');
   const [page, list] = await Promise.all([
     fetch(`${url.origin}/${lang}.html`, { signal: AbortSignal.timeout(4000) }).then((p) => p.text()),
-    q ? loadHeroes(url.origin).catch(() => null) : null,
+    q ? loadHeroes(url.origin).catch(async (e) => { await logError('wrapped heroes', e, req); return null; }) : null,
   ]);
   let html = page;
   const hero = q && list?.find((x) => x.id === q.summary.heroId);
   if (q && hero) {
-    try { html = withWrappedHead(html, q, hero.name); } catch { /* the plain page */ }
+    try { html = withWrappedHead(html, q, hero.name); } catch (e) { await logError('wrapped head', e, req); /* the plain page */ }
   }
   // the numbers are in the address: the same address is always the same page
   return new Response(html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, s-maxage=86400' } });

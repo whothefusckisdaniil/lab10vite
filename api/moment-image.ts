@@ -3,6 +3,7 @@ import { renderMomentPng } from './_lib/momentCard.js';
 import { env } from './_lib/env.js';
 import { wrappedImage } from './_lib/wrappedImage.js';
 import { tierImage } from './_lib/tierlist.js';
+import { logError } from './_lib/log.js';
 
 /** The card image of a shared moment (1200×630 PNG); the site's own image when the moment cannot be drawn. */
 export async function GET(req: Request): Promise<Response> {
@@ -25,7 +26,8 @@ export async function GET(req: Request): Promise<Response> {
         'Cache-Control': r.parsed ? 'public, max-age=86400, s-maxage=604800, immutable' : 'public, max-age=300, s-maxage=600',
       },
     });
-  } catch {
+  } catch (e) {
+    await logError('moment-image', e, req);
     return fallback();
   }
 }

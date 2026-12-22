@@ -1,3 +1,4 @@
+import { logError } from './log.js';
 import { env } from './env.js';
 import { renderWrappedPng } from './wrappedCard.js';
 import { decodeShare, shareTexts } from './wrappedShare.js';
@@ -25,7 +26,8 @@ export async function wrappedImage(req: Request): Promise<Response> {
       status: 200,
       headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400, s-maxage=604800, immutable' },
     });
-  } catch {
+  } catch (e) {
+    await logError('wrapped image', e, req);
     return fallback();
   }
 }

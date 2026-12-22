@@ -10,5 +10,8 @@ export const env = {
   redisUrl: () => process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '',
   redisToken: () => process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '',
   /** STRATZ API token: Wrapped's full match history (api/wrapped-history.ts). Never sent to the browser. */
+  /** Telegram bot and chat for server error alerts (api/_lib/log.ts); without them errors only go to the logs. */
+  telegramBot: () => (process.env.TELEGRAM_BOT_TOKEN ?? '').trim(),
+  telegramChat: () => (process.env.TELEGRAM_CHAT_ID ?? '').trim(),
   stratzToken: () => (process.env.STRATZ_API_TOKEN ?? '').trim().replace(/^Bearer\s+/i, '').replace(/^["']|["']$/g, '').trim(),
 };

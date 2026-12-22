@@ -1,6 +1,7 @@
 import { env } from './_lib/env.js';
 import { json } from './_lib/http.js';
 import { fetchHistoryPage, type HistoryRow, type StratzPage } from './_lib/stratzHistory.js';
+import { logError } from './_lib/log.js';
 import { admit, cachePage, pageKey, redisCmd, release, SEASON_END_S, type Redis } from './_lib/wrappedQueue.js';
 
 /**
@@ -64,8 +65,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       }
       const a = await admit(redis, ticket, ipKey(req), deps.now);
       if (!a.go) return json({ queue: a.position, retryAfter: a.retryAfter }, 429);
-    } catch {
+    } catch (e) {
       // Redis down: no line, no cache — still serve
+      await logError('wrapped-history redis', e, req);
     }
   }
 
@@ -76,8 +78,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       if (res.error === 'timeout') console.warn('wrapped-history: STRATZ timeout');
       return json({ queue: 1, retryAfter: 10 }, 429);
     }
-    // the reason is a status / kind only (no token, no response text): it shows in Vercel's logs and here
-    console.error(`wrapped-history: STRATZ ${res.error}`);
+    // the reason is a status / kind only (no token, no response text): Vercel's logs, Telegram, and here
+    await logError('wrapped-history STRATZ', new Error(`STRATZ ${res.error}`), req);
     return json({ error: 'upstream', reason: res.error }, 502);
   }
   const body = res.hidden ? { rows: [], full: false, hidden: true } : { rows: res.rows, full: res.full };
@@ -85,7 +87,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     try {
       await cachePage(redis, key, JSON.stringify(body), body.full, deps.now);
       if (!body.full) await release(redis, ticket);
-    } catch { /* cache is optional */ }
+    } catch (e) { await logError('wrapped-history cache', e, req); /* cache is optional */ }
   }
   return json(body);
 }

@@ -1,5 +1,6 @@
 import { accountOf, json, sameOrigin } from './_lib/http.js';
 import { cleanSettings, redisStore, type SettingsStore } from './_lib/store.js';
+import { logError } from './_lib/log.js';
 
 /**
  * The signed-in player's synced settings (favourite heroes, roles).
@@ -8,6 +9,16 @@ import { cleanSettings, redisStore, type SettingsStore } from './_lib/store.js';
  *   DELETE → everything stored for this account is removed
  */
 export async function handle(req: Request, store: SettingsStore | null): Promise<Response> {
+  try {
+    return await serve(req, store);
+  } catch (e) {
+    // storage failed or timed out: the app keeps the local copy and syncs later
+    await logError('settings', e, req);
+    return json({ error: 'storage failed' }, 503);
+  }
+}
+
+async function serve(req: Request, store: SettingsStore | null): Promise<Response> {
   const accountId = await accountOf(req);
   if (accountId == null) return json({ error: 'signed out' }, 401);
   if (!store) return json({ error: 'storage is not configured' }, 503);
