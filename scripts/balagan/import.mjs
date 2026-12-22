@@ -21,6 +21,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { locTokens, parseKV1, parseKV3 } from './kv.mjs';
+import { fetchRetry } from './net.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const GT = 'https://raw.githubusercontent.com/SteamDatabase/GameTracking-Dota2/master/';
@@ -50,20 +51,28 @@ async function get(url) {
   const dir = process.env.BALAGAN_CACHE;
   const file = dir && path.join(dir, url.replace(/^https:\/\/raw\.githubusercontent\.com\//, '').replace(/[^a-z0-9._-]+/gi, '_'));
   if (file && existsSync(file)) return readFileSync(file, 'utf8');
-  const r = await fetch(url);
+  // tried again on a network error, 5xx or 429; a failure stops the import before data.json is written
+  const r = await fetchRetry(url);
   if (!r.ok) throw new Error(`${r.status} ${url}`);
   const text = await r.text();
   if (file) { mkdirSync(dir, { recursive: true }); writeFileSync(file, text); }
   return text;
 }
 
-/** Whether the game's CDN has a picture (items/…, abilities/…), checked once per name. */
+/**
+ * Whether the game's CDN has a picture (items/…, abilities/…), checked once per name.
+ * Only a real answer counts: a picture the CDN could not be asked about (no
+ * answer after the retries) stops the import, so a CDN hiccup never drops
+ * icons from the pages — yesterday's data.json stays.
+ */
 async function exists(paths) {
   const out = new Map();
   const queue = [...new Set(paths)];
   await Promise.all(Array.from({ length: 12 }, async () => {
     for (let p; (p = queue.shift()) !== undefined;) {
-      try { out.set(p, (await fetch(`${CDN}/${p}`, { method: 'HEAD' })).ok); } catch { out.set(p, false); }
+      const r = await fetchRetry(`${CDN}/${p}`, { method: 'HEAD' }, { timeoutMs: 15_000 });
+      if (r.status >= 500 || r.status === 429) throw new Error(`CDN ${r.status} for ${p}`);
+      out.set(p, r.ok);
     }
   }));
   return out;

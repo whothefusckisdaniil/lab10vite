@@ -24,6 +24,7 @@ import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseKV1 } from './kv.mjs';
+import { fetchRetry } from './net.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, 'stats.json');
@@ -44,7 +45,13 @@ async function od(url, { method = 'GET', cost = 1, tries = 3 } = {}) {
   for (let i = 0; ; i++) {
     if (limit.day < cost + 20) throw new Error('429 OpenDota day limit');
     if (limit.minute < cost) { await sleep(61_000); limit.minute = 60; }
-    const r = await fetch(url, { method });
+    // a request that never answers must not hold the run: 30 s, then it counts as a failed try
+    let r;
+    try { r = await fetch(url, { method, signal: AbortSignal.timeout(30_000) }); } catch (e) {
+      if (i + 1 >= tries) throw new Error(`no answer: ${url.replace(/sql=.*/, 'sql=…')} (${e.message})`);
+      await sleep(5_000);
+      continue;
+    }
     const m = Number(r.headers.get('x-rate-limit-remaining-minute')), d = Number(r.headers.get('x-rate-limit-remaining-day'));
     if (Number.isFinite(m)) limit.minute = m;
     if (Number.isFinite(d)) limit.day = d;
@@ -354,7 +361,7 @@ async function readStratz(queue, days, { now, until, budget, token, heroById, ma
       let j = null;
       for (let t = 0; t < 3 && !j; t++) {
         asked++;
-        const r = await fetch(STRATZ, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'User-Agent': 'STRATZ_API' }, body: JSON.stringify({ query: q }) }).catch(() => null);
+        const r = await fetch(STRATZ, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'User-Agent': 'STRATZ_API' }, body: JSON.stringify({ query: q }), signal: AbortSignal.timeout(60_000) }).catch(() => null);
         if (r?.ok) j = await r.json().catch(() => null);
         else if (r?.status === 429) await sleep(60_000);
         else await sleep(5_000);
@@ -383,7 +390,7 @@ async function main() {
   const until = Date.now() + Number(arg('--minutes', 70)) * 60_000;
   const data = JSON.parse(readFileSync(path.join(HERE, 'data.json'), 'utf8'));
   const [idsText, odAb, odIt, odHeroes, odItems] = await Promise.all([
-    fetch(IDS).then((r) => { if (!r.ok) throw new Error(`${r.status} ids`); return r.text(); }),
+    fetchRetry(IDS).then((r) => { if (!r.ok) throw new Error(`${r.status} ids`); return r.text(); }),
     json(`${OD}/constants/ability_ids`), json(`${OD}/constants/item_ids`), json(`${OD}/constants/heroes`), json(`${OD}/constants/items`),
   ]);
   const maps = idMaps(idsText, odAb, odIt);

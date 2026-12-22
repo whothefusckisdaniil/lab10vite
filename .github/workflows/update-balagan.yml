@@ -34,7 +34,7 @@ concurrency:
 jobs:
   balagan:
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 110
     permissions:
       contents: write
     steps:
@@ -50,11 +50,27 @@ jobs:
         run: npm ci
 
       - name: Import the mode from the game files
-        run: node scripts/balagan/import.mjs --missing | tee import.log
+        id: import
+        # the game files come from GitHub's raw mirror: each request is retried
+        # (scripts/balagan/net.mjs), and if it still fails the run goes on with
+        # yesterday's data.json, so the statistics are not lost with it
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          node scripts/balagan/import.mjs --missing 2>&1 | tee import.log
+
+      - name: Keep yesterday's game data
+        if: steps.import.outcome == 'failure'
+        run: |
+          git checkout -- scripts/balagan/data.json
+          echo "::warning::The game files could not be imported; yesterday's data.json is kept."
+          { echo '### Midway of Madness: import failed, yesterday'"'"'s game data kept'; echo '```'; tail -n 20 import.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Sample a day of runs (OpenDota, STRATZ)
-        # a failed sample keeps yesterday's statistics
+        # a failed sample keeps yesterday's statistics; a stuck one is stopped
+        # here (its own budget is --minutes 70), so the import is still committed
         continue-on-error: true
+        timeout-minutes: 85
         env:
           # items and leveling of many more runs (400 requests of 100 runs; the token's day allows 15,000)
           STRATZ_API_TOKEN: ${{ secrets.STRATZ_API_TOKEN }}
