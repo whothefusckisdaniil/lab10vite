@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 /**
  * A button that acts only after being held down (pointer, Enter or Space):
  * a fill sweeps across while it is held, letting go early rolls it back, a
  * short tap shakes the button and shows the hint instead.
+ *
+ * The hint floats over the page (a portal, position: fixed) next to the
+ * button and is kept inside the screen: a card's overflow cannot cut it.
  */
 export function HoldButton({ onConfirm, children, hint, holdingLabel, ms = 900, className = '', hintAlign = 'end' }: {
   onConfirm: () => void;
@@ -14,7 +18,7 @@ export function HoldButton({ onConfirm, children, hint, holdingLabel, ms = 900, 
   holdingLabel?: string;
   ms?: number;
   className?: string;
-  /** Which edge of the button the hint lines up with (keep it on screen). */
+  /** Which edge of the button the hint prefers to line up with (it is moved back on screen anyway). */
   hintAlign?: 'start' | 'end';
 }) {
   const [state, setState] = useState<'idle' | 'holding' | 'done'>('idle');
@@ -23,6 +27,31 @@ export function HoldButton({ onConfirm, children, hint, holdingLabel, ms = 900, 
   const timer = useRef<number | null>(null);
   const started = useRef(0);
   const hintTimer = useRef<number | null>(null);
+  const wrap = useRef<HTMLSpanElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+
+  // where the hint goes: under the button (over it when there is no room), lined up with an edge, within the screen
+  useLayoutEffect(() => {
+    if (!showHint) { setPos(null); return; }
+    const place = () => {
+      const b = wrap.current?.getBoundingClientRect();
+      const h = tip.current?.getBoundingClientRect();
+      if (!b || !h) return;
+      const vw = document.documentElement.clientWidth;
+      const vh = window.innerHeight;
+      const M = 8;
+      let left = hintAlign === 'start' ? b.left : b.right - h.width;
+      left = Math.max(M, Math.min(left, vw - M - h.width));
+      let top = b.bottom + 6;
+      if (top + h.height > vh - M) top = b.top - 6 - h.height;
+      setPos({ left, top });
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
+  }, [showHint, hintAlign]);
 
   useEffect(() => () => {
     if (timer.current) window.clearTimeout(timer.current);
@@ -57,7 +86,7 @@ export function HoldButton({ onConfirm, children, hint, holdingLabel, ms = 900, 
   };
 
   return (
-    <span className="hold-wrap">
+    <span className="hold-wrap" ref={wrap}>
       <button
         type="button"
         aria-label={hint}
@@ -75,7 +104,11 @@ export function HoldButton({ onConfirm, children, hint, holdingLabel, ms = 900, 
         <span className="hold-fill" aria-hidden="true" />
         <span className="relative">{state === 'holding' && holdingLabel ? holdingLabel : children}</span>
       </button>
-      <span className={`hold-hint ${hintAlign === 'start' ? 'at-start' : ''} ${showHint ? 'is-on' : ''}`} role="status">{showHint ? hint : ''}</span>
+      <span className="sr-only" role="status">{showHint ? hint : ''}</span>
+      {showHint && typeof document !== 'undefined' && createPortal(
+        <span ref={tip} className={`hold-hint ${pos ? 'is-on' : ''}`} aria-hidden="true" style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' }}>{hint}</span>,
+        document.body,
+      )}
     </span>
   );
 }
