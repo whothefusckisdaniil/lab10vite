@@ -2,7 +2,7 @@ import { PromoScene, PromoWinter } from './season/PromoWinter';
 import { heroPageUrl } from './data/heroPage';
 import { NAV_GLIDE_MS, NavPill } from './components/NavPill';
 import { DraftSkeleton, Handoff } from './components/DraftSkeleton';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { HeroPortrait } from './components/HeroPortrait';
 import { rankProp, resetOnce, trackOnce } from './analytics';
 import { useDraftData } from './data/useDraftData';
@@ -91,6 +91,19 @@ function wrappedFrom(): 'link' | 'direct' {
 }
 
 const TRY_EXAMPLES = ['Puck', 'Tidehunter', 'Juggernaut'];
+/** The draft's keys, under the target switch (PC only: the hero grid is there). */
+function KeyHints() {
+  const { t } = useI18n();
+  const K = ({ children }: { children: ReactNode }) => <kbd className="kbd">{children}</kbd>;
+  return (
+    <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] leading-4 text-muted">
+      <span><K>{t('keys.letters')}</K> {t('keys.search')}</span>
+      <span><K>1</K>–<K>4</K> {t('keys.target')}</span>
+      <span><K>⌫</K> {t('keys.undo')}</span>
+    </p>
+  );
+}
+
 /** Ready drafts for the empty screen: what LastPick does that one-hero counter tables do not. */
 const EXAMPLE_ENEMIES = ['Phantom Assassin', 'Invoker', 'Axe', 'Pudge', 'Crystal Maiden'];
 /** The New Year look's example: a winter enemy five. */
@@ -150,6 +163,8 @@ export default function App() {
   const wrappedPromo = useMemo(() => wrappedPromoOn(window.location.search, new Date()), []);
   const [details, setDetails] = useState<{ c: CandidateScore; lane: Exclude<PositionFilter, 'all'> } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  /** The letter that opened the picker from the keyboard. */
+  const [pickerQuery, setPickerQuery] = useState('');
   const [scrolled, setScrolled] = useState(false);
   // 15 December – 15 January (or ?ny=1 to try it): snow, lights, a greeting
   const ny = useNewYear();
@@ -206,7 +221,7 @@ export default function App() {
   const openPicker = useCallback((target?: Target) => {
     if (target) d.setTarget(target);
     if (window.matchMedia?.(DESKTOP).matches) document.getElementById('pool-search')?.focus();
-    else setPickerOpen(true);
+    else { setPickerQuery(''); setPickerOpen(true); }
   }, [d]);
   const closePicker = useCallback(() => setPickerOpen(false), []);
 
@@ -222,6 +237,52 @@ export default function App() {
   const resultsKey = [d.enemies.join(), d.allies.join(), d.bans.join(), d.position, d.rank].join('|');
   const name = (id: number) => { const h = d.heroById.get(id); return h ? i18n.heroName(h) : `#${id}`; };
   const showMain = page === 'main' && !(SHOW_PLAYGROUND && view !== 'draft');
+
+  // Keyboard during a pick (PC): typing anywhere searches, 1–4 = enemy / ally / ban / you, Backspace takes the last hero back
+  const keys = useRef({ on: false, isDesktop: false, d, counts });
+  keys.current = { on: showMain && ready && !details, isDesktop, d, counts };
+  useEffect(() => {
+    const TARGETS: Target[] = ['enemy', 'ally', 'ban', 'me'];
+    const onKey = (e: KeyboardEvent) => {
+      const k = keys.current;
+      if (!k.on || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const el = e.target as HTMLElement | null;
+      const search = !!el?.closest?.('[data-hero-search]');
+      const editable = !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+      if (editable && !search) return;
+      // another dialog over the page (share menu, details…): its keys are its own
+      if (!search && document.querySelector('[aria-modal="true"]')) return;
+      const n = '1234'.indexOf(e.key);
+      if (n >= 0) {
+        const to = TARGETS[n];
+        if (to !== 'me' && k.counts[to] >= k.d.limits[to] && k.d.target !== to) return;
+        e.preventDefault();
+        k.d.setTarget(to);
+        return;
+      }
+      if (e.key === 'Backspace') {
+        if (search && (el as HTMLInputElement).value !== '') return;
+        const back = k.d.undo();
+        if (back) { e.preventDefault(); k.d.setTarget(back.to); }
+        return;
+      }
+      if (search) return;
+      if (e.key === '/' || (e.key.length === 1 && /\p{L}/u.test(e.key))) {
+        const input = k.isDesktop ? document.getElementById('pool-search') as HTMLInputElement | null : null;
+        if (input) {
+          // focused now, the letter lands in it (the default action goes to the focused field)
+          if (e.key === '/') e.preventDefault();
+          input.focus();
+        } else {
+          e.preventDefault();
+          setPickerQuery(e.key === '/' ? '' : e.key);
+          setPickerOpen(true);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // Product analytics. A draft counts once its recommendations have been on
   // screen for a moment (picking five heroes in a row is one draft, not five).
@@ -449,7 +510,7 @@ export default function App() {
                   taken={d.taken}
                   onPick={pick}
                   inputId="pool-search"
-                  header={<div className="mb-3"><TargetSwitch value={d.target} onChange={d.setTarget} counts={counts} limits={d.limits} /></div>}
+                  header={<div className="mb-3"><TargetSwitch value={d.target} onChange={d.setTarget} counts={counts} limits={d.limits} /><KeyHints /></div>}
                 />
               )}
             </aside>
@@ -722,6 +783,7 @@ export default function App() {
           limits={d.limits}
           onPick={pick}
           onClose={closePicker}
+          initialQuery={pickerQuery}
         />
       )}
 

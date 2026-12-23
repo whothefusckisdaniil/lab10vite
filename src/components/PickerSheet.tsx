@@ -7,7 +7,7 @@ import { useI18n } from '../i18n';
 /** Bottom sheet hero picker (85% height). It stays open after a pick, so five
  *  enemies take five taps; it closes when the current list fills up, on
  *  "Done", on the scrim, on Escape or on a swipe down. */
-export function PickerSheet({ heroes, taken, target, setTarget, counts, limits, onPick, onClose }: {
+export function PickerSheet({ heroes, taken, target, setTarget, counts, limits, onPick, onClose, initialQuery = '' }: {
   heroes: Hero[];
   taken: Set<number>;
   target: Target;
@@ -16,6 +16,8 @@ export function PickerSheet({ heroes, taken, target, setTarget, counts, limits, 
   limits: Record<Target, number>;
   onPick: (h: Hero) => void;
   onClose: () => void;
+  /** Opened by typing on a keyboard: the letter typed. */
+  initialQuery?: string;
 }) {
   const { t } = useI18n();
   const [drag, setDrag] = useState(0);
@@ -92,7 +94,7 @@ export function PickerSheet({ heroes, taken, target, setTarget, counts, limits, 
           </div>
         </div>
         <div className="min-h-0 flex-1 px-4">
-          <HeroPool heroes={heroes} taken={taken} onPick={onPick} autoFocus />
+          <HeroPool heroes={heroes} taken={taken} onPick={onPick} autoFocus initialQuery={initialQuery} />
         </div>
       </div>
     </>

@@ -166,11 +166,12 @@ export function TargetSwitch({ value, onChange, counts, limits }: {
   ];
   return (
     <div className="seg seg-sm" role="radiogroup" aria-label={t('target.title')}>
-      {items.map((it) => (
+      {items.map((it, i) => (
         <button
           key={it.id}
           type="button"
           role="radio"
+          aria-keyshortcuts={String(i + 1)}
           aria-checked={value === it.id}
           disabled={it.id !== 'me' && counts[it.id] >= limits[it.id] && value !== it.id}
           onClick={() => onChange(it.id)}

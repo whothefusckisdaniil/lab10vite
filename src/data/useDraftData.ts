@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useRef, useEffect, useMemo, useState } from 'react';
 import { APP_CONFIG, type PositionFilter } from '../config';
 import type { CandidateScore, Hero, MatchupRow } from '../types';
 import {
@@ -365,6 +365,8 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
 
   /** Put a hero into the enemy team, your team or the bans. A hero lives in
    *  one place only: adding it somewhere moves it out of the others. */
+  /** What was added, in order: Backspace takes the last one still on the board back off. */
+  const added = useRef<{ id: number; to: PickTarget }[]>([]);
   const addHero = useCallback((id: number, to: PickTarget) => {
     const lists: Record<PickTarget, [number[], (f: (p: number[]) => number[]) => void]> = {
       enemy: [enemies, setEnemies], ally: [allies, setAllies], ban: [bans, setBans], me: [meList, setMeList],
@@ -378,6 +380,7 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
     }
     if (to === 'me') setMeList([id]);
     else lists[to][1]((prev) => (prev.includes(id) || prev.length >= LIMITS[to] ? prev : [...prev, id]));
+    added.current.push({ id, to });
   }, [enemies, allies, bans, meList]);
 
   const remove = useCallback((id: number, from: PickTarget) => {
@@ -385,7 +388,18 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
     set((prev) => prev.filter((x) => x !== id));
   }, []);
 
+  /** Take the last added hero back off the board; where it was (null: nothing to undo). */
+  const undo = useCallback((): { id: number; to: PickTarget } | null => {
+    const now: Record<PickTarget, number[]> = { enemy: enemies, ally: allies, ban: bans, me: meList };
+    while (added.current.length) {
+      const x = added.current.pop()!;
+      if (now[x.to].includes(x.id)) { remove(x.id, x.to); return x; }
+    }
+    return null;
+  }, [enemies, allies, bans, meList, remove]);
+
   const clearAll = useCallback(() => {
+    added.current = [];
     setEnemies([]);
     setAllies([]);
     setAllyPosSet({});
@@ -396,6 +410,7 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
 
   /** Replace the whole draft at once (the example drafts of the empty screen). */
   const loadDraft = useCallback((next: { enemies: number[]; allies?: number[]; me?: number | null }) => {
+    added.current = [];
     setEnemies(next.enemies.slice(0, LIMITS.enemy));
     setAllies((next.allies ?? []).slice(0, LIMITS.ally));
     setAllyPosSet({});
@@ -426,6 +441,7 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
     limits: LIMITS,
     addHero,
     remove,
+    undo,
     clearAll,
     loadDraft,
     // kept for callers that only deal with enemies

@@ -659,6 +659,8 @@ body {
     .hold-btn, .hold-btn.is-holding, .hold-btn.is-done { transform: none; }
     .hold-btn.nudge-0, .hold-btn.nudge-1 { animation: none; }
   }
+  /* a key in a keyboard hint */
+  .kbd { display: inline-block; min-width: 18px; padding: 0 4px; border: 1px solid var(--color-line-2); border-bottom-width: 2px; border-radius: 5px; background: var(--color-surface-2); font: 600 10px/15px var(--font-sans, inherit); color: var(--color-ink); text-align: center; }
   /* a round icon-only chip (the New Year snow switch) */
   .chip-icon { width: 36px; padding: 0; justify-content: center; }
 

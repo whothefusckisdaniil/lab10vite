@@ -12,17 +12,19 @@ const ATTR_DOT: Record<Attr, string> = { any: '', str: '#E5484D', agi: '#3DDC97'
 /** Hero grid with search (RU + EN + slang) and attribute tabs. Tap = pick.
  *  Used in the picker sheet (phones, tablets) and as the always-visible left
  *  column on desktop. */
-export function HeroPool({ heroes, taken, onPick, autoFocus = false, inputId, header }: {
+export function HeroPool({ heroes, taken, onPick, autoFocus = false, inputId, header, initialQuery = '' }: {
   heroes: Hero[];
   taken: Set<number>;
   onPick: (h: Hero) => void;
   autoFocus?: boolean;
   inputId?: string;
   header?: ReactNode;
+  /** The search opened by typing: the letter typed is already in it. */
+  initialQuery?: string;
 }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initialQuery);
   const [attr, setAttr] = useState<Attr>('any');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -57,6 +59,7 @@ export function HeroPool({ heroes, taken, onPick, autoFocus = false, inputId, he
         <input
           ref={inputRef}
           id={inputId}
+          data-hero-search=""
           value={q}
           autoFocus={autoFocus}
           onChange={(e) => setQ(e.target.value)}
