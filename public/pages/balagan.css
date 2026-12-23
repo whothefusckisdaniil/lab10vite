@@ -459,6 +459,8 @@ details.bz-more[open] > summary { margin-bottom: 12px; }
 .bz-plancta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: 40px; padding: 20px 22px; border-radius: 18px; border: 1px solid rgba(255, 180, 58, .3); background: radial-gradient(80% 140% at 100% 0%, rgba(255, 180, 58, .14), transparent 60%), var(--surface); }
 .bz-plancta h2 { margin: 0 0 6px; }
 .bz-plancta p { margin: 0; max-width: 640px; }
+.bz-dota { margin-top: 24px; border-color: var(--line); background: var(--surface); }
+.bz-dota-go { display: flex; flex-wrap: wrap; gap: 10px; }
 html.ny .bz-plan-bar { top: calc(var(--head-h, 60px) + 8px); }
 .bz-item, .bz-relic { transition: border-color .12s ease; }
 .bz-item:hover, .bz-relic:hover { border-color: #3a4558; }

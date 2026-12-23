@@ -541,9 +541,9 @@ const fewMark = (lang, g) => (g < FEW_GAMES ? `<span class="few" title="${esc(FE
 
 const COPY = {
   en: {
-    metaTitle: (p) => `Dota 2 Meta Heroes ${p} — Tier List by Rank & Role | LastPick`,
+    metaTitle: (p) => `Dota 2 Meta ${p}: Hero Tier List & Win Rates by Rank and Role | LastPick`,
     metaDesc: (p, n) => `The Dota 2 ${p} meta from ${n} recent matches: every hero's tier, win rate and pick rate by rank and position, and how its win rate changes with rank. Updated daily.`,
-    metaH1: (p) => `Dota 2 meta heroes · ${p}`,
+    metaH1: (p) => `Dota 2 meta ${p}: hero tier list and win rates`,
     metaLead: (p, n) => `Tier, win rate and pick rate of every hero in patch ${p}, from ${n} public matches — for your rank and your role. The “By rank” line shows how a hero's win rate moves from Herald to Divine.`,
     best: 'Best heroes for each role',
     bestLead: 'The top five by win rate at each position, all ranks.',
@@ -580,9 +580,9 @@ const COPY = {
     ctaBtn: 'Open the draft',
   },
   ru: {
-    metaTitle: (p) => `Мета Dota 2 ${p} — тир-лист героев по рангу и роли | LastPick`,
+    metaTitle: (p) => `Мета Dota 2 ${p}: тир-лист и винрейт героев по рангу и роли | LastPick`,
     metaDesc: (p, n) => `Мета доты ${p}: тир-лист героев Dota 2 по ${n} свежим матчам — тир, винрейт и пикрейт по рангу и позиции, кто растёт с рангом. Каждый день.`,
-    metaH1: (p) => `Мета-герои Dota 2 · ${p}`,
+    metaH1: (p) => `Мета Dota 2 ${p}: тир-лист и винрейт героев`,
     metaLead: (p, n) => `Тир, винрейт и пикрейт каждого героя в патче ${p} по ${n} публичным матчам — под твой ранг и твою роль. Линия «По рангам» показывает, как винрейт героя меняется от Рекрута до Божества.`,
     best: 'Лучшие герои на каждую роль',
     bestLead: 'Пятёрка по винрейту на каждой позиции, все ранги.',

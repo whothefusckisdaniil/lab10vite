@@ -20,7 +20,7 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { absUrl, esc, frame, pageUrl, SITE } from './render.mjs';
+import { absUrl, appLink, esc, frame, pageUrl, SITE } from './render.mjs';
 import { heroSlug, parseEnAliases, parseRuNames } from './heroes.mjs';
 import { sumDays, sumTotals, BUILD_RULE } from '../balagan/stats.mjs';
 
@@ -120,7 +120,7 @@ export function makeBalagan({ data: raw, ru, heroes, ruNames, enAliases = {}, st
     const ruName = ruNames[h.key]?.ru ?? name;
     // what the hub's search matches: both names, their initials and the players' slang ("bb" finds Bristleback and Bex & Bogg)
     const find = [name, ruName, findInitials(name), findInitials(ruName), ...(ruNames[h.key]?.aliases ?? []), ...(enAliases[h.key] ?? [])].filter(Boolean).join(' ').toLowerCase();
-    return { ...h, name, ru: ruName, find, slug: heroSlug(name), melee: base?.attackType === 'Melee', attr: base?.primaryAttr ?? null, roles: base?.roles ?? [] };
+    return { ...h, id: base?.id ?? null, name, ru: ruName, find, slug: heroSlug(name), melee: base?.attackType === 'Melee', attr: base?.primaryAttr ?? null, roles: base?.roles ?? [] };
   }).sort((a, b) => a.name.localeCompare(b.name));
   const hero = new Map(list.map((h) => [h.key, h]));
   // which heroes can be offered each souvenir and relic
@@ -746,6 +746,7 @@ export function renderBalaganHub(m, lang) {
 <div class="bz-facts">${facts.map(([n, l]) => `<div><b>${esc(String(n))}</b><span>${esc(l)}</span></div>`).join('')}</div>
 </div>
 ${bestHtml}
+${dotaCta(null, lang)}
 <section id="heroes">
 <h2>${esc(ru ? 'Кем играешь?' : 'Who are you playing?')}</h2>
 <div class="bz-find" data-only="heroes"><input type="search" placeholder="${esc(ru ? 'Найти героя' : 'Find a hero')}" aria-label="${esc(ru ? 'Найти героя' : 'Find a hero')}" autocomplete="off" /><div class="bz-chips" role="group" aria-label="${esc(ru ? 'Фильтр' : 'Filter')}">${chips.map(([v, l], i) => `<button type="button" data-v="${v}" aria-pressed="${i ? 'false' : 'true'}">${esc(l)}</button>`).join('')}</div>${best.length >= 3 ? `<select aria-label="${esc(ru ? 'Порядок' : 'Order')}"><option value="az">${esc(ru ? 'По алфавиту' : 'A–Z')}</option><option value="wr">${esc(ru ? 'По доле побед' : 'By win rate')}</option></select>` : ''}</div>
@@ -773,6 +774,34 @@ document.documentElement.classList.add('bz-js');})();</script>`;
 /* ------------------------------------------------------------------ */
 /* /balagan/<hero>                                                    */
 /* ------------------------------------------------------------------ */
+
+/**
+ * From the event to the rest of the site: most visitors come from search for
+ * the event, and the event ends — the same hero in regular Dota (its counters
+ * and build), the draft and the match analysis. h = null: the hub's version.
+ */
+function dotaCta(h, lang) {
+  const ru = lang === 'ru';
+  const name = h ? heroName(h, lang) : '';
+  const links = h ? [
+    [pageUrl(`heroes/${h.slug}`, lang), ru ? `${name}: контрпики и сборка` : `${name}: counters and build`, ''],
+    ...(h.id != null ? [[appLink(`/?enemy=${h.id}`, lang), ru ? `Кем контрить ${name}` : `Who counters ${name}`, ' ghost']] : []),
+    [pageUrl('match-analysis', lang), ru ? 'Разобрать свой матч' : 'Analyze your match', ' ghost'],
+  ] : [
+    [appLink('/', lang), ru ? 'Подобрать контрпик' : 'Find a counter pick', ''],
+    [pageUrl('heroes', lang), ru ? 'Мета и винрейт героев' : 'Meta and hero win rates', ' ghost'],
+    [pageUrl('match-analysis', lang), ru ? 'Разобрать свой матч' : 'Analyze your match', ' ghost'],
+  ];
+  const title = h ? (ru ? `${name} в обычной Dota 2` : `${name} in regular Dota 2`) : (ru ? 'Не только Балаган' : 'Not just this event');
+  const text = h
+    ? (ru ? 'Тот же герой в рейтинге: кто его контрит, что собирать против конкретных врагов и какой у него винрейт на вашем ранге. Обновляется каждый день.' : 'The same hero in ranked: its counters, what to build against the enemy draft and its win rate at your rank. Updated daily.')
+    : (ru ? 'LastPick помогает и в обычной Dota 2: контрпики под драфт врага, мета и винрейт героев по рангам, разбор ваших матчей. Бесплатно и без регистрации.' : 'LastPick helps in regular Dota 2 too: counter picks for the enemy draft, the meta and hero win rates by rank, and an analysis of your matches. Free, no sign-up.');
+  return `<section class="bz-plancta bz-dota">
+<div><h2>${esc(title)}</h2>
+<p>${esc(text)}</p></div>
+<div class="bz-dota-go">${links.map(([href, label, cls]) => `<a class="btn${cls}" href="${esc(href)}">${esc(label)}</a>`).join('')}</div>
+</section>`;
+}
 
 export function renderBalaganHero(m, key, lang) {
   const h = m.hero.get(key);
@@ -935,6 +964,7 @@ ${augs ? `<section id="augments"><h2>${esc(ru ? 'Все примочки по с
 <p>${esc(ru ? '«Странный обмен» — общее для всех героев дерево улучшений за шестерёнки: 8 веток, 64 узла. Спланируй его в планировщике и сохрани ссылку.' : 'The Strange Exchange is one upgrade tree for every hero, bought with Cogs: 8 branches, 64 nodes. Plan it and keep the link.')}</p></div>
 <a class="btn" href="${pageUrl(`${BALAGAN}/upgrades`, lang)}">${esc(ru ? 'Открыть планировщик' : 'Open the planner')}</a>
 </section>
+${dotaCta(h, lang)}
 ${faqHtml(lang, faq)}
 <section><h2>${esc(ru ? 'Другие герои' : 'Other heroes')}</h2><div class="bz-others">${others}</div></section>
 <p class="bz-src">${esc(t.src(m.build))}</p>
@@ -977,10 +1007,10 @@ export function renderBalaganRelics(m, lang) {
   const slug = `${BALAGAN}/relics`;
   const keys = Object.keys(m.data.antiques).sort((a, b) => (m.data.antiques[a].cost ?? 0) - (m.data.antiques[b].cost ?? 0));
   const n = keys.length;
-  const title = ru ? `Реликвии героя в Балагане безумия (${n}) — рецепты и эффекты` : `Midway of Madness antiques (${n}) — recipes and effects`;
+  const title = ru ? `Все реликвии Балагана безумия (${n}): рецепты, эффекты, у каких героев` : `All Midway of Madness antiques (${n}): recipes, effects, which heroes`;
   const description = ru ? `Все ${n} реликвий «Балагана безумия»: из каких предметов собирать, сколько стоит рецепт, что дают и у каких героев они в наборе. Фильтр по герою.` : `All ${n} Midway of Madness antiques: what to build them from, the recipe cost, what they give and which heroes get them. Filter by hero.`;
   const body = `<main class="wrap wide">
-<div class="hero bz-banner"><p class="eyebrow">${esc(t.mode)}</p><h1>${esc(ru ? `Реликвии героя (${n})` : `Antiques (${n})`)}</h1>
+<div class="hero bz-banner"><p class="eyebrow">${esc(t.mode)}</p><h1>${esc(ru ? `Все реликвии Балагана безумия (${n})` : `All Midway of Madness antiques (${n})`)}</h1>
 <p class="lead">${esc(ru ? 'Реликвии — предметы события из набора героя: лавка предлагает только их. Покупай готовой или собирай по рецепту из обычных предметов и доплаты. У части реликвий несколько рецептов на выбор.' : 'Antiques are the event\'s items from a hero\'s set: the shop only offers those. Buy one ready or build it from regular items plus a fee; some have several recipes to choose from.')}</p></div>
 <div class="bz-find"><input type="search" placeholder="${esc(ru ? 'Поиск по названию или эффекту' : 'Search by name or effect')}" aria-label="${esc(ru ? 'Поиск реликвии' : 'Search antiques')}" autocomplete="off" />${heroSelect(m, lang)}</div>
 <p class="bz-count">${esc(ru ? 'Найдено:' : 'Found:')} <b>${n}</b></p>
