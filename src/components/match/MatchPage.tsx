@@ -19,6 +19,7 @@ import { fights as findFights } from '../../match/analyze/fights';
 import { laning as findLaning } from '../../match/analyze/lanes';
 import { deaths as findDeaths } from '../../match/analyze/deaths';
 import { wardSummary } from '../../match/analyze/wards';
+import { hindsight } from '../../match/analyze/hindsight';
 import { loadNorms, normGames, type NormFile } from '../../match/norms';
 import type { MatchPlayer } from '../../match/model';
 import { HeroPortrait } from '../HeroPortrait';
@@ -488,7 +489,7 @@ export default function MatchPage() {
       const enemies = model.players.filter((p) => !p.radiant).map((p) => p.heroId);
       const win = winChance({ team, enemies, matchupByEnemy: matchups, synergyByHero: synergy, baseWinrates: base });
       const then = patches?.find((p) => p.id === model.patchId)?.name ?? null;
-      if (alive) setDraft({ status: 'ready', value: { win, bracket: usedBracket, nowPatch: dataset.meta.latestPatch || null, thenPatch: then } });
+      if (alive) setDraft({ status: 'ready', value: { win, bracket: usedBracket, nowPatch: dataset.meta.latestPatch || null, thenPatch: then, tables: { heroes: dataset.heroes, heroById: dataset.heroById, positions: dataset.positions, matchups, synergy, baseWinrates: base } } });
     })().catch(() => alive && setDraft({ status: 'error' }));
     return () => { alive = false; };
   }, [model, dataset, patches]);
@@ -591,21 +592,31 @@ export default function MatchPage() {
   const shareUrl = id ? shareLink(id, shareMe, i18n.lang, null) : '';
 
 
+  // what the draft assistant would have said at your pick
+  const hindsightOf = useMemo(() => {
+    if (!model || me == null || !analysis || draft.status !== 'ready') return null;
+    const pos = analysis.pos.bySlot.get(me);
+    return pos ? hindsight(model, me, pos, draft.value.tables) : null;
+  }, [model, me, analysis, draft]);
+
   const openDraft = useMemo(() => {
     if (!model || me == null || !analysis || !hasRealDraft(model)) return null;
     const p = model.players[me];
     const pos = analysis.pos.bySlot.get(me);
     return () => {
+      // as it was at your pick, when the order is known: the same list as "what should you have picked"
+      const at = hindsightOf?.atPick ? hindsightOf.known : null;
       const search = buildDraftSearch('', {
-        enemies: model.players.filter((x) => x.radiant !== p.radiant).map((x) => x.heroId),
-        allies: model.players.filter((x) => x.radiant === p.radiant && x.slot !== me).map((x) => x.heroId),
+        enemies: at ? at.enemies : model.players.filter((x) => x.radiant !== p.radiant).map((x) => x.heroId),
+        allies: at ? at.allies : model.players.filter((x) => x.radiant === p.radiant && x.slot !== me).map((x) => x.heroId),
+        bans: model.picksBans.filter((x) => !x.pick).map((x) => x.heroId),
         position: pos ? (String(pos) as '1') : 'all',
         rank: lobbyBracket(model) ?? 'ALL',
         lang: i18n.lang,
       });
       window.location.assign(`${langPath(i18n.lang)}${search}`);
     };
-  }, [model, me, analysis, i18n.lang]);
+  }, [model, me, analysis, i18n.lang, hindsightOf]);
 
   // Players → Comparison: the two players and the moment, kept in the address
   const cmpState = useMemo<CompareState | null>(() => {
@@ -644,11 +655,11 @@ export default function MatchPage() {
       m: model, turbo: isTurbo(model), focusTime: focus?.time ?? null, focusN: focus?.n ?? null, focusKind: focus?.kind ?? null, focusUntil: focus?.until ?? null, i18n, heroOf, heroById, me, pos: analysis.pos.bySlot, posGuessed: analysis.pos.guessed,
       verdict: analysis.verdict, swings: analysis.swings, economy: analysis.economy, awards: analysis.awards,
       fights: analysis.fights, laning: analysis.laning, deaths: analysis.deaths, wards: analysis.wards, norms,
-      draft, build, buildSlot, setBuildSlot: setPickedSlot, onOpenDraft: openDraft, onCompare: (slot: number) => openCompareRef.current(slot),
+      draft, hindsight: hindsightOf, build, buildSlot, setBuildSlot: setPickedSlot, onOpenDraft: openDraft, onCompare: (slot: number) => openCompareRef.current(slot),
       patchName: patches?.find((p) => p.id === model.patchId)?.name ?? null,
       card: { site, notAffiliated: t('app.notAffiliated'), footer: t('match.meta', { id: model.id, mode: '', date: '' }).split(' · ')[0] },
     };
-  }, [model, analysis, heroById, i18n, heroOf, me, draft, build, buildSlot, openDraft, patches, site, t, norms, focus]);
+  }, [model, analysis, heroById, i18n, heroOf, me, draft, hindsightOf, build, buildSlot, openDraft, patches, site, t, norms, focus]);
   const slides = useSlides(ctx);
   const sections = useMemo(() => sectionsOf(slides), [slides]);
   const section = sections.some((s) => s.id === nav.section) ? nav.section : sections[0]?.id ?? 'players';

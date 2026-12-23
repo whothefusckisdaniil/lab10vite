@@ -18,6 +18,7 @@ import { DiamondLoader } from '../Brand';
 import type { RecapCard, RecapCardRow } from '../../share/matchCards';
 import { scrollOnce } from './focusScroll';
 import { perspectiveOf, type Persp } from './side';
+import type { Hindsight, HindsightTables } from '../../match/analyze/hindsight';
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react';
 const itemImg = (key: string) => `${CDN}/items/${key}.png`;
@@ -30,6 +31,8 @@ export interface DraftInfo {
   bracket: string | null;
   nowPatch: string | null;
   thenPatch: string | null;
+  /** The tables the chance was computed with (for "what should you have picked"). */
+  tables: HindsightTables;
 }
 
 export interface BuildInfo { review: PurchaseReview; pos: Pos | null; itemName: (key: string) => string }
@@ -62,6 +65,8 @@ export interface RecapCtx {
   /** STRATZ norm file for a player's hero / position (lobby rank, else all ranks). */
   norms: Loadable<(p: MatchPlayer) => { file: NormFile; rank: string } | null>;
   draft: Loadable<DraftInfo>;
+  /** "What should you have picked" for `me` (null: no player chosen, no position, or no list). */
+  hindsight: Hindsight | null;
   build: Loadable<BuildInfo>;
   buildSlot: number;
   setBuildSlot: (slot: number) => void;
@@ -305,7 +310,7 @@ function DraftBody({ c }: { c: RecapCtx }) {
           </ol>
         </div>
       )}
-      {c.onOpenDraft ? (
+      {c.hindsight ? <HindsightBlock c={c} h={c.hindsight} /> : c.onOpenDraft ? (
         <div className="panel-2 mt-4 p-3">
           <div className="text-[14px] font-semibold text-ink">{t('draft.try')}</div>
           <p className="mt-0.5 text-[13px] leading-[18px] text-muted">{t('draft.tryText')}</p>
@@ -318,6 +323,62 @@ function DraftBody({ c }: { c: RecapCtx }) {
         ? t('draft.note', { now: d.nowPatch, rank: rankName, then: d.thenPatch })
         : t('draft.noteSame', { now: d.nowPatch ?? '—', rank: rankName })}{c.turbo ? ` ${t('draft.noteTurbo')}` : ''}</Note>
     </>
+  );
+}
+
+/** "What should you have picked": your hero's place in our list at your pick, the top 3 instead, the draft's chance with each. */
+function HindsightBlock({ c, h }: { c: RecapCtx; h: Hindsight }) {
+  const { t, heroName: nameOf } = c.i18n;
+  const me = c.m.players[c.me!];
+  const pct = (x: number) => Math.round(x * 100);
+  const mine = pct(h.win);
+  const posName = t(`lane.${h.pos}` as StringKey);
+  const best = h.rank === 1;
+  return (
+    <div className="panel-2 mt-4 p-3">
+      <div className="text-[14px] font-semibold text-ink">{t('hind.title')}</div>
+      <p className="mt-0.5 text-[12px] leading-4 text-muted">
+        {h.atPick ? t('hind.atPick', { a: h.known.allies.length, e: h.known.enemies.length }) : t('hind.final')}
+      </p>
+      <div className="mt-3 flex items-center gap-2.5">
+        <Portrait c={c} p={me} size={36} ring />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[14px] font-semibold text-ink">{heroName(c, me)}</div>
+          <div className="text-[12px] leading-4 text-muted">
+            {h.rank != null ? t('hind.rank', { n: h.rank, total: h.total, pos: posName }) : t('hind.notListed', { pos: posName })}
+          </div>
+        </div>
+        <div className="text-right">
+          <div className="tnum font-display text-[20px] font-bold leading-6 text-ink">{mine}%</div>
+          <div className="text-[11px] leading-3 text-muted">{t('hind.chance')}</div>
+        </div>
+      </div>
+      {best ? (
+        <p className="mt-3 text-[13px] leading-[18px] text-pos">✓ {t('hind.best')}</p>
+      ) : h.alternatives.length > 0 && (
+        <>
+          <h4 className="label mb-2 mt-3">{t('hind.instead')}</h4>
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+            {h.alternatives.map((x, i) => {
+              const hero = c.heroById.get(x.heroId);
+              const diff = pct(x.win) - mine;
+              return (
+                <li key={x.heroId} className="flex items-center gap-2.5 rounded-lg border border-line px-2 py-1.5">
+                  <span className="tnum w-4 flex-none text-center text-[12px] text-muted">{i + 1}</span>
+                  <span className="relative inline-block h-7 w-7 shrink-0 overflow-hidden rounded-md">{hero ? <HeroPortrait hero={hero} fill /> : null}</span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{hero ? nameOf(hero) : `#${x.heroId}`}</span>
+                  <span className="tnum text-[13px] font-semibold text-ink">{pct(x.win)}%</span>
+                  <span className={`tnum w-10 flex-none text-right text-[12px] font-semibold ${diff > 0 ? 'text-pos' : diff < 0 ? 'text-neg' : 'text-muted'}`}>{diff > 0 ? '+' : diff < 0 ? '−' : '±'}{Math.abs(diff)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      {c.onOpenDraft && (
+        <button type="button" onClick={c.onOpenDraft} className="btn btn-accent btn-sm mt-3">{t('hind.open')} <span aria-hidden="true">→</span></button>
+      )}
+    </div>
   );
 }
 
@@ -335,9 +396,19 @@ export function draftSlide(c: RecapCtx): Slide {
     node: <div><Kicker>{t('slide.draft')}</Kicker><DraftBody c={c} /></div>,
     card: () => {
       const d = c.draft.status === 'ready' ? c.draft.value : null;
-      const rows: RecapCardRow[] = d ? side(c).order.flatMap((radiant) => edgeRows(c, d.win, radiant).slice(0, 2).map((x) => ({
-        hero: c.heroOf(x.a), title: `${heroName(c, x.a)} vs ${heroName(c, x.b)}`, value: `+${x.pts.toFixed(1)}%`, tone: toneOf(c, radiant),
-      }))) : [];
+      const h = c.hindsight;
+      const rows: RecapCardRow[] = h && c.me != null && h.rank !== 1 && h.alternatives.length
+        ? [
+          { hero: c.heroOf(c.m.players[c.me]), title: h.rank != null ? t('hind.cardMine', { name: heroName(c, c.m.players[c.me]), n: h.rank }) : heroName(c, c.m.players[c.me]), value: `${Math.round(h.win * 100)}%` },
+          ...h.alternatives.map((x) => {
+            const hero = c.heroById.get(x.heroId);
+            const diff = Math.round(x.win * 100) - Math.round(h.win * 100);
+            return { hero, title: hero ? c.i18n.heroName(hero) : `#${x.heroId}`, value: `${Math.round(x.win * 100)}%`, tone: diff > 0 ? ('pos' as const) : diff < 0 ? ('neg' as const) : undefined };
+          }),
+        ]
+        : d ? side(c).order.flatMap((radiant) => edgeRows(c, d.win, radiant).slice(0, 2).map((x) => ({
+          hero: c.heroOf(x.a), title: `${heroName(c, x.a)} vs ${heroName(c, x.b)}`, value: `+${x.pts.toFixed(1)}%`, tone: toneOf(c, radiant),
+        }))) : [];
       return {
         kicker: t('slide.draft'),
         title: d ? draftSentence(c, d.win) : t('slide.draft'),
