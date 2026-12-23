@@ -1289,6 +1289,8 @@ const en = {
   'hind.best': 'Our top pick for this draft. Nothing better to suggest.',
   'hind.instead': 'Our top 3 instead',
   'hind.open': 'Open this draft',
+  'hind.openAtPick': 'As at my pick',
+  'hind.openAtPickHint': 'Only the heroes picked before you: the moment of this list',
   'hind.cardMine': '{name} · #{n} in our list',
 
   'flow.gold': 'Gold',
@@ -2866,6 +2868,8 @@ const ru: Record<StringKey, string> = {
   'hind.best': 'Наш лучший вариант под этот драфт. Предложить лучше нечего.',
   'hind.instead': 'Наш топ-3 вместо него',
   'hind.open': 'Открыть этот драфт',
+  'hind.openAtPick': 'Как было на моём пике',
+  'hind.openAtPickHint': 'Только герои, выбранные до вас: момент, для которого этот список',
   'hind.cardMine': '{name} · №{n} в нашем списке',
 
   'flow.gold': 'Золото',

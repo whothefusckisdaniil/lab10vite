@@ -70,7 +70,8 @@ export interface RecapCtx {
   build: Loadable<BuildInfo>;
   buildSlot: number;
   setBuildSlot: (slot: number) => void;
-  onOpenDraft: (() => void) | null;
+  /** Opens the whole draft in the assistant; atPick: only what was known at your pick. */
+  onOpenDraft: ((atPick?: boolean) => void) | null;
   /** Players → Comparison with this player first. */
   onCompare?: (slot: number) => void;
   patchName: string | null;
@@ -314,7 +315,7 @@ function DraftBody({ c }: { c: RecapCtx }) {
         <div className="panel-2 mt-4 p-3">
           <div className="text-[14px] font-semibold text-ink">{t('draft.try')}</div>
           <p className="mt-0.5 text-[13px] leading-[18px] text-muted">{t('draft.tryText')}</p>
-          <button type="button" onClick={c.onOpenDraft} className="btn btn-accent btn-sm mt-2">{t('draft.tryGo')} <span aria-hidden="true">→</span></button>
+          <button type="button" onClick={() => c.onOpenDraft?.()} className="btn btn-accent btn-sm mt-2">{t('draft.tryGo')} <span aria-hidden="true">→</span></button>
         </div>
       ) : (
         <p className="mt-4 text-[13px] leading-[18px] text-muted">{t('draft.try')} {t('draft.tryNeedMe')}</p>
@@ -376,7 +377,12 @@ function HindsightBlock({ c, h }: { c: RecapCtx; h: Hindsight }) {
         </>
       )}
       {c.onOpenDraft && (
-        <button type="button" onClick={c.onOpenDraft} className="btn btn-accent btn-sm mt-3">{t('hind.open')} <span aria-hidden="true">→</span></button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => c.onOpenDraft?.()} className="btn btn-accent btn-sm">{t('hind.open')} <span aria-hidden="true">→</span></button>
+          {h.atPick && (
+            <button type="button" onClick={() => c.onOpenDraft?.(true)} className="btn btn-ghost btn-sm" title={t('hind.openAtPickHint')}>{t('hind.openAtPick')}</button>
+          )}
+        </div>
       )}
     </div>
   );

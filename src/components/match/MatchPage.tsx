@@ -603,9 +603,9 @@ export default function MatchPage() {
     if (!model || me == null || !analysis || !hasRealDraft(model)) return null;
     const p = model.players[me];
     const pos = analysis.pos.bySlot.get(me);
-    return () => {
-      // as it was at your pick, when the order is known: the same list as "what should you have picked"
-      const at = hindsightOf?.atPick ? hindsightOf.known : null;
+    /** The whole draft; atPick: as it was at your pick (the same list as "what should you have picked"). */
+    return (atPick = false) => {
+      const at = atPick && hindsightOf?.atPick ? hindsightOf.known : null;
       const search = buildDraftSearch('', {
         enemies: at ? at.enemies : model.players.filter((x) => x.radiant !== p.radiant).map((x) => x.heroId),
         allies: at ? at.allies : model.players.filter((x) => x.radiant === p.radiant && x.slot !== me).map((x) => x.heroId),
