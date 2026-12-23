@@ -30,6 +30,7 @@ import { DraftValidation } from './components/DraftValidation';
 import { MatchErrorBoundary } from './components/match/MatchErrorBoundary';
 import { Avatar, PoolChip, PoolResults } from './components/player/PoolResults';
 import { SteamDataControls } from './components/player/SteamAccount';
+import { HomeBack } from './components/player/HomeBack';
 import { setPoolOn, useMe } from './player/usePlayer';
 import { isWrappedPath, isWrappedUrl, WRAPPED_YEAR, wrappedPath, wrappedPreview, wrappedPromoOn } from './wrapped/entry';
 
@@ -186,6 +187,20 @@ export default function App() {
     setPage(next);
     window.scrollTo({ top: 0 });
   }
+
+  /** A match's analysis as you (the home page's last match). */
+  function openMatch(matchId: number) {
+    try {
+      const p = new URLSearchParams();
+      p.set('match', String(matchId));
+      if (me.id) p.set('me', String(me.id));
+      window.history.pushState(null, '', `${langPath(i18n.lang)}?${p.toString()}`);
+    } catch { /* sandboxed */ }
+    setPage('match');
+    window.scrollTo({ top: 0 });
+  }
+  /** A saved, open profile: the empty draft page greets them back. */
+  const returning = !!me.profile && !me.profile.hidden && me.id === me.profile.id;
 
   /** Empty slot / search: the desktop grid is always visible, elsewhere the sheet opens. */
   const openPicker = useCallback((target?: Target) => {
@@ -519,6 +534,8 @@ export default function App() {
               )}
               {!hasDraft ? (
                 <div className="fade-in">
+                  {/* someone who came back: their last match, goal, week and heroes after the patch first */}
+                  {returning && me.profile && <HomeBack profile={me.profile} heroById={d.heroById} onOpenMatch={openMatch} onProfile={() => go('profile')} />}
                   {/* Short prompt: the draft is still the main action. */}
                   <div className="flex flex-col items-center px-4 pb-6 pt-4 text-center md:pt-2">
                     <EmptyDiamonds />
@@ -537,7 +554,7 @@ export default function App() {
                       })}
                     </div>
                     {/* the two things one-hero counter tables cannot do, one click away */}
-                    {(() => {
+                    {!returning && (() => {
                       const ids = (names: string[]) => names.map((n) => heroByName.get(n.toLowerCase())).filter((x): x is number => x !== undefined);
                       const enemies = ids(exampleNames), team = ids(EXAMPLE_TEAM), me = heroByName.get(EXAMPLE_ME.toLowerCase());
                       if (enemies.length !== 5 || team.length !== 4 || me === undefined) return null;
