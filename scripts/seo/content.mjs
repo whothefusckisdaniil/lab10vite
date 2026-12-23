@@ -228,7 +228,7 @@ export const PAGES = {
       steps: ['Open “My profile” and enter your Dota ID, a link or a nickname.', 'Press “This is me” to keep it on this device — or sign in with Steam to have it everywhere.', 'Use the tabs: Overview, Heroes, Patches, Friends and the profile card to share.'],
       faq: [
         ['Why do I see 0 games?', 'Your match data is hidden. In Dota 2 turn on “Expose Public Match Data” (Settings → Options → Social) and play a match: games from then on will show up.'],
-        ['Do I need to sign in?', 'No. Signing in with Steam is optional — it keeps your favourite heroes and roles on every device.'],
+        ['Do I need to sign in?', 'No. Signing in with Steam is optional — it keeps your favourite heroes, roles and goals on every device.'],
       ],
       related: ['counter-picks', 'match-analysis', 'player-comparison'],
     },
@@ -247,7 +247,7 @@ export const PAGES = {
       steps: ['Откройте «Мой профиль» и введите Dota ID, ссылку или ник.', 'Нажмите «Это я», чтобы запомнить профиль на этом устройстве, — или войдите через Steam, чтобы он был везде.', 'Пользуйтесь вкладками: «Обзор», «Герои», «Патчи», «Друзья» и «Карточка» для отправки.'],
       faq: [
         ['Почему у меня 0 игр?', 'Данные матчей скрыты. В Dota 2 включите «Общедоступная история матчей» (Настройки → Опции → Социальное) и сыграйте матч: игры с этого момента начнут появляться.'],
-        ['Нужно ли входить в аккаунт?', 'Нет. Вход через Steam — по желанию: он хранит любимых героев и роли на всех устройствах.'],
+        ['Нужно ли входить в аккаунт?', 'Нет. Вход через Steam — по желанию: он хранит любимых героев, роли и цели на всех устройствах.'],
       ],
       related: ['counter-picks', 'match-analysis', 'player-comparison'],
     },

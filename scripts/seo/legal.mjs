@@ -6,7 +6,7 @@
 
 export const LEGAL_SLUGS = ['privacy', 'terms', 'contact'];
 export const CONTACT = 'contact@lastpick.pro';
-export const UPDATED = { en: '1 December 2026', ru: '1 декабря 2026 г.' };
+export const UPDATED = { en: '23 December 2026', ru: '23 декабря 2026 г.' };
 
 const mail = `<a href="mailto:${CONTACT}">${CONTACT}</a>`;
 
@@ -23,7 +23,7 @@ export const LEGAL = {
         { h: 'In short', list: [
           'No account is needed. Without signing in, nothing about you is stored on our servers.',
           'What you type (a Dota ID, a match ID, your settings) stays in your browser and is sent only to the public data service OpenDota, straight from your browser.',
-          'Signing in with Steam is optional. Then we keep your Dota account number with your favourite heroes and roles, so they follow you to every device.',
+          'Signing in with Steam is optional. Then we keep your Dota account number with your favourite heroes, roles and improvement goals, so they follow you to every device.',
           'Statistics are anonymous: no cookies, nothing stored on your device for analytics, no Steam or Dota IDs, no nicknames.',
           'You can delete everything we keep at any time.',
         ] },
@@ -78,7 +78,7 @@ export const LEGAL = {
         { h: 'Коротко', list: [
           'Аккаунт не нужен. Без входа на наших серверах о вас ничего не хранится.',
           'То, что вы вводите (Dota ID, ID матча, настройки), остаётся в вашем браузере и отправляется только в публичный сервис данных OpenDota — напрямую из браузера.',
-          'Вход через Steam — по желанию. Тогда мы храним номер вашего Dota-аккаунта вместе с любимыми героями и ролями, чтобы они были на всех ваших устройствах.',
+          'Вход через Steam — по желанию. Тогда мы храним номер вашего Dota-аккаунта вместе с любимыми героями, ролями и целями, чтобы они были на всех ваших устройствах.',
           'Статистика анонимная: без cookies, на вашем устройстве для аналитики ничего не хранится, без Steam и Dota ID, без ников.',
           'Всё, что мы храним, можно удалить в любой момент.',
         ] },

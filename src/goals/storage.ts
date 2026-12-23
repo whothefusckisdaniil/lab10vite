@@ -39,6 +39,15 @@ const isGoal = (g: unknown): g is ImprovementGoal => {
     && typeof x.createdAt === 'number';
 };
 
+/** Goals from any source (this browser, the server): only valid ones, in the current shape. */
+export function goalsFrom(raw: { active?: unknown; past?: unknown } | null | undefined): GoalState {
+  if (!raw || typeof raw !== 'object') return EMPTY_GOALS;
+  return {
+    active: isGoal(raw.active) && raw.active.status === 'active' ? migrate(raw.active) : null,
+    past: Array.isArray(raw.past) ? raw.past.filter(isGoal).filter((g) => g.status !== 'active').map(migrate) : [],
+  };
+}
+
 /** This browser only. Unreadable or foreign data counts as "no goals" instead of breaking the page. */
 export function localGoalStore(storage: Pick<Storage, 'getItem' | 'setItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): GoalStore {
   return {
@@ -46,10 +55,7 @@ export function localGoalStore(storage: Pick<Storage, 'getItem' | 'setItem'> | n
       try {
         const raw = JSON.parse(storage?.getItem(KEY) ?? 'null') as { v?: number; active?: unknown; past?: unknown[] } | null;
         if (!raw || typeof raw.v !== 'number' || raw.v < 1 || raw.v > VERSION) return EMPTY_GOALS;
-        return {
-          active: isGoal(raw.active) && raw.active.status === 'active' ? migrate(raw.active) : null,
-          past: Array.isArray(raw.past) ? raw.past.filter(isGoal).filter((g) => g.status !== 'active').map(migrate) : [],
-        };
+        return goalsFrom(raw);
       } catch {
         return EMPTY_GOALS;
       }

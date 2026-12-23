@@ -45,7 +45,7 @@ describe('Steam sync of favourites and roles', () => {
     await vi.advanceTimersByTimeAsync(600);
     const puts = calls.filter((c) => c.method === 'PUT');
     expect(puts).toHaveLength(1);
-    expect(puts[0]).toEqual({ method: 'PUT', path: '/api/settings', body: { favorites: [14, 91], roles: ['1', '2'] } });
+    expect(puts[0]).toEqual({ method: 'PUT', path: '/api/settings', body: { favorites: [14, 91], roles: ['1', '2'], goals: { active: null, past: [] } } });
   });
 
   it('an empty server takes what this browser already has', async () => {
@@ -54,7 +54,21 @@ describe('Steam sync of favourites and roles', () => {
     const m = await import('./usePlayer');
     await m.startAccount(); await flush();
     await vi.advanceTimersByTimeAsync(600);
-    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ favorites: [5, 6], roles: [] });
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ favorites: [5, 6], roles: [], goals: { active: null, past: [] } });
+  });
+
+  it('goals: the account\'s come in, merged with this browser\'s, and the union goes back', async () => {
+    const g = (id: string, createdAt: number) => ({ id, accountId: 1001, heroId: 1, gameMode: 22, metric: 'gpm', lowerIsBetter: false, baseline: { value: 500, sample: 10 }, sourceMatchId: 1, createdAt, status: 'active' });
+    const { calls, store } = setup({ me: { available: true, signedIn: true, accountId: 1001 }, settings: { favorites: [], roles: [], updatedAt: 1, goals: { active: g('pc', 100), past: [] } } });
+    store.set('lp.goals', JSON.stringify({ v: 2, active: g('phone', 300), past: [] }));
+    const m = await import('./usePlayer');
+    const goals = await import('../goals/useGoals');
+    await m.startAccount(); await flush();
+    expect(goals.getGoals().active?.id).toBe('phone');
+    expect(goals.getGoals().past[0]).toMatchObject({ id: 'pc', status: 'replaced' });
+    await vi.advanceTimersByTimeAsync(600);
+    const put = calls.find((c) => c.method === 'PUT')?.body as { goals: { active: { id: string } } };
+    expect(put.goals.active.id).toBe('phone');
   });
 
   it('signed out: nothing leaves the browser', async () => {

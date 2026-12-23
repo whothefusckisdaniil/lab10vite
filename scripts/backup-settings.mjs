@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Backup of what signed-in players keep on the server (Upstash Redis,
- * `lp:settings:<accountId>` → favourite heroes and roles).
+ * `lp:settings:<accountId>` → favourite heroes, roles and goals).
  *
  *   node scripts/backup-settings.mjs backup  <out.enc>             KV_REST_API_URL, KV_REST_API_READ_ONLY_TOKEN (or KV_REST_API_TOKEN), BACKUP_PASSPHRASE
  *   node scripts/backup-settings.mjs restore <in.enc> [--apply]    KV_REST_API_URL, KV_REST_API_TOKEN, BACKUP_PASSPHRASE

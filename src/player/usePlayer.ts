@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { fetchProfile, PlayerError, type PlayerErrorKind, type PlayerProfile } from './api';
-import { accountApi, type Account } from './account';
+import { accountApi, type SyncedSettings, type Account } from './account';
+import { getGoals, onLocalGoalChange, replaceGoals } from '../goals/useGoals';
+import { goalsFrom } from '../goals/storage';
+import { mergeGoals, sameGoals } from '../goals/merge';
 
 /**
  * "This is me": the saved Dota ID and its profile, shared by the profile page
@@ -97,18 +100,23 @@ function schedulePush() {
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(async () => {
     pushTimer = null;
-    const ok = await accountApi.putSettings({ favorites: state.favorites, roles: state.roles });
+    const ok = await accountApi.putSettings({ favorites: state.favorites, roles: state.roles, goals: getGoals() });
     set({ syncError: !ok });
   }, 500);
 }
 
 /** Apply what the server keeps (another device may have changed it), without sending it back. */
-function applyRemote(s: { favorites: number[]; roles: string[] }) {
+function applyRemote(s: SyncedSettings) {
   const favorites = [...new Set(s.favorites)].filter((n) => Number.isInteger(n) && n > 0).slice(0, MAX_FAVORITES);
   const roles = ROLE_IDS.filter((r) => s.roles.includes(r));
   write(FAV_KEY, favorites.length ? favorites.join(',') : null);
   write(ROLES_KEY, roles.length ? roles.join(',') : null);
   set({ favorites, roles, syncError: false });
+  // goals: both devices' merged (a goal started here before signing in is kept); the server gets the union back
+  const remoteGoals = goalsFrom(s.goals);
+  const merged = mergeGoals(getGoals(), remoteGoals);
+  if (!sameGoals(merged, getGoals())) replaceGoals(merged);
+  if (!sameGoals(merged, remoteGoals)) schedulePush();
 }
 
 /** Pull the synced settings; the first time on an account, an empty server takes this browser's. */
@@ -117,8 +125,11 @@ async function pull() {
   const remote = await accountApi.getSettings();
   if (remote === 'error') { set({ syncError: true }); return; }
   if (remote) applyRemote(remote);
-  else if (state.favorites.length || state.roles.length) schedulePush();
+  else if (state.favorites.length || state.roles.length || getGoals().active || getGoals().past.length) schedulePush();
 }
+
+// a goal started, completed or replaced here goes to the account too
+onLocalGoalChange(() => schedulePush());
 
 let accountStarted = false;
 /** Once per page: who is signed in; a signed-in account is "me" and its settings come in. */

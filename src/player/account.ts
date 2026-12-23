@@ -1,6 +1,6 @@
 /**
  * Steam sign-in on the client: who is signed in and their synced settings
- * (favourite heroes, roles) from /api. Without the server part (local dev,
+ * (favourite heroes, roles, improvement goals) from /api. Without the server part (local dev,
  * or sign-in not configured) everything reports "unavailable" and the site
  * keeps working from this browser only.
  */
@@ -10,7 +10,7 @@ export type Account =
   | { kind: 'signedOut' }
   | { kind: 'signedIn'; accountId: number };
 
-export interface SyncedSettings { favorites: number[]; roles: string[]; updatedAt: number }
+export interface SyncedSettings { favorites: number[]; roles: string[]; updatedAt: number; /** Improvement goals; absent when this account never synced any. */ goals?: { active?: unknown; past?: unknown } }
 
 async function call<T>(path: string, init?: RequestInit): Promise<{ status: number; data: T | null }> {
   const res = await fetch(path, { credentials: 'same-origin', ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) } });
@@ -35,7 +35,7 @@ export const accountApi = {
       return status === 200 && data ? data.settings : 'error';
     } catch { return 'error'; }
   },
-  async putSettings(s: { favorites: number[]; roles: string[] }): Promise<boolean> {
+  async putSettings(s: { favorites: number[]; roles: string[]; goals?: unknown }): Promise<boolean> {
     try { return (await call('/api/settings', { method: 'PUT', body: JSON.stringify(s) })).status === 200; } catch { return false; }
   },
   async deleteSettings(): Promise<boolean> {

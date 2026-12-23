@@ -7,7 +7,8 @@ import { redisCmd, type Redis } from './_lib/wrappedQueue.js';
 /**
  * The signed-in player's synced settings (favourite heroes, roles).
  *   GET    → { settings } (null when nothing is stored yet)
- *   PUT    { favorites, roles } → stored, with the server time
+ *   PUT    { favorites, roles, goals? } → stored, with the server time
+ *          (no `goals`: the stored goals stay — an older page never wipes them)
  *   DELETE → everything stored for this account is removed
  */
 export async function handle(req: Request, store: SettingsStore | null, limits: Redis | null = redisCmd()): Promise<Response> {
@@ -33,8 +34,10 @@ async function serve(req: Request, store: SettingsStore | null, limits: Redis | 
   if (req.method === 'PUT') {
     let body: unknown;
     try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
+    if (JSON.stringify(body).length > 64_000) return json({ error: 'too large' }, 413);
     const s = cleanSettings({ ...(body as object), updatedAt: Date.now() });
     if (!s) return json({ error: 'bad settings' }, 400);
+    if (!s.goals) { const old = await store.get(accountId); if (old?.goals) s.goals = old.goals; }
     await store.set(accountId, s);
     return json({ settings: s });
   }

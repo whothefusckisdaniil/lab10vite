@@ -87,3 +87,23 @@ describe('sign out on all devices', () => {
     expect(none.headers.get('set-cookie')).toBeNull();
   });
 });
+
+describe('synced goals', () => {
+  it('stored with the settings, only valid fields; a page without goals never wipes them', async () => {
+    const { cleanGoals } = await import('../_lib/store');
+    const data = new Map<number, unknown>();
+    const store = { get: async (id: number) => (data.get(id) ?? null) as never, set: async (id: number, s: unknown) => void data.set(id, s), delete: async () => {} };
+    const token = await signSession(7, penv.SESSION_SECRET!);
+    const put = (body: unknown) => settings(new Request(`${SITE}/api/settings`, { method: 'PUT', headers: { cookie: `lp_session=${token}`, origin: SITE, host: 'lastpick.pro', 'content-type': 'application/json' }, body: JSON.stringify(body) }), store, null);
+    const g = { id: 'g1', accountId: 7, heroId: 1, gameMode: 22, metric: 'gpm', lowerIsBetter: false, baseline: { value: 500, sample: 10 }, sourceMatchId: 5, createdAt: 1, status: 'active', evil: '<script>' };
+    expect((await put({ favorites: [1], roles: [], goals: { active: g, past: [] } })).status).toBe(200);
+    const saved = data.get(7) as { goals: { active: Record<string, unknown> } };
+    expect(saved.goals.active.id).toBe('g1');
+    expect(saved.goals.active).not.toHaveProperty('evil');
+    // an older page: favourites only
+    expect((await put({ favorites: [2], roles: [] })).status).toBe(200);
+    expect((data.get(7) as { goals: unknown; favorites: number[] }).goals).toEqual(saved.goals);
+    expect(cleanGoals({ active: { ...g, metric: 'nope' }, past: [] })).toEqual({ active: null, past: [] });
+    expect(cleanGoals('x')).toBeNull();
+  });
+});
