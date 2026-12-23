@@ -31,6 +31,7 @@ import { MatchErrorBoundary } from './components/match/MatchErrorBoundary';
 import { Avatar, PoolChip, PoolResults } from './components/player/PoolResults';
 import { SteamDataControls } from './components/player/SteamAccount';
 import { HomeBack } from './components/player/HomeBack';
+import { draftPhase } from './scoring/phase';
 import { setPoolOn, useMe } from './player/usePlayer';
 import { isWrappedPath, isWrappedUrl, WRAPPED_YEAR, wrappedPath, wrappedPreview, wrappedPromoOn } from './wrapped/entry';
 
@@ -91,6 +92,18 @@ function wrappedFrom(): 'link' | 'direct' {
 }
 
 const TRY_EXAMPLES = ['Puck', 'Tidehunter', 'Juggernaut'];
+/** Where the draft is: how much the ranking still guards against enemy picks to come. */
+function PhaseNote({ enemies }: { enemies: number }) {
+  const { t } = useI18n();
+  const phase = draftPhase(enemies);
+  return (
+    <p className="mb-3 flex items-start gap-2 text-[12px] leading-4 text-muted">
+      <span className={`chip-phase ${phase === 'counter' ? 'is-counter' : ''}`}>{t(`phase.${phase}` as StringKey)}</span>
+      <span className="pt-[3px]">{t(`phase.${phase}.text` as StringKey, { n: 5 - enemies })}</span>
+    </p>
+  );
+}
+
 /** The draft's keys, under the target switch (PC only: the hero grid is there). */
 function KeyHints() {
   const { t } = useI18n();
@@ -237,6 +250,8 @@ export default function App() {
   const resultsKey = [d.enemies.join(), d.allies.join(), d.bans.join(), d.position, d.rank].join('|');
   const name = (id: number) => { const h = d.heroById.get(id); return h ? i18n.heroName(h) : `#${id}`; };
   const showMain = page === 'main' && !(SHOW_PLAYGROUND && view !== 'draft');
+  /** Heroes the enemy can still pick. */
+  const openHeroes = useMemo(() => d.heroes.map((h) => h.id).filter((id) => !d.taken.has(id)), [d.heroes, d.taken]);
 
   // Keyboard during a pick (PC): typing anywhere searches, 1–4 = enemy / ally / ban / you, Backspace takes the last hero back
   const keys = useRef({ on: false, isDesktop: false, d, counts });
@@ -641,14 +656,28 @@ export default function App() {
                       );
                     })()}
                   </div>
-                  {/* Before any pick: what is strong on pos 4 / 5 in your rank right now. */}
+                  {/* the ban phase, before any pick: who to ban (against your heroes, else the rank's strongest) */}
+                  <div className="mb-6">
+                    <BanSuggestions
+                      items={d.banSuggestions}
+                      heroById={d.heroById}
+                      canBan={d.bans.length < d.limits.ban}
+                      onBan={(id) => d.addHero(id, 'ban')}
+                      mode={d.banMode}
+                      protect={d.banProtect}
+                    />
+                  </div>
+                  {/* The first pick: strong on the position in your rank and hard to counter. */}
                   <TopSupports
                     stats={d.roleStats}
                     heroes={d.heroes}
                     rank={d.rank}
                     rankOptions={d.rankOptions}
                     onRank={d.setRank}
-                    initialPos={d.position === '4' ? 4 : 5}
+                    initialPos={d.position === 'all' ? 5 : (Number(d.position) as 1 | 2 | 3 | 4 | 5)}
+                    matchups={d.matchups}
+                    baseWinrates={d.baseWinrates}
+                    open={openHeroes}
                   />
                 </div>
               ) : (
@@ -667,6 +696,7 @@ export default function App() {
                     <div className="md:hidden"><ShareMenu card={shareCard} /></div>
                   </div>
 
+                  {d.results && <PhaseNote enemies={d.enemies.length} />}
                   {d.results && <ScoreLegend />}
                   {me.poolWanted && me.status.kind === 'loading' && <div className="notice mb-3">{t('pool.loading')}</div>}
                   {me.poolWanted && me.status.kind === 'error' && <div className="notice mb-3">{t('pool.error')}</div>}

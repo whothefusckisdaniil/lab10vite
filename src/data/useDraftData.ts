@@ -16,6 +16,7 @@ import {
   type Dataset,
 } from './dataset';
 import { scoreCandidates } from '../scoring/engine';
+import { applyPhase, metaBans } from '../scoring/phase';
 import { suggestBans } from '../scoring/bans';
 import { winChance } from '../scoring/winChance';
 import { assignAllyPositions, lanePartner, LANE_PARTNER } from '../scoring/allyPositions';
@@ -323,6 +324,9 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
     lane: laneInputFor(lane),
   }), [heroes, enemies, matchups, heroById, positions, baseWinrates, allies, synergy, me, bans, laneInputFor]);
 
+  /** Ids that cannot be picked again (anywhere in the draft). */
+  const taken = useMemo(() => new Set([...enemies, ...allies, ...bans, ...meList]), [enemies, allies, bans, meList]);
+
   // Auto-recompute (§9): local scoring is fast, no request gate needed.
   const results = useMemo(() => {
     const scoreAllies = allies.length > 0 && !!synergy;
@@ -330,9 +334,14 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
     if (allies.length > 0 && synergyLoading) return null;
     const lanes = position === 'all' ? LANES : [position];
     const out = new Map<Exclude<PositionFilter, 'all'>, CandidateScore[]>();
-    for (const lane of lanes) out.set(lane, scoreCandidates(scoreInputFor(lane), lane));
+    // the draft's order: while enemy picks are still to come, the hard-to-counter heroes of the list go up
+    const open = heroes.map((h) => h.id).filter((id) => !taken.has(id));
+    for (const lane of lanes) {
+      const list = scoreCandidates(scoreInputFor(lane), lane, { topN: APP_CONFIG.scoring.topN * 2 });
+      out.set(lane, applyPhase(list, { enemyCount: enemies.length, open, matchupByEnemy: matchups, baseWinrates }));
+    }
     return out;
-  }, [enemies.length, allies.length, synergy, missingTables.length, rankLoading, synergyLoading, position, scoreInputFor]);
+  }, [enemies.length, allies.length, synergy, missingTables.length, rankLoading, synergyLoading, position, scoreInputFor, heroes, taken, matchups, baseWinrates]);
 
   /** "My pool": the player's heroes against this draft, on the active rank's baselines. */
   const favKey = favorites.join(',');
@@ -344,13 +353,26 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
     return out;
   }, [pool, results, scoreInputFor]);
 
+  /**
+   * The next ban. During the draft: who beats your team (your hero too) and fits theirs.
+   * Before any pick (the ban phase): who beats your hero, else your favourite or most
+   * played heroes, else the strongest heroes of the rank.
+   */
+  const protect = useMemo(() => {
+    if (me) return [me];
+    if (favorites.length) return favorites.slice(0, 3);
+    return (poolProfile?.heroes90.length ? poolProfile.heroes90 : poolProfile?.heroes ?? []).slice(0, 3).map((h) => h.heroId);
+  }, [me, favKey, poolProfile]); // eslint-disable-line react-hooks/exhaustive-deps
+  const banMode: 'draft' | 'protect' | 'meta' = hasDraft ? 'draft' : protect.length ? 'protect' : 'meta';
   const banSuggestions = useMemo(() => {
-    if (!dataset || !hasDraft || rankLoading || synergyLoading) return [];
+    if (!dataset || rankLoading || synergyLoading) return [];
+    if (banMode === 'meta') return metaBans(heroes, baseWinrates, bans);
+    const ours = banMode === 'draft' ? (me ? [...allies, me] : allies) : protect;
     return suggestBans({
-      heroes, allyIds: allies, enemyIds: enemies, excludeIds: me ? [...bans, me] : bans,
+      heroes, allyIds: ours, enemyIds: banMode === 'draft' ? enemies : [], excludeIds: bans,
       matchupByHero: matchups, synergyByHero: synergy, baseWinrates,
     });
-  }, [dataset, hasDraft, rankLoading, synergyLoading, heroes, allies, enemies, bans, me, matchups, synergy, baseWinrates]);
+  }, [dataset, banMode, protect, rankLoading, synergyLoading, heroes, allies, enemies, bans, me, matchups, synergy, baseWinrates]);
 
   /** Full 5 v 5 draft: your team's win chance (your hero counts as the fifth). */
   const team = useMemo(() => (me ? [...allies, me] : allies), [allies, me]);
@@ -419,8 +441,6 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
     setTarget('enemy');
   }, []);
 
-  /** Ids that cannot be picked again (anywhere in the draft). */
-  const taken = useMemo(() => new Set([...enemies, ...allies, ...bans, ...meList]), [enemies, allies, bans, meList]);
 
   return {
     title,
@@ -460,10 +480,17 @@ export function useDraftData({ poolProfile = null, favorites = [] }: { poolProfi
     synergyLoading,
     synergyUnavailable,
     roleStats,
+    /** The active rank's matchup tables and baselines (empty / undefined while they load). */
+    matchups,
+    baseWinrates,
     results,
     pool,
     poolResults,
     banSuggestions,
+    /** What the ban suggestions protect: the draft, your heroes before picks, or nothing yet (the rank's strongest). */
+    banMode,
+    /** Your heroes the pre-pick bans protect. */
+    banProtect: protect,
     draftWin,
     draftWinPending,
     draftWinNeedsMe,

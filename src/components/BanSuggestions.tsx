@@ -6,8 +6,12 @@ import { scoreText } from './CandidateCard';
 
 /** "Who to ban": heroes that counter your team or fit the enemy team.
  *  Clicking one bans it (it then drops out of every list). */
-export function BanSuggestions({ items, heroById, canBan, onBan }: {
+export function BanSuggestions({ items, heroById, canBan, onBan, mode = 'draft', protect = [] }: {
   items: BanSuggestion[];
+  /** draft: against the board; protect: before any pick, against your heroes; meta: the rank's strongest. */
+  mode?: 'draft' | 'protect' | 'meta';
+  /** Your heroes the bans protect (mode protect). */
+  protect?: number[];
   heroById: Map<number, Hero>;
   canBan: boolean;
   onBan: (id: number) => void;
@@ -22,7 +26,9 @@ export function BanSuggestions({ items, heroById, canBan, onBan }: {
     <section className="mt-6" aria-labelledby="ban-suggestions-title">
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <h2 id="ban-suggestions-title" className="label">{t('bans.title')}</h2>
-        <span className="hidden text-[11px] leading-[14px] text-muted sm:block">{t('bans.hint')}</span>
+        <span className="hidden text-[11px] leading-[14px] text-muted sm:block">
+          {mode === 'protect' ? t('bans.hintProtect', { names: names(protect) }) : mode === 'meta' ? t('bans.hintMeta') : t('bans.hint')}
+        </span>
       </div>
       <div className="no-scrollbar -mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-2 md:px-0 2xl:grid-cols-3">
         {items.map((b, i) => {
@@ -47,10 +53,17 @@ export function BanSuggestions({ items, heroById, canBan, onBan }: {
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2">
                   <span className="truncate text-[15px] font-semibold leading-5 text-ink">{name}</span>
-                  <span className="ml-auto shrink-0 text-right leading-none" title={t('bans.threatHint')}>
-                    <span className="tnum block text-[13px] font-semibold text-neg">{scoreText(b.score)}</span>
-                    <span className="mt-0.5 block text-[10px] text-muted">{t('bans.threat')}</span>
-                  </span>
+                  {mode === 'meta' ? (
+                    <span className="ml-auto shrink-0 text-right leading-none" title={t('bans.wrHint')}>
+                      <span className="tnum block text-[13px] font-semibold text-neg">{(50 + b.score).toFixed(1)}%</span>
+                      <span className="mt-0.5 block text-[10px] text-muted">{t('bans.wr')}</span>
+                    </span>
+                  ) : (
+                    <span className="ml-auto shrink-0 text-right leading-none" title={t('bans.threatHint')}>
+                      <span className="tnum block text-[13px] font-semibold text-neg">{scoreText(b.score)}</span>
+                      <span className="mt-0.5 block text-[10px] text-muted">{t('bans.threat')}</span>
+                    </span>
+                  )}
                 </span>
                 {threats.length > 0 && (
                   <span className="mt-0.5 block truncate text-[11px] leading-[14px] text-muted">{t('bans.counters', { names: names(threats.map((x) => x.allyId)) })}</span>

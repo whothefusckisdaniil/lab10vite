@@ -158,6 +158,12 @@ export interface CandidateScore {
   lane?: LaneDetail | null;
   /** What the ranking uses: counter median + wSynergy × synergy median + wLane × lane (pp). */
   draftScore: number;
+  /**
+   * The draft's order (scoring/phase.ts): how much finalScore moved because
+   * enemy picks are still to come (+ hard to counter, − easy to counter), and
+   * the open heroes that counter it most. Absent once every enemy is known.
+   */
+  phase?: { adj: number; counters: number[] };
 }
 
 export type DataStatus =

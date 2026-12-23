@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import type { Hero } from '../types';
 import type { RoleStats } from '../data/dataset';
 import { topHeroesForPosition } from '../scoring/topByRole';
+import { safeFirstPicks } from '../scoring/phase';
+import type { MatchupRow } from '../types';
 import { useI18n } from '../i18n';
 import type { StringKey } from '../i18n/strings';
 import { HeroPortrait } from './HeroPortrait';
@@ -9,21 +11,31 @@ import { Medals } from './Selectors';
 
 const pct = (x: number) => (x * 100 >= 10 ? Math.round(x * 100).toString() : (x * 100).toFixed(1));
 
-/** Empty-draft screen: the strongest pos 4 / pos 5 heroes in the chosen rank,
- *  by their win rate on that position. Shares the rank with the header chip. */
-export function TopSupports({ stats, heroes, rank, rankOptions, onRank, initialPos }: {
+/** Empty-draft screen, the first pick: heroes strong on the position in the
+ *  chosen rank (their win rate there) that the enemy's picks to come can hardly
+ *  counter (scoring/phase.ts). Shares the rank with the header chip. */
+export function TopSupports({ stats, heroes, rank, rankOptions, onRank, initialPos, matchups, baseWinrates, open }: {
   stats: RoleStats | null | undefined;
   heroes: Hero[];
   rank: string;
   rankOptions: string[];
   onRank: (rank: string) => void;
-  initialPos: 4 | 5;
+  initialPos: 1 | 2 | 3 | 4 | 5;
+  /** The rank's matchup tables (empty while loading: the list is by win rate alone). */
+  matchups: Map<number, MatchupRow[]>;
+  baseWinrates: Map<number, number> | undefined;
+  /** Heroes the enemy can still pick (not banned). */
+  open: number[];
 }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const [pos, setPos] = useState<4 | 5>(initialPos);
-  const list = useMemo(() => topHeroesForPosition(stats ?? null, heroes, rank, pos), [stats, heroes, rank, pos]);
+  const [pos, setPos] = useState<1 | 2 | 3 | 4 | 5>(initialPos);
+  const list = useMemo(
+    () => safeFirstPicks(topHeroesForPosition(stats ?? null, heroes, rank, pos, 30), { open, matchupByEnemy: matchups, baseWinrates }),
+    [stats, heroes, rank, pos, open, matchups, baseWinrates],
+  );
   if (stats === null) return null; // snapshot without this layer: hide quietly
+  const heroById = useMemo(() => new Map(heroes.map((h) => [h.id, h])), [heroes]);
   const rankLabel = (id: string) => (id === 'ALL' ? t('rank.all') : t(`rank.${id}` as StringKey));
   const ranks = ['ALL', ...rankOptions];
 
@@ -33,7 +45,7 @@ export function TopSupports({ stats, heroes, rank, rankOptions, onRank, initialP
       <p className="mt-1 text-[13px] leading-4 text-muted">{t('top.sub', { rank: rankLabel(rank) })}</p>
 
       <div className="seg mt-4" role="tablist" aria-label={t('role.select')}>
-        {([4, 5] as const).map((p) => (
+        {([1, 2, 3, 4, 5] as const).map((p) => (
           <button
             key={p}
             type="button"
@@ -42,8 +54,7 @@ export function TopSupports({ stats, heroes, rank, rankOptions, onRank, initialP
             onClick={() => setPos(p)}
             className={`seg-btn ${pos === p ? 'is-active' : ''}`}
           >
-            {t(p === 4 ? 'top.pos4' : 'top.pos5')}
-            <span className="max-sm:hidden"> · {t(p === 4 ? 'top.pos4sub' : 'top.pos5sub')}</span>
+            {t(`pos.${p}` as StringKey)}
           </button>
         ))}
       </div>
@@ -94,6 +105,11 @@ export function TopSupports({ stats, heroes, rank, rankOptions, onRank, initialP
                     {i18n.number(Math.round(x.games))} {i18n.plural(Math.round(x.games), 'game')}
                     <span className="max-sm:hidden"> · {t('top.row', { pick: pct(x.pickRate), share: pct(x.laneShare) })}</span>
                   </span>
+                  {x.risk && x.risk.counters.length > 0 && (
+                    <span className="block truncate text-[11px] leading-[14px] text-muted">
+                      {t('phase.counteredBy')} {x.risk.counters.map((id) => { const h = heroById.get(id); return h ? i18n.heroName(h) : `#${id}`; }).join(', ')}
+                    </span>
+                  )}
                 </span>
                 <span className="shrink-0 text-right">
                   <span className="tnum block font-display text-[16px] font-bold leading-5 text-ink">{x.winrate.toFixed(1)}%</span>

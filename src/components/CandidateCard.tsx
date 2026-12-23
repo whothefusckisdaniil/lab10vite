@@ -90,8 +90,10 @@ export function BestCard({ c, lane, heroById, onViewDetails }: {
           <span className={`badge ${c.synergyScore >= 0 ? 'badge-pos' : 'badge-neg'}`}>{t('card.synergy', { value: scoreText(c.synergyScore) })}</span>
         )}
         {c.lowData && <span className="badge badge-warn">{t('card.limited')}</span>}
+        <PhaseBadge c={c} />
       </div>
       <p className="mt-3 text-[13px] leading-[18px] text-muted">{explainCandidate(c, lane, i18n, heroById)[0]}</p>
+      <CounteredBy c={c} heroById={heroById} />
       {c.lane?.usable && <LaneLine c={c} heroById={heroById} />}
       {(best.length > 0 || worst.length > 0 || goodWith.length > 0) && (
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px] leading-[18px]">
@@ -137,6 +139,7 @@ export function ResultRow({ c, rank, tag, onViewDetails, style, heroById }: {
           ) : rank !== undefined ? (
             <span aria-hidden="true" className="tnum shrink-0 text-[11px] font-semibold text-muted">#{rank}</span>
           ) : null}
+          <PhaseBadge c={c} small />
         </span>
         <span className="block truncate text-[15px] font-semibold leading-5 text-ink">{name}</span>
         <MatchBar c={c} className="mt-1.5 max-w-[160px]" heroById={heroById} />
@@ -144,6 +147,25 @@ export function ResultRow({ c, rank, tag, onViewDetails, style, heroById }: {
       <span className={`tnum shrink-0 font-display text-[16px] font-bold ${scoreTone(c.finalScore)}`}>{scoreText(c.finalScore)}</span>
     </button>
   );
+}
+
+/** The draft's order: this hero is hard (or easy) to counter by the enemy picks still to come. */
+export function PhaseBadge({ c, small = false }: { c: CandidateScore; small?: boolean }) {
+  const { t } = useI18n();
+  if (!c.phase || Math.abs(c.phase.adj) < 0.15) return null;
+  const safe = c.phase.adj > 0;
+  const label = t(safe ? 'phase.safe' : 'phase.risky');
+  return small
+    ? <span className={`shrink-0 text-[11px] font-semibold ${safe ? 'text-pos' : 'text-accent-2'}`} title={t(safe ? 'phase.safeTip' : 'phase.riskyTip')}>{safe ? '◆' : '!'} {label}</span>
+    : <span className={`badge ${safe ? 'badge-pos' : 'badge-warn'}`} title={t(safe ? 'phase.safeTip' : 'phase.riskyTip')}>{label}</span>;
+}
+
+/** "Can be countered by: …" — the open heroes that beat it most (while enemy picks are to come). */
+export function CounteredBy({ c, heroById }: { c: CandidateScore; heroById: Map<number, Hero> }) {
+  const i18n = useI18n();
+  if (!c.phase?.counters.length) return null;
+  const names = c.phase.counters.map((id) => { const h = heroById.get(id); return h ? i18n.heroName(h) : `#${id}`; });
+  return <p className="mt-2 text-[13px] leading-[18px] text-muted">{i18n.t('phase.counteredBy')} <span className="font-semibold text-ink">{names.join(', ')}</span></p>;
 }
 
 /** "Lane with Undying: won 60% of lanes, expected 58%". */
