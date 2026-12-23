@@ -37,7 +37,7 @@ export function enemyProfile(enemies: Hero[]): EnemyProfile {
   const magicHeroes: Hero[] = [];
   const disablers: Hero[] = [];
   const untagged: Hero[] = [];
-  const counters = { brk: [], buff: [], tgt: [], bur: [] } as Record<CounterFlag, Hero[]>;
+  const counters = { brk: [], buff: [], tgt: [], bur: [], mana: [] } as Record<CounterFlag, Hero[]>;
   for (const h of enemies) {
     for (const f of counterTagsFor(h.key)) counters[f].push(h);
     const t: HeroTags | undefined = tagsFor(h.key);
@@ -53,7 +53,7 @@ export function enemyProfile(enemies: Hero[]): EnemyProfile {
   return { count: enemies.length, magicShare: tagged ? magic / tagged : 0, disables, flags, counters, physCarries, magicHeroes, disablers, untagged };
 }
 
-export type RuleId = 'disables' | 'magic' | 'invis' | 'heal' | 'evasion' | 'physical' | 'illusions' | 'mobile' | 'silence' | 'break' | 'dispel' | 'targeted' | 'burst';
+export type RuleId = 'disables' | 'magic' | 'invis' | 'heal' | 'evasion' | 'physical' | 'illusions' | 'mobile' | 'silence' | 'break' | 'dispel' | 'targeted' | 'burst' | 'mana';
 type Pos = 1 | 2 | 3 | 4 | 5;
 
 interface Rule {
@@ -93,7 +93,7 @@ export const RULES: Rule[] = [
     id: 'invis',
     test: (p) => (p.flags.inv.length ? { strength: 1 + 0.5 * (p.flags.inv.length - 1), heroes: p.flags.inv, n: p.flags.inv.length } : null),
     items: [
-      { key: 'dust', pos: [3, 4, 5] },
+      { key: 'dust', pos: [2, 3, 4, 5] },
       { key: 'ward_sentry', pos: SUPPORTS },
       { key: 'gem', pos: [3, 4, 5] },
     ],
@@ -102,7 +102,7 @@ export const RULES: Rule[] = [
     id: 'heal',
     test: (p) => (p.flags.heal.length >= 2 ? { strength: p.flags.heal.length / 2, heroes: p.flags.heal, n: p.flags.heal.length } : null),
     items: [
-      { key: 'spirit_vessel', pos: [3, 4, 5] },
+      { key: 'spirit_vessel', pos: [2, 3, 4, 5] },
       { key: 'skadi', pos: [1, 2] },
       { key: 'shivas_guard', pos: [2, 3] },
     ],
@@ -121,10 +121,14 @@ export const RULES: Rule[] = [
     items: [
       { key: 'ghost', pos: SUPPORTS },
       { key: 'force_staff', pos: SUPPORTS },
+      { key: 'solar_crest', pos: SUPPORTS },
+      { key: 'pavise', pos: SUPPORTS },
       { key: 'crimson_guard', pos: [3] },
       { key: 'heavens_halberd', pos: [3] },
+      { key: 'assault', pos: [1, 3] },
       { key: 'blade_mail', pos: [2, 3] },
       { key: 'shivas_guard', pos: [2, 3] },
+      { key: 'butterfly', pos: [1], attr: ['agi'] },
     ],
   },
   {
@@ -136,6 +140,7 @@ export const RULES: Rule[] = [
     items: [
       { key: 'mjollnir', pos: [1, 2] },
       { key: 'bfury', pos: [1], melee: true },
+      { key: 'radiance', pos: [1, 3] },
       { key: 'shivas_guard', pos: [2, 3] },
       { key: 'crimson_guard', pos: [3] },
     ],
@@ -155,9 +160,11 @@ export const RULES: Rule[] = [
     id: 'silence',
     test: (p) => (p.flags.sil.length >= 2 ? { strength: p.flags.sil.length / 2, heroes: p.flags.sil, n: p.flags.sil.length } : null),
     items: [
+      { key: 'black_king_bar', pos: CORES },
       { key: 'manta', pos: [1, 2], attr: ['agi', 'all'] },
       { key: 'lotus_orb', pos: [3, 4] },
       { key: 'cyclone', pos: [2, 4, 5] },
+      { key: 'guardian_greaves', pos: SUPPORTS },
     ],
   },
   {
@@ -182,7 +189,20 @@ export const RULES: Rule[] = [
   {
     id: 'burst',
     test: (p) => (p.counters.bur.length >= 2 ? { strength: p.counters.bur.length / 2, heroes: p.counters.bur, n: p.counters.bur.length } : null),
-    items: [{ key: 'aeon_disk', pos: [1, 2] }],
+    items: [
+      { key: 'aeon_disk', pos: [1, 2] },
+      { key: 'glimmer_cape', pos: SUPPORTS },
+      { key: 'force_staff', pos: SUPPORTS },
+    ],
+  },
+  {
+    // Storm Spirit or Medusa alone already lives off mana
+    id: 'mana',
+    test: (p) => (p.counters.mana.length ? { strength: 0.75 * p.counters.mana.length, heroes: p.counters.mana, n: p.counters.mana.length } : null),
+    items: [
+      { key: 'diffusal_blade', pos: [1, 2], attr: ['agi'] },
+      { key: 'disperser', pos: [1, 2], attr: ['agi'] },
+    ],
   },
 ];
 
@@ -196,6 +216,8 @@ export const RULE_ITEM_NAMES: Record<string, string> = {
   mjollnir: 'Mjollnir', bfury: 'Battle Fury', orchid: 'Orchid Malevolence', abyssal_blade: 'Abyssal Blade',
   rod_of_atos: 'Rod of Atos', gungir: 'Gleipnir', sheepstick: 'Scythe of Vyse', manta: 'Manta Style',
   cyclone: "Eul's Scepter of Divinity", silver_edge: 'Silver Edge', nullifier: 'Nullifier', sphere: "Linken's Sphere",
+  solar_crest: 'Solar Crest', pavise: 'Pavise', assault: 'Assault Cuirass', butterfly: 'Butterfly', radiance: 'Radiance',
+  guardian_greaves: 'Guardian Greaves', diffusal_blade: 'Diffusal Blade', disperser: 'Disperser',
 };
 
 export interface ItemSuggestion {
@@ -212,6 +234,9 @@ export interface ItemSuggestion {
 }
 
 export const MAX_SUGGESTIONS = 4;
+
+/** An item and its upgrade, suggested by the same rule: never both at once. */
+const SAME_SLOT: [string, string][] = [['diffusal_blade', 'disperser']];
 
 /** Consumables never show up in the builds (they are filtered out there), so
  *  they cannot be checked against them; they are always purchasable. */
@@ -290,6 +315,12 @@ export function suggestItems({ hero, position, enemies, build, itemKeyOf, idOfKe
       s.reasons.push({ rule: rule.id, heroes: hit.heroes, n: hit.n });
       byKey.set(it.key, s);
     }
+  }
+  // one slot, two steps (Diffusal Blade → Disperser): keep the step this hero buys more
+  for (const [x, y] of SAME_SLOT) {
+    const a = byKey.get(x);
+    const b = byKey.get(y);
+    if (a && b) byKey.delete(a.buildPct >= b.buildPct ? y : x);
   }
   return [...byKey.values()].sort((a, b) => b.score - a.score).slice(0, MAX_SUGGESTIONS);
 }

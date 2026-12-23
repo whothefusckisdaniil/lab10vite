@@ -191,8 +191,9 @@ export function tagsFor(heroKey: string): HeroTags | undefined {
  *   buff  strong dispellable saves or buffs on itself / allies (Nullifier)
  *   tgt   a key single-target spell worth blocking (Linken's Sphere, Lotus Orb)
  *   bur   kills in an instant combo (Aeon Disk)
+ *   mana  lives off a big mana pool: burning it turns the hero off (Diffusal Blade)
  */
-export type CounterFlag = 'brk' | 'buff' | 'tgt' | 'bur';
+export type CounterFlag = 'brk' | 'buff' | 'tgt' | 'bur' | 'mana';
 const COUNTER_RAW: Record<CounterFlag, string[]> = {
   brk: [
     'bristleback', 'phantom_assassin', 'spectre', 'huskar', 'slark', 'faceless_void', 'antimage', 'ursa', 'chaos_knight',
@@ -206,6 +207,7 @@ const COUNTER_RAW: Record<CounterFlag, string[]> = {
     'huskar', 'vengefulspirit', 'pudge', 'axe', 'viper', 'lich', 'silencer', 'enigma', 'disruptor', 'shadow_demon',
   ],
   bur: ['lina', 'lion', 'zuus', 'tinker', 'skywrath_mage', 'nyx_assassin', 'phantom_assassin', 'templar_assassin', 'necrolyte', 'queenofpain', 'storm_spirit'],
+  mana: ['storm_spirit', 'medusa', 'obsidian_destroyer', 'tinker', 'leshrac', 'skywrath_mage', 'zuus', 'invoker'],
 };
 const COUNTERS = new Map<string, Set<CounterFlag>>();
 for (const [flag, keys] of Object.entries(COUNTER_RAW) as [CounterFlag, string[]][]) {

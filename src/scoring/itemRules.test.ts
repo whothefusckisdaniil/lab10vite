@@ -142,6 +142,35 @@ describe('counter rules: Break, dispel, single-target spells, burst', () => {
     expect(suggestItems({ hero: byKey('lion'), position: 5, enemies, ...none }).map((x) => x.key)).not.toContain('aeon_disk');
   });
 
+  it('Diffusal Blade for an agility core against a hero living off mana, not for others', () => {
+    const s = suggestItems({ hero: byKey('phantom_lancer'), position: 1, enemies: team('storm_spirit'), ...none });
+    const d = s.find((x) => x.key === 'diffusal_blade');
+    expect(d?.reasons[0].rule).toBe('mana');
+    expect(d?.reasons[0].heroes.map((h) => h.name)).toEqual(['Storm Spirit']);
+    expect(s.map((x) => x.key)).not.toContain('disperser'); // one slot: the item or its upgrade
+    expect(suggestItems({ hero: byKey('sven'), position: 1, enemies: team('storm_spirit'), ...none }).map((x) => x.key)).not.toContain('diffusal_blade');
+    expect(suggestItems({ hero: byKey('phantom_lancer'), position: 1, enemies: team('axe'), ...none }).map((x) => x.key)).not.toContain('diffusal_blade');
+  });
+
+  it('armour for supports and an offlaner against two right-click carries', () => {
+    const enemies = team('phantom_assassin', 'sven');
+    const sup = suggestItems({ hero: byKey('lion'), position: 5, enemies, ...none }).map((x) => x.key);
+    expect(sup).toEqual(expect.arrayContaining(['ghost', 'solar_crest']));
+    expect(suggestItems({ hero: byKey('axe'), position: 3, enemies, ...none }).map((x) => x.key)).toContain('assault');
+  });
+
+  it('BKB for a core against two silences, Glimmer for a support against burst', () => {
+    expect(suggestItems({ hero: byKey('juggernaut'), position: 1, enemies: team('silencer', 'skywrath_mage'), ...none })
+      .find((x) => x.key === 'black_king_bar')?.reasons.map((r) => r.rule)).toContain('silence');
+    expect(suggestItems({ hero: byKey('lion'), position: 5, enemies: team('lina', 'zuus'), ...none }).map((x) => x.key)).toContain('glimmer_cape');
+  });
+
+  it('every rule item has an English name', async () => {
+    const { RULES, RULE_ITEM_NAMES } = await import('./itemRules');
+    const unnamed = RULES.flatMap((r) => r.items.map((i) => i.key)).filter((k) => !RULE_ITEM_NAMES[k]);
+    expect(unnamed).toEqual([]);
+  });
+
   it('every counter-only condition of the ideal build has a rule that can ask for it', async () => {
     const { COUNTER_ONLY } = await import('./idealBuild');
     const { RULES } = await import('./itemRules');
