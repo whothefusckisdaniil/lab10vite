@@ -141,6 +141,8 @@ export const COUNTER_ONLY: Record<string, string> = {
   monkey_king_bar: 'evasion', nullifier: 'dispel', ghost: 'physical', heavens_halberd: 'physical',
   crimson_guard: 'physical', pipe: 'magic', lotus_orb: 'targeted', spirit_vessel: 'heal', mage_slayer: 'magic',
   aeon_disk: 'burst', sphere: 'targeted', gem: 'invis', dust: 'invis', ward_sentry: 'invis',
+  // Break: worth its slot against heroes on passives (Bristleback, PA, Spectre…), not as a filler
+  silver_edge: 'break',
 };
 
 export const FARM_ALTERNATIVES = new Set(['radiance', 'maelstrom', 'mjollnir', 'gleipnir', 'bfury']);

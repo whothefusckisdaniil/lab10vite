@@ -62,7 +62,8 @@ interface Rule {
   test: (p: EnemyProfile) => { strength: number; heroes: Hero[]; n: number } | null;
   /** attackers: also for a right-click carry that rarely buys it — the answer
    *  this draft needs, whatever the hero's average build (MKB vs evasion). */
-  items: { key: string; pos: Pos[]; melee?: boolean; attr?: string[]; attackers?: boolean }[];
+  /** weight: below 1 for a general item that also answers this (Consecrated Wraps vs magic) — a precise answer ranks first. */
+  items: { key: string; pos: Pos[]; melee?: boolean; attr?: string[]; attackers?: boolean; weight?: number }[];
 }
 
 const CORES: Pos[] = [1, 2, 3];
@@ -86,6 +87,7 @@ export const RULES: Rule[] = [
       { key: 'black_king_bar', pos: CORES },
       { key: 'pipe', pos: [3, 4] },
       { key: 'mage_slayer', pos: [1, 2] },
+      { key: 'consecrated_wraps', pos: CORES, weight: 0.5 },
       { key: 'glimmer_cape', pos: SUPPORTS },
     ],
   },
@@ -217,7 +219,7 @@ export const RULE_ITEM_NAMES: Record<string, string> = {
   rod_of_atos: 'Rod of Atos', gungir: 'Gleipnir', sheepstick: 'Scythe of Vyse', manta: 'Manta Style',
   cyclone: "Eul's Scepter of Divinity", silver_edge: 'Silver Edge', nullifier: 'Nullifier', sphere: "Linken's Sphere",
   solar_crest: 'Solar Crest', pavise: 'Pavise', assault: 'Assault Cuirass', butterfly: 'Butterfly', radiance: 'Radiance',
-  guardian_greaves: 'Guardian Greaves', diffusal_blade: 'Diffusal Blade', disperser: 'Disperser',
+  guardian_greaves: 'Guardian Greaves', consecrated_wraps: 'Consecrated Wraps', diffusal_blade: 'Diffusal Blade', disperser: 'Disperser',
 };
 
 export interface ItemSuggestion {
@@ -311,7 +313,7 @@ export function suggestItems({ hero, position, enemies, build, itemKeyOf, idOfKe
       if (rare && !(it.attackers && isAttacker(hero))) continue;
       const s = byKey.get(it.key) ?? { key: it.key, name: RULE_ITEM_NAMES[it.key] ?? it.key, score: 0, buildPct: pct, reasons: [], ...(rare ? { rare: true } : {}), ...(idOfKey?.(it.key) != null ? { id: idOfKey(it.key) } : {}) };
       // stronger trigger → higher; items this hero buys more often fit better
-      s.score += hit.strength * (1 + Math.min(pct, 0.5) * 2);
+      s.score += hit.strength * (it.weight ?? 1) * (1 + Math.min(pct, 0.5) * 2);
       s.reasons.push({ rule: rule.id, heroes: hit.heroes, n: hit.n });
       byKey.set(it.key, s);
     }

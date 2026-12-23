@@ -152,6 +152,24 @@ describe('counter-only items', () => {
     expect(ib.slots.find((s) => s.key === 'monkey_king_bar')?.kind).toBe('draft');
     expect(ib.onDemand).toEqual([]);
   });
+
+  it('Silver Edge only against heroes on passives (Sniper buys it in ~21% of games)', () => {
+    const items: Record<number, [string, string, string[]?]> = { ...ITEMS4, 249: ['silver_edge', 'Silver Edge', ['invis_sword', 'ultimate_orb']] };
+    const sn = { ...SN, items: [...SN.items.filter((x) => x[0] !== 152), [249, 0.21, 33, 50]] } as unknown as Build;
+    const plain = idealBuild(sn, (id) => items[id]);
+    expect(plain.slots.map((s) => s.key)).not.toContain('silver_edge');
+    expect(plain.onDemand.map((x) => x.key)).toContain('silver_edge');
+    const se = { key: 'silver_edge', name: 'Silver Edge', score: 1, buildPct: 0.21, reasons: [] } as ItemSuggestion;
+    expect(idealBuild(sn, (id) => items[id], [se]).slots.find((s) => s.key === 'silver_edge')?.kind).toBe('draft');
+  });
+
+  it('every on-demand condition has its text in both languages', async () => {
+    const { COUNTER_ONLY } = await import('./idealBuild');
+    const { STRINGS } = await import('../i18n/strings');
+    for (const lang of Object.keys(STRINGS) as (keyof typeof STRINGS)[]) {
+      for (const cond of new Set(Object.values(COUNTER_ONLY))) expect((STRINGS[lang] as Record<string, string>)[`build.when.${cond}`], `${lang} build.when.${cond}`).toBeTruthy();
+    }
+  });
 });
 
 describe('draft items that are upgrades', () => {
