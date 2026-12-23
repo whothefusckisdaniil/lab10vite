@@ -21,7 +21,7 @@ export async function handle(req: Request, store: SettingsStore | null, limits: 
 }
 
 async function serve(req: Request, store: SettingsStore | null, limits: Redis | null): Promise<Response> {
-  const accountId = await accountOf(req);
+  const accountId = await accountOf(req, limits);
   if (accountId == null) return json({ error: 'signed out' }, 401);
   // the app syncs a few times a session; a script in a loop stops here, before storage
   const v = await hit([{ key: `settings:${accountId}`, ...LIMITS.settingsPerAccount }], limits);

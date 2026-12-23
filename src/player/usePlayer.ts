@@ -140,6 +140,13 @@ export async function signOut() {
   set({ account: { kind: 'signedOut' }, syncError: false });
 }
 
+/** Sign out on every device (stolen or forgotten cookies stop working); false when the server could not. */
+export async function signOutEverywhere(): Promise<boolean> {
+  const ok = await accountApi.logoutEverywhere();
+  if (ok) set({ account: { kind: 'signedOut' }, syncError: false });
+  return ok;
+}
+
 /** Remove everything stored on the server for this account (local copies stay). */
 export async function deleteServerData(): Promise<boolean> {
   return accountApi.deleteSettings();

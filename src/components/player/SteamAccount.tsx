@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { accountApi } from '../../player/account';
-import { deleteServerData, useMe } from '../../player/usePlayer';
+import { deleteServerData, signOutEverywhere, useMe } from '../../player/usePlayer';
 
 const SteamMark = () => (
   <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">
@@ -62,6 +62,8 @@ export function SteamDataControls() {
   const me = useMe();
   const [confirm, setConfirm] = useState(false);
   const [deleted, setDeleted] = useState<boolean | null>(null);
+  const [confirmAll, setConfirmAll] = useState(false);
+  const [allFailed, setAllFailed] = useState(false);
   if (me.account.kind !== 'signedIn') return null;
   return (
     <div className="mt-4 rounded-xl border border-line p-4">
@@ -78,6 +80,18 @@ export function SteamDataControls() {
         )}
       </div>
       {deleted != null && <p className={`mt-2 text-[12px] ${deleted ? 'text-muted' : 'text-neg'}`}>{t(deleted ? 'steam.deleted' : 'steam.deleteFailed')}</p>}
+      <p className="mt-4 border-t border-line pt-3 text-[13px] leading-[18px] text-muted">{t('steam.signOutAllAsk')}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {confirmAll ? (
+          <>
+            <button type="button" onClick={async () => { const ok = await signOutEverywhere(); setAllFailed(!ok); setConfirmAll(false); }} className="btn btn-ghost btn-sm !border-neg !text-neg">{t('steam.signOutAllYes')}</button>
+            <button type="button" onClick={() => setConfirmAll(false)} className="btn btn-ghost btn-sm">{t('goal.cancel')}</button>
+          </>
+        ) : (
+          <button type="button" onClick={() => { setConfirmAll(true); setAllFailed(false); }} className="btn btn-ghost btn-sm">{t('steam.signOutAll')}</button>
+        )}
+      </div>
+      {allFailed && <p className="mt-2 text-[12px] text-neg" role="alert">{t('steam.signOutAllFailed')}</p>}
     </div>
   );
 }

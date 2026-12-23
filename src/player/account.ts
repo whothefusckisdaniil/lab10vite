@@ -41,6 +41,10 @@ export const accountApi = {
   async deleteSettings(): Promise<boolean> {
     try { return (await call('/api/settings', { method: 'DELETE' })).status === 200; } catch { return false; }
   },
+  /** Every device signed in with this account signed out (this one too); false when the server could not. */
+  async logoutEverywhere(): Promise<boolean> {
+    try { return (await call('/api/auth/logout?all=1', { method: 'POST' })).status === 200; } catch { return false; }
+  },
   async logout(): Promise<void> {
     try { await call('/api/auth/logout', { method: 'POST' }); } catch { /* the cookie expires anyway */ }
   },

@@ -1,5 +1,7 @@
 import { env } from './env.js';
-import { readSession, SESSION_COOKIE, SESSION_DAYS } from './session.js';
+import { readSessionInfo, SESSION_COOKIE, SESSION_DAYS } from './session.js';
+import { revokedBefore } from './revoke.js';
+import type { Redis } from './wrappedQueue.js';
 
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers } });
@@ -17,9 +19,11 @@ export const sessionCookie = (token: string) =>
   `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`;
 export const clearCookie = () => `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 
-/** The signed-in account, or null. */
-export async function accountOf(req: Request): Promise<number | null> {
-  return readSession(cookie(req, SESSION_COOKIE), env.sessionSecret());
+/** The signed-in account, or null (no cookie, a bad or expired one, or one signed out everywhere). */
+export async function accountOf(req: Request, redis?: Redis | null): Promise<number | null> {
+  const s = await readSessionInfo(cookie(req, SESSION_COOKIE), env.sessionSecret());
+  if (!s) return null;
+  return s.issued < (await revokedBefore(s.accountId, redis)) ? null : s.accountId;
 }
 
 /** Writes only from our own pages (the cookie is SameSite=Lax too). */
