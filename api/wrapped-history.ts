@@ -3,6 +3,7 @@ import { json } from './_lib/http.js';
 import { fetchHistoryPage, type HistoryRow, type StratzPage } from './_lib/stratzHistory.js';
 import { logError } from './_lib/log.js';
 import { admit, cachePage, pageKey, redisCmd, release, SEASON_END_S, type Redis } from './_lib/wrappedQueue.js';
+import { ipKey } from './_lib/rateLimit.js';
 
 /**
  * GET /api/wrapped-history?account=<id>&page=<n>&ticket=<random>
@@ -26,14 +27,6 @@ import { admit, cachePage, pageKey, redisCmd, release, SEASON_END_S, type Redis 
 export const HISTORY_FROM = Date.UTC(2026, 0, 1) / 1000 - 14 * 3600;
 export const HISTORY_TO = Date.UTC(2027, 0, 1) / 1000 + 12 * 3600;
 const MAX_PAGE = 60;
-
-/** The caller's address, only as a short hash (a per-minute limit key that expires). */
-function ipKey(req: Request): string {
-  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || req.headers.get('x-real-ip') || 'unknown';
-  let h = 2166136261;
-  for (let i = 0; i < ip.length; i++) h = Math.imul(h ^ ip.charCodeAt(i), 16777619);
-  return (h >>> 0).toString(36);
-}
 
 interface Deps {
   token: string;

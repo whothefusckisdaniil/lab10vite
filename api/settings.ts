@@ -1,6 +1,8 @@
 import { accountOf, json, sameOrigin } from './_lib/http.js';
 import { cleanSettings, redisStore, type SettingsStore } from './_lib/store.js';
 import { logError } from './_lib/log.js';
+import { hit, LIMITS, tooMany } from './_lib/rateLimit.js';
+import { redisCmd, type Redis } from './_lib/wrappedQueue.js';
 
 /**
  * The signed-in player's synced settings (favourite heroes, roles).
@@ -8,9 +10,9 @@ import { logError } from './_lib/log.js';
  *   PUT    { favorites, roles } → stored, with the server time
  *   DELETE → everything stored for this account is removed
  */
-export async function handle(req: Request, store: SettingsStore | null): Promise<Response> {
+export async function handle(req: Request, store: SettingsStore | null, limits: Redis | null = redisCmd()): Promise<Response> {
   try {
-    return await serve(req, store);
+    return await serve(req, store, limits);
   } catch (e) {
     // storage failed or timed out: the app keeps the local copy and syncs later
     await logError('settings', e, req);
@@ -18,9 +20,12 @@ export async function handle(req: Request, store: SettingsStore | null): Promise
   }
 }
 
-async function serve(req: Request, store: SettingsStore | null): Promise<Response> {
+async function serve(req: Request, store: SettingsStore | null, limits: Redis | null): Promise<Response> {
   const accountId = await accountOf(req);
   if (accountId == null) return json({ error: 'signed out' }, 401);
+  // the app syncs a few times a session; a script in a loop stops here, before storage
+  const v = await hit([{ key: `settings:${accountId}`, ...LIMITS.settingsPerAccount }], limits);
+  if (!v.ok) return tooMany(v.retryAfter);
   if (!store) return json({ error: 'storage is not configured' }, 503);
   if (req.method === 'GET') return json({ settings: await store.get(accountId) });
   if (!sameOrigin(req)) return json({ error: 'forbidden' }, 403);

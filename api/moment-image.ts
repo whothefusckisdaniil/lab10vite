@@ -4,10 +4,24 @@ import { env } from './_lib/env.js';
 import { wrappedImage } from './_lib/wrappedImage.js';
 import { tierImage } from './_lib/tierlist.js';
 import { logError } from './_lib/log.js';
+import { hit, ipKey, LIMITS, tooMany } from './_lib/rateLimit.js';
 
 /** The card image of a shared moment (1200×630 PNG); the site's own image when the moment cannot be drawn. */
 export async function GET(req: Request): Promise<Response> {
   const url = new URL(req.url);
+  // repeats come from the CDN; what reaches here is drawn anew, so it is counted
+  const v = await hit([
+    { key: `img:ip:${ipKey(req)}`, ...LIMITS.imagesPerIp },
+    { key: 'img:all', ...LIMITS.imagesTotal },
+  ]);
+  if (!v.ok) {
+    if (v.rule.key === 'img:all') {
+      const e = new Error(`image budget spent: ${LIMITS.imagesTotal.max} per ${LIMITS.imagesTotal.windowS / 60} min`);
+      e.name = 'RateLimit';
+      await logError('images', e, req);
+    }
+    return tooMany(v.retryAfter);
+  }
   // a shared Wrapped's card (same function: the Hobby plan allows 12)
   if (url.searchParams.get('kind') === 'wrapped') return wrappedImage(req);
   // a shared tier list's picture
