@@ -79,6 +79,11 @@ jobs:
           STRATZ_API_TOKEN: ${{ secrets.STRATZ_API_TOKEN }}
         run: npm run update:data
 
+      # Matchup pages: today's pairs join every pair that already had a page,
+      # so an indexed page never turns into a 404 (scripts/seo/remember-pairs.mjs).
+      - name: Remember the matchup pages
+        run: node scripts/seo/remember-pairs.mjs
+
       # A newly released hero: download its portrait as WebP (needs a browser
       # for the conversion, so Chromium is installed only when one is missing).
       # Never blocks the data refresh — the app falls back to the Steam CDN.
@@ -155,7 +160,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add public/data public/heroes
+          git add public/data public/heroes scripts/seo/pairs-seen.json
           git diff --cached --check
           if git diff --cached --quiet; then
             echo "::error::Fingerprint changed but no public/data changes were staged."

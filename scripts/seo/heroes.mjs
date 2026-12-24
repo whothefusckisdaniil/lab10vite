@@ -333,6 +333,7 @@ export function loadHeroData(root) {
     daily: maybe('public/data/daily.json'),
     ru: parseRuNames(readFileSync(path.join(root, 'src/i18n/heroNamesRu.ts'), 'utf8')),
     enAliases: parseEnAliases(readFileSync(path.join(root, 'src/i18n/heroAliasesEn.ts'), 'utf8')),
+    seenPairs: loadSeenPairs(root),
   });
 }
 
@@ -371,7 +372,7 @@ export function makeModel(raw) {
     const tot = s.reduce((a, x) => a + x[0], 0);
     return LANES.filter((p) => s[p - 1][0] >= MIN_POS_GAMES && s[p - 1][0] / tot >= MIN_SHARE).sort((a, b) => s[b - 1][0] - s[a - 1][0]);
   };
-  return { raw, heroes, byId, ids, base, matches, view, mainPositions, patch: raw.meta.latestPatch, generatedAt: raw.meta.generatedAt };
+  return { raw, heroes, byId, ids, base, matches, view, mainPositions, patch: raw.meta.latestPatch, generatedAt: raw.meta.generatedAt, seenPairs: raw.seenPairs ?? [] };
 }
 
 /** Matchups of a hero at a rank: rows with the other hero's win rate and its advantage over this one. */
@@ -1427,14 +1428,36 @@ export const pairSlugs = (model) => [...pairPages(model)].map((k) => { const [a,
 const PAIR_TOP = 8;
 const pairKey = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
 
-/** The set of pair keys ("12-34", smaller id first), computed once per model. */
-export function pairPages(model) {
-  if (model.pairSet) return model.pairSet;
+/** The pairs that ever had a page (scripts/seo/pairs-seen.json, kept by
+ *  scripts/seo/remember-pairs.mjs in the daily data refresh). */
+export const PAIRS_SEEN_FILE = 'scripts/seo/pairs-seen.json';
+export function loadSeenPairs(root) {
+  try { return JSON.parse(readFileSync(path.join(root, PAIRS_SEEN_FILE), 'utf8')).pairs ?? []; } catch { return []; }
+}
+
+/** Today's pairs: each hero's strongest counters both ways (they move from day to day). */
+export function currentPairs(model) {
   const set = new Set();
   for (const h of model.heroes) {
     const p = pairs(model, h.id, 'ALL');
     const top = (sign) => p.filter((x) => sign * x.adv > 0).sort((a, b) => sign * (b.adv - a.adv)).slice(0, PAIR_TOP);
     for (const x of [...top(1), ...top(-1)]) set.add(pairKey(h.id, x.id));
+  }
+  return set;
+}
+
+/**
+ * The set of pair keys ("12-34", smaller id first), computed once per model:
+ * today's pairs plus every pair that had a page before (model.seenPairs) — a
+ * page search engines already show never turns into a 404 because the pair
+ * left today's top 8.
+ */
+export function pairPages(model) {
+  if (model.pairSet) return model.pairSet;
+  const set = currentPairs(model);
+  for (const k of model.seenPairs ?? []) {
+    const [a, b] = String(k).split('-').map(Number);
+    if (a !== b && model.byId.has(a) && model.byId.has(b)) set.add(pairKey(a, b));
   }
   model.pairSet = set;
   return set;

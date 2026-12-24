@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs script
-import { heroSlug, heroSlugs, loadHeroData, metaRows, pairPages, pairPath, pairSlugs, parseRuNames, positionPages, positionSlugs, renderHeroesIndex, renderHeroPage, renderPairPage, renderPositionPage, rowHtml, myMeta, dayTrends, patchShift, daySpark } from './seo/heroes.mjs';
+import { currentPairs, heroSlug, heroSlugs, loadHeroData, makeModel, metaRows, pairPages, pairPath, pairSlugs, parseRuNames, positionPages, positionSlugs, renderHeroesIndex, renderHeroPage, renderPairPage, renderPositionPage, rowHtml, myMeta, dayTrends, patchShift, daySpark } from './seo/heroes.mjs';
 // @ts-expect-error a plain .mjs script
 import { sitemap, sitemapFiles } from './seo/render.mjs';
 import { heroPageUrl, heroSlug as appHeroSlug } from '../src/data/heroPage';
@@ -150,6 +150,14 @@ describe('matchup pages', () => {
     expect(pairPath(model, a, b)).toBe(pairPath(model, b, a));
     const heroes = new Set(heroSlugs(model));
     for (const s of pairSlugs(model)) expect(heroes.has(s)).toBe(false);
+  });
+  it('a pair that had a page keeps it after leaving the top counters; today\'s pairs are all there', () => {
+    const today = currentPairs(makeModel({ ...model.raw, seenPairs: [] }));
+    for (const k of today) expect(keys).toContain(k);
+    const a = model.heroes[0].id, b = model.heroes[1].id;
+    const kept = makeModel({ ...model.raw, seenPairs: [`${Math.max(a, b)}-${Math.min(a, b)}`, '999998-999999'] });
+    expect(pairPages(kept).has(`${Math.min(a, b)}-${Math.max(a, b)}`)).toBe(true);
+    expect([...pairPages(kept)].some((k) => k.includes('999999'))).toBe(false); // a hero that is gone: no page
   });
   for (const lang of ['en', 'ru'] as const) {
     it(`${lang}: every matchup page renders with its head, verdict and rank table`, () => {
