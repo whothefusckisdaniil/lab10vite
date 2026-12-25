@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Hero } from '../../types';
 import type { I18n } from '../../i18n';
 import type { StringKey } from '../../i18n/strings';
@@ -642,6 +642,34 @@ function ecoLines(c: RecapCtx): string[] {
   ];
 }
 
+/**
+ * A player's gold minute by minute, on one scale for all ten (so the shapes
+ * compare, and the end of the line is the old net-worth bar); the minute under
+ * the pointer is shared by every row.
+ */
+function GoldSpark({ p, max, n, hover, onHover, tone }: { p: MatchPlayer; max: number; n: number; hover: number | null; onHover: (m: number | null) => void; tone: string }) {
+  const g = p.goldT;
+  if (!g || g.length < 2 || n < 1) return null;
+  const W = 240, H = 28;
+  const px = (i: number) => (i / n) * W;
+  const py = (v: number) => H - 2 - (v / max) * (H - 4);
+  const line = g.map((v, i) => `${i ? 'L' : 'M'}${px(i).toFixed(1)},${py(v).toFixed(1)}`).join('');
+  const hi = hover != null ? Math.min(hover, g.length - 1) : null;
+  return (
+    <div className="relative mt-1 h-7 w-full touch-pan-y" onPointerMove={(e) => onHover(minuteAt(e, n))} onPointerDown={(e) => onHover(minuteAt(e, n))} onPointerLeave={() => onHover(null)}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-full w-full" aria-hidden="true">
+        <path d={`${line}L${px(g.length - 1)},${H}L0,${H}Z`} fill={tone} fillOpacity="0.14" />
+        <path d={line} fill="none" stroke={tone} strokeWidth="1.75" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        {hi != null && <line x1={px(hi)} x2={px(hi)} y1={0} y2={H} stroke="var(--color-muted)" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
+      </svg>
+      {hi != null && (
+        <i className="pointer-events-none absolute block h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface"
+          style={{ left: `${(px(hi) / W) * 100}%`, top: `${(py(g[hi]) / H) * 100}%`, background: tone }} />
+      )}
+    </div>
+  );
+}
+
 function EconomyBody({ c }: { c: RecapCtx }) {
   const { t, lang } = c.i18n;
   const e = c.economy;
@@ -649,6 +677,11 @@ function EconomyBody({ c }: { c: RecapCtx }) {
   const total = e.radiant.netWorth + e.dire.netWorth || 1;
   const [nw1, nw2] = side(c).pair(e.radiant.netWorth, e.dire.netWorth);
   const [l1, l2] = ecoLines(c);
+  const [hover, setHover] = useState<number | null>(null);
+  const spanMin = Math.max(0, ...c.m.players.map((p) => (p.goldT?.length ?? 1) - 1));
+  const goldMax = Math.max(1, ...c.m.players.flatMap((p) => p.goldT ?? []));
+  const hasSpark = spanMin > 0 && c.m.players.some((p) => p.goldT);
+  const goldAt = (p: MatchPlayer) => (hover != null && p.goldT ? p.goldT[Math.min(hover, p.goldT.length - 1)] : null);
   return (
     <>
       <Headline>{l1}</Headline>
@@ -658,7 +691,12 @@ function EconomyBody({ c }: { c: RecapCtx }) {
         <i className="block h-full rounded-l-full bg-pos" style={{ width: `${(nw1 / total) * 100}%` }} />
         <i className="block h-full flex-1 rounded-r-full bg-neg" />
       </div>
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      {hasSpark && (
+        <div className={`mt-3 text-[12px] ${hover != null ? 'font-semibold text-accent' : 'text-muted'}`}>
+          {hover != null ? t('eco.sparkAt', { min: hover }) : t('eco.sparkHint')}
+        </div>
+      )}
+      <div className={`${hasSpark ? 'mt-2' : 'mt-4'} grid gap-4 lg:grid-cols-2`}>
         {side(c).order.map((radiant) => (
           <div key={String(radiant)}>
             <h4 className={`label mb-2 ${textTone(c, radiant)}`}>{teamName(c, radiant)}</h4>
@@ -669,11 +707,13 @@ function EconomyBody({ c }: { c: RecapCtx }) {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="truncate text-[13px] font-semibold text-ink">{heroName(c, p)}{p.name ? <span className="font-normal text-muted"> · {p.name}</span> : null}</span>
-                      <span className="tnum text-[13px] font-semibold text-ink">{kGold(p.netWorth, lang)}</span>
+                      <span className={`tnum text-[13px] font-semibold ${goldAt(p) != null ? 'text-accent' : 'text-ink'}`}>{kGold(goldAt(p) ?? p.netWorth, lang)}</span>
                     </div>
-                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface">
-                      <i className={`block h-full rounded-full ${bgTone(c, radiant)}`} style={{ width: `${(p.netWorth / maxNw) * 100}%` }} />
-                    </div>
+                    {hasSpark && p.goldT ? <GoldSpark p={p} max={goldMax} n={spanMin} hover={hover} onHover={setHover} tone={fillTone(c, radiant)} /> : (
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface">
+                        <i className={`block h-full rounded-full ${bgTone(c, radiant)}`} style={{ width: `${(p.netWorth / maxNw) * 100}%` }} />
+                      </div>
+                    )}
                     <div className={`mt-0.5 truncate text-[11px] leading-[14px] ${ecoTone(c, p)}`}>{gpmText(c, p)}</div>
                   </div>
                 </li>
@@ -925,6 +965,66 @@ function cs10Norm(c: RecapCtx, slot: number): number | null {
   return n && pos ? normAt(n.file, p.heroId, pos, 'cs', 10) : null;
 }
 
+/** The minute under the pointer on a chart `n` minutes wide (0…n). */
+const minuteAt = (e: React.PointerEvent<Element>, n: number) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  return Math.max(0, Math.min(n, Math.round(((e.clientX - r.left) / Math.max(1, r.width)) * n)));
+};
+
+/**
+ * A lane's lead minute by minute: the cores' gold + XP (what decides the
+ * lane), up = the side shown first (yours, else Radiant), as on the big chart.
+ */
+function LaneChart({ c, x, minute }: { c: RecapCtx; x: LaneResult; minute: number }) {
+  const { t, lang } = c.i18n;
+  const id = useId();
+  const [hover, setHover] = useState<number | null>(null);
+  const P = side(c);
+  const core = (ps: LaneResult['radiant']) => [...ps].sort((a, b) => b.gold + b.xp - (a.gold + a.xp))[0];
+  const [a, b] = P.pair(x.radiant, x.dire).map(core);
+  const pa = a && c.m.players[a.slot];
+  const pb = b && c.m.players[b.slot];
+  if (!pa?.goldT || !pb?.goldT) return null;
+  const val = (p: MatchPlayer, i: number) => (p.goldT?.[i] ?? 0) + (p.xpT?.[i] ?? 0);
+  const values = Array.from({ length: minute + 1 }, (_, i) => val(pa, i) - val(pb, i));
+  const W = 300, H = 56, PAD = 4;
+  const max = Math.max(600, ...values.map(Math.abs));
+  const px = (i: number) => (i / minute) * W;
+  const py = (v: number) => PAD + (H / 2 - PAD) * (1 - v / max);
+  const line = values.map((v, i) => `${i ? 'L' : 'M'}${px(i).toFixed(1)},${py(v).toFixed(1)}`).join('');
+  const area = `${line}L${W},${py(0)}L0,${py(0)}Z`;
+  const hv = hover != null ? values[hover] : null;
+  const ahead = hv != null && hv !== 0 ? (hv > 0 ? pa : pb) : null;
+  return (
+    <div className="mt-2.5">
+      <div className="relative" onPointerMove={(e) => setHover(minuteAt(e, minute))} onPointerDown={(e) => setHover(minuteAt(e, minute))} onPointerLeave={() => setHover(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-14 w-full touch-pan-y" role="img" aria-label={t('lanes.chart')}>
+          <defs>
+            <clipPath id={`${id}t`}><rect x={0} y={0} width={W} height={py(0)} /></clipPath>
+            <clipPath id={`${id}b`}><rect x={0} y={py(0)} width={W} height={H} /></clipPath>
+          </defs>
+          <line x1={0} x2={W} y1={py(0)} y2={py(0)} stroke="var(--color-line)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          <path d={area} fill="var(--color-pos)" fillOpacity="0.22" clipPath={`url(#${id}t)`} />
+          <path d={area} fill="var(--color-neg)" fillOpacity="0.22" clipPath={`url(#${id}b)`} />
+          <path d={line} fill="none" stroke="var(--color-ink)" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          {hover != null && <line x1={px(hover)} x2={px(hover)} y1={0} y2={H} stroke="var(--color-muted)" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
+        </svg>
+        {hover != null && hv != null && (
+          <>
+            <i className="pointer-events-none absolute block h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-ink"
+              style={{ left: `${(px(hover) / W) * 100}%`, top: `${(py(hv) / H) * 100}%` }} />
+            {/* held to the chart's edge on the far side of the pointer: never off a phone's screen */}
+            <div className={`pointer-events-none absolute -top-1 z-[1] max-w-full -translate-y-full truncate rounded-md border border-line bg-bg px-2 py-1 text-[12px] text-ink shadow-lg ${hover > minute / 2 ? 'left-0' : 'right-0'}`}>
+              {ahead ? t('lanes.at', { min: hover, hero: heroName(c, ahead), v: kGold(hv, lang) }) : t('lanes.atEven', { min: hover })}
+            </div>
+          </>
+        )}
+      </div>
+      <div className="mt-0.5 flex justify-between text-[10px] leading-3 text-muted"><span>0′</span><span>{t('lanes.chart')}</span><span>{minute}′</span></div>
+    </div>
+  );
+}
+
 function LaneSide({ c, ps, right }: { c: RecapCtx; ps: LaneResult['radiant']; right: boolean }) {
   const { t, number } = c.i18n;
   if (!ps.length) return <div className="text-[12px] text-muted">{t('lanes.empty')}</div>;
@@ -972,6 +1072,7 @@ export function lanesSlide(c: RecapCtx, l: Laning): Slide {
               <div className="grid grid-cols-2 gap-3">
                 {side(c).pair(x.radiant, x.dire).map((ps, k) => <LaneSide key={k} c={c} ps={ps} right={k === 1} />)}
               </div>
+              <LaneChart c={c} x={x} minute={l.minute} />
             </li>
           ))}
         </ul>
