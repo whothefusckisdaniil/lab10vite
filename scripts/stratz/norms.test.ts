@@ -40,8 +40,22 @@ describe('STRATZ hero norms', () => {
     const ok = { ALL: { 1: { 1: [500, ...NORM_TIMES.flatMap((t) => [t * 300, t * 4, 1, t * 300, 1, 1, 1, t * 100])] } } };
     expect(validateNorms(ok, [1], { minHeroes: 1 })).toBe(1);
     expect(() => validateNorms(ok, [1, 2, 3], { minHeroes: 3 })).toThrow(/cover only 1/);
-    const bad = { ALL: { 1: { 1: [500, ...NORM_TIMES.flatMap(() => [100, 4, 1, 1, 1, 1, 1, 1])] } } };
-    expect(() => validateNorms(bad, [1], { minHeroes: 1 })).toThrow(/networth@10/);
+    const bad = () => ({ ALL: { 1: { 1: [500, ...NORM_TIMES.flatMap(() => [100, 4, 1, 1, 1, 1, 1, 1])] } } });
+    expect(() => validateNorms(bad(), [1], { minHeroes: 1, maxBad: 0 })).toThrow(/networth@10 100/);
+  });
+
+  it('one stray row is dropped with a warning, the rest is published; many of them fail the run', () => {
+    const good = () => [500, ...NORM_TIMES.flatMap((t) => [t * 300, t * 4, 1, t * 300, 1, 1, 1, t * 100])];
+    // Terrorblade at position 4: 36 705 net worth at minute 10
+    const stray = [50, ...NORM_TIMES.flatMap(() => [36705, 4, 1, 1, 1, 1, 1, 1])];
+    const norms = { ALL: { 1: { 1: good(), 4: stray }, 2: { 1: good() } }, DIVINE_IMMORTAL: { 1: { 4: stray } } };
+    const warned: string[] = [];
+    expect(validateNorms(norms, [1, 2], { minHeroes: 2, warn: (s: string) => warned.push(s) })).toBe(2);
+    expect(norms.ALL[1]).toEqual({ 1: good() });
+    expect(norms.DIVINE_IMMORTAL).toEqual({});
+    expect(warned.join('\n')).toMatch(/ALL hero 1 pos 4 networth@10 36705/);
+    const many = { ALL: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i + 1, { 4: stray }])) };
+    expect(() => validateNorms(many, [1], { minHeroes: 1, warn: () => {} })).toThrow(/12 impossible rows/);
   });
 
   it('one file per rank', () => {

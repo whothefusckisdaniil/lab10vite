@@ -93,22 +93,40 @@ export function finalizeNorms(acc, brackets, { minGames = NORM_MIN_GAMES } = {})
   return out;
 }
 
-/** Fails on a thin or nonsensical result instead of publishing it. */
-export function validateNorms(norms, heroIds, { minHeroes = 100 } = {}) {
+/** More impossible rows than this in one run: STRATZ answered nonsense, nothing is published. */
+export const NORM_MAX_BAD = 10;
+
+/**
+ * Drops a nonsensical row (one hero at one position in one rank: STRATZ now and then returns a stray average for a
+ * rarely played pair, like 36 705 net worth at minute 10) with a warning, so one row doesn't stop every hero's
+ * update; fails on more of them than NORM_MAX_BAD, or on thin coverage, instead of publishing it.
+ */
+export function validateNorms(norms, heroIds, { minHeroes = 100, maxBad = NORM_MAX_BAD, warn = console.warn } = {}) {
+  const at = (row, t, f) => row[1 + NORM_TIMES.indexOf(t) * NORM_FIELDS.length + NORM_FIELDS.indexOf(f)];
+  const why = (row) => {
+    const cs10 = at(row, 10, 'cs');
+    const nw10 = at(row, 10, 'nw');
+    if (cs10 == null || cs10 < 0 || cs10 > 150) return `cs@10 ${cs10}`;
+    if (nw10 == null || nw10 < 600 || nw10 > 15000) return `networth@10 ${nw10}`;
+    const nw20 = at(row, 20, 'nw');
+    if (nw20 != null && nw20 < nw10) return 'networth falls from minute 10 to 20';
+    return null;
+  };
+  const bad = [];
+  for (const [rank, table] of Object.entries(norms)) {
+    for (const [id, byPos] of Object.entries(table)) {
+      for (const [p, row] of Object.entries(byPos)) {
+        const w = why(row);
+        if (w) { bad.push(`${rank} hero ${id} pos ${p} ${w}`); delete byPos[p]; }
+      }
+      if (!Object.keys(byPos).length) delete table[id];
+    }
+  }
+  if (bad.length > maxBad) throw new Error(`norms: ${bad.length} impossible rows, e.g. ${bad.slice(0, 3).join('; ')}`);
+  for (const x of bad) warn(`    norms: dropped ${x}`);
   const all = norms.ALL ?? {};
   const covered = heroIds.filter((id) => all[id]).length;
   if (covered < Math.min(minHeroes, heroIds.length)) throw new Error(`norms cover only ${covered} heroes`);
-  const at = (row, t, f) => row[1 + NORM_TIMES.indexOf(t) * NORM_FIELDS.length + NORM_FIELDS.indexOf(f)];
-  for (const [id, byPos] of Object.entries(all)) {
-    for (const [p, row] of Object.entries(byPos)) {
-      const cs10 = at(row, 10, 'cs');
-      const nw10 = at(row, 10, 'nw');
-      if (cs10 == null || cs10 < 0 || cs10 > 150) throw new Error(`norms: hero ${id} pos ${p} cs@10 ${cs10}`);
-      if (nw10 == null || nw10 < 600 || nw10 > 15000) throw new Error(`norms: hero ${id} pos ${p} networth@10 ${nw10}`);
-      const nw20 = at(row, 20, 'nw');
-      if (nw20 != null && nw20 < nw10) throw new Error(`norms: hero ${id} pos ${p} networth falls from minute 10 to 20`);
-    }
-  }
   return covered;
 }
 
