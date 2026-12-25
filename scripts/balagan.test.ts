@@ -5,7 +5,7 @@ import { parseKV1, parseKV3, locTokens } from './balagan/kv.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { fill, values, stats } from './balagan/import.mjs';
 // @ts-expect-error plain .mjs build scripts
-import { addPlayer, buildOf, earlyAbilities, newDay, BUILD_RULE, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket, sumTotals, totalsTodo, TOTALS_FROM, encodeIds, decodeIds, stratzPlayer } from './balagan/stats.mjs';
+import { addPlayer, buildOf, earlyAbilities, keepSouvenirs, newDay, BUILD_RULE, sumSouvenirs, idMaps, metaSouvenirs, parseVBKV, sumDays, pointBucket, sumTotals, totalsTodo, TOTALS_FROM, encodeIds, decodeIds, stratzPlayer } from './balagan/stats.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { sameEffectGroups, oneOfEach, levelSlots, souvStyle, sharedFor, modeShift, partsOf, balaganSlugs, heroStyles, styleWeights, restWeights, pointsOf, POINT_RUNS, loadBalagan, takesAfter, TAKE_RUNS, makeBalagan, MIN_RUNS, renderBalaganHero, renderBalaganHub, renderBalaganRelics, renderBalaganSouvenirs, renderBalaganUpgrades, renderBalaganGuide, withLocalIcons, clampStats, RELIC_STATS } from './seo/balagan.mjs';
 
@@ -409,7 +409,7 @@ describe('souvenirs from the replay metadata', () => {
 
     // on the page: the build's tab says what to take after its souvenir, and every build with runs has a win rate
     const odds = Object.keys(hero.byAbility).find((a) => hero.byAbility[a][0] === E) as string;
-    const stats = { heroes: {}, items: {}, days: { d: { runs: 10, heroes: { legion_commander: { n: 10, w: 6, builds: { [odds]: { n: 5, w: 3, items: {}, orders: {}, slots: [] } }, sf: L.sf, sc: L.sc } } } } };
+    const stats = { heroes: {}, items: {}, days: { d: { runs: 10, heroes: { legion_commander: { n: 10, w: 6, builds: { [odds]: { n: 10, w: 6, items: {}, orders: {}, slots: [] } }, sf: L.sf, sc: L.sc } } } } };
     const m2 = makeBalagan({ data, ru, heroes: JSON.parse(readFileSync('public/data/heroes.json', 'utf8')), ruNames: {}, stats });
     const html = renderBalaganHero(m2, 'legion_commander', 'ru');
     const panel = html.slice(html.indexOf(`id="b-${odds}"`), html.indexOf('</section>', html.indexOf(`id="b-${odds}"`)));
@@ -419,6 +419,44 @@ describe('souvenirs from the replay metadata', () => {
     expect(panel).not.toContain('Veil of Avernus');
     expect(html).toContain('побед <b>60%</b>');
     expect(html).not.toContain('5 забегов');
+  });
+
+  it('a build with a handful of runs shows no numbers, not "0% won, 0% picked"', () => {
+    const hero = data.heroes.find((x: { key: string }) => x.key === 'axe');
+    const ult = 'axe_culling_blade_dc', helix = 'axe_counter_helix_dc';
+    const B = (n: number, w: number) => ({ n, w, items: {}, orders: {}, slots: [] });
+    const stats = { heroes: {}, items: {}, days: { d: { runs: 50, v: BUILD_RULE, heroes: { axe: { n: 50, w: 25, builds: { [helix]: B(49, 25), [ult]: B(1, 0) } } } } } };
+    const html = renderBalaganHero(makeBalagan({ data, ru, heroes: JSON.parse(readFileSync('public/data/heroes.json', 'utf8')), ruNames: {}, stats }), hero.key, 'ru');
+    expect(html).not.toContain('забегов: 1');
+    expect(html).toContain('побед <b>51%</b>');
+    expect(html).not.toMatch(/побед <b>0%<\/b><\/span><span class="pk">берут 0%/);
+  });
+
+  it('with enough replays, a build is rated by the souvenir taken first: an ultimate too (its leveling never tells)', () => {
+    const hero = data.heroes.find((x: { key: string }) => x.key === 'axe');
+    const ult = 'axe_culling_blade_dc', helix = 'axe_counter_helix_dc';
+    const [whet] = hero.byAbility[ult], [rotor] = hero.byAbility[helix];
+    const B = (n: number, w: number) => ({ n, w, items: {}, orders: {}, slots: [] });
+    // the leveling sees only Counter Helix; the replays (an old day, out of the window by now) show the Whetstone taken first 40 of 100
+    const stats = {
+      heroes: {}, items: {},
+      days: { '2026-12-22': { runs: 500, v: BUILD_RULE, heroes: { axe: { n: 500, w: 250, builds: { [helix]: B(500, 250) } } } } },
+      souvDays: { '2026-12-15': { axe: { sf: { [whet]: [40, 10], [rotor]: [60, 36] }, sc: {} } } },
+    };
+    const html = renderBalaganHero(makeBalagan({ data, ru, heroes: JSON.parse(readFileSync('public/data/heroes.json', 'utf8')), ruNames: {}, stats }), hero.key, 'ru');
+    expect(html).toContain('побед <b>25%</b></span><span class="pk">берут 40%');
+    expect(html).toContain('побед <b>60%</b></span><span class="pk">берут 60%');
+  });
+
+  it('keeps the replays\' souvenirs after their day leaves the window, and sums them', () => {
+    const E = 'item_dark_carnival_relic_bronze_legion_emblem';
+    const kept = keepSouvenirs({ '2026-12-01': { axe: { sf: { [E]: [5, 2] }, sc: {} } } }, {
+      '2026-12-20': { heroes: { axe: { n: 3, w: 1, builds: {}, sf: { [E]: [3, 1] } }, lina: { n: 2, w: 1, builds: {} } } },
+    });
+    expect(Object.keys(kept).sort()).toEqual(['2026-12-01', '2026-12-20']);
+    expect(kept['2026-12-20']).toEqual({ axe: { sf: { [E]: [3, 1] }, sc: {} } });
+    expect(sumSouvenirs(kept, ['2026-12-01', '2026-12-20']).axe.sf[E]).toEqual([8, 3]);
+    expect(sumSouvenirs(kept, ['2026-12-20']).axe.sf[E]).toEqual([3, 1]);
   });
 
   describe('the Strange Exchange on a hero page', () => {

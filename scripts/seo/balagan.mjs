@@ -22,7 +22,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { absUrl, appLink, esc, frame, pageUrl, SITE } from './render.mjs';
 import { heroSlug, parseEnAliases, parseRuNames } from './heroes.mjs';
-import { sumDays, sumTotals, BUILD_RULE } from '../balagan/stats.mjs';
+import { keepSouvenirs, sumDays, sumSouvenirs, sumTotals, BUILD_RULE } from '../balagan/stats.mjs';
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react';
 const CSS_HREF = (() => { try { return `/pages/balagan.css?v=${createHash('sha256').update(readFileSync(new URL('../../public/pages/balagan.css', import.meta.url))).digest('hex').slice(0, 10)}`; } catch { return '/pages/balagan.css'; } })();
@@ -104,6 +104,8 @@ export function withLocalIcons(data, icons) {
 export const MIN_RUNS = 30;
 /** Under this many runs a build's items are a player's or two: the hero's are shown. */
 export const ITEM_RUNS = 10;
+/** Under this many runs a build shows no numbers. */
+export const FEW_RUNS = 10;
 
 /** Initials of a multi-word name, the pair's "&" / "и" left out (as src/data/heroes.ts initialsOf): "Bex & Bogg" → "bb". */
 const findInitials = (name) => {
@@ -162,11 +164,14 @@ export function makeBalagan({ data: raw, ru, heroes, ruNames, enAliases = {}, st
   const first = after.filter((v) => !v.v);
   const useDays = current.length ? current : first.length ? first : after;
   const summed = stats ? sumDays(useDays) : {};
+  // the souvenirs taken first don't depend on how builds are called: every day after the mode's change, the dropped ones too
+  const souvKept = keepSouvenirs(stats?.souvDays, stats?.days ?? {});
+  const souvSum = sumSouvenirs(souvKept, Object.keys(souvKept).filter((d) => d > since));
   const itemInfo = (k) => data.items[k] ?? data.antiques[k] ?? stats?.items?.[k] ?? null;
   // a souvenir of the hero that names the ability, the one it was filed under first (a souvenir may name two)
   const names = (s, a) => { const n = data.abilities[a]?.name?.toLowerCase().replace(/\s*\(.*\)$/, ''); return !!n && text(s, 'en').blocks.some((b) => `${b.h ?? ''} ${b.t}`.toLowerCase().includes(n)); };
   for (const h of list) h.forAbility = Object.fromEntries(Object.keys(h.byAbility).map((a) => [a, [...h.byAbility[a], ...h.souvenirs.filter((s) => !h.byAbility[a].includes(s) && names(s, a))]]));
-  for (const h of list) { h.st = heroStats(h, summed[h.key], stats?.heroes?.[h.key], itemInfo, data, text); h.styles = heroStyles(summed[h.key], h.roles); h.points = pointsOf(summed[h.key]?.bp); }
+  for (const h of list) { h.st = heroStats(h, summed[h.key], stats?.heroes?.[h.key], itemInfo, data, text, souvSum[h.key]); h.styles = heroStyles(summed[h.key], h.roles); h.points = pointsOf(summed[h.key]?.bp); }
   return { data, list, hero, souvOf, relicOf, abilOf, abilHero, text, label, itemInfo, stats, totals, sampleDays: useDays, build: data.source.build };
 }
 
@@ -231,7 +236,7 @@ export function oneOfEach(items, D = null) {
   });
 }
 
-function heroStats(h, S, day, itemInfo, data, text) {
+function heroStats(h, S, day, itemInfo, data, text, SV = null) {
   const abil = Object.keys(h.byAbility).filter((a) => h.byAbility[a]?.length);
   const total = abil.reduce((a, k) => a + (S?.builds?.[k]?.n ?? 0), 0);
   const builds = {};
@@ -250,7 +255,7 @@ function heroStats(h, S, day, itemInfo, data, text) {
     const own = [...h.souvenirs, ...h.flex].filter((s) => !Object.values(h.byAbility).flat().includes(s));
     const names = own.filter((s) => text(s, 'en').blocks.some((b) => b.t.toLowerCase().includes(name)));
     const more = [...new Set([...next, ...names, ...abil.filter((x) => x !== a).map((x) => h.byAbility[x][0]), ...own])].slice(0, 3);
-    builds[a] = { n, w, wr: n ? w / n : null, pick: total ? n / total : null, items: oneOfEach(items, data).slice(0, 16), orders: orders.slice(0, 3), slots, more, takes: takesAfter(S, h.byAbility[a]), style: buildStyle(B) };
+    builds[a] = { n, w, wr: n ? w / n : null, pick: total ? n / total : null, items: oneOfEach(items, data).slice(0, 16), orders: orders.slice(0, 3), slots, more, takes: takesAfter(SV ?? S, h.byAbility[a]), style: buildStyle(B) };
   }
   // what the hero's runs end with, any build: the days that keep it (an Invoker's build is never known), else his builds' together
   const all = S?.items && Object.keys(S.items).length ? { n: S.n, w: S.w, items: S.items } : { n: total, w: abil.reduce((x, k) => x + (S?.builds?.[k]?.w ?? 0), 0), items: {} };
@@ -264,11 +269,20 @@ function heroStats(h, S, day, itemInfo, data, text) {
     const own = builds[a].n >= ITEM_RUNS ? builds[a].items : [];
     builds[a].items = own.length >= 9 ? own : oneOfEach([...own, ...fallback], data).slice(0, 16);
   }
-  const ok = abil.filter((a) => builds[a].n >= MIN_RUNS);
-  const top = ok.length ? ok.reduce((x, y) => (builds[y].wr > builds[x].wr ? y : x)) : null;
+  // how often a build is taken and won: by the souvenir the replays show taken first, once there are enough of them
+  // (an ultimate's build never shows in the leveling: 3 points, not 4); else by the leveling
+  const sf = (a) => h.byAbility[a].reduce((t, s) => [t[0] + (SV?.sf?.[s]?.[0] ?? 0), t[1] + (SV?.sf?.[s]?.[1] ?? 0)], [0, 0]);
+  const souvRuns = abil.reduce((t, a) => t + sf(a)[0], 0);
+  const bySouv = souvRuns >= MIN_RUNS;
+  for (const a of abil) {
+    const [n, w] = bySouv ? sf(a) : [builds[a].n, builds[a].w];
+    builds[a].rate = { n, w, wr: n ? w / n : null, pick: bySouv ? n / souvRuns : builds[a].pick };
+  }
+  const ok = abil.filter((a) => builds[a].rate.n >= MIN_RUNS);
+  const top = ok.length ? ok.reduce((x, y) => (builds[y].rate.wr > builds[x].rate.wr ? y : x)) : null;
   // a hero whose builds the leveling never tells (Invoker levels his orbs): only the replays' souvenirs do, a few
-  const souvOnly = !!S && S.n >= MIN_RUNS && total < S.n * 0.05;
-  return { builds, order: abil, top, runs: S?.n ?? 0, wins: S?.w ?? 0, day: day ?? null, sampled: total, souvOnly };
+  const souvOnly = !bySouv && !!S && S.n >= MIN_RUNS && total < S.n * 0.05;
+  return { builds, order: abil, top, runs: S?.n ?? 0, wins: S?.w ?? 0, day: day ?? null, sampled: total, souvOnly, bySouv, souvRuns };
 }
 
 /**
@@ -823,7 +837,7 @@ export function renderBalaganHero(m, key, lang) {
   const pct = (x) => `${Math.round(x * 100)}%`;
   const step = (n, label) => `<div class="bz-step"><i>${n}</i>${esc(label)}</div>`;
   // the builds, best first: by win rate where there are enough runs, then by how often they are picked
-  const order = [...withSouv].sort((x, y) => (x === st.top ? -1 : y === st.top ? 1 : 0) || ((st.builds[y].n >= MIN_RUNS ? st.builds[y].wr : -1) - (st.builds[x].n >= MIN_RUNS ? st.builds[x].wr : -1)) || st.builds[y].n - st.builds[x].n);
+  const order = [...withSouv].sort((x, y) => (x === st.top ? -1 : y === st.top ? 1 : 0) || ((st.builds[y].rate.n >= MIN_RUNS ? st.builds[y].rate.wr : -1) - (st.builds[x].rate.n >= MIN_RUNS ? st.builds[x].rate.wr : -1)) || st.builds[y].rate.n - st.builds[x].rate.n);
   // an item or relic with something to show opens a card (CARD_JS); its content waits in a <template> at the end of the page
   const cards = new Set();
   // a souvenir opens as the same card (its link to the souvenirs page stays for no JS and for search engines)
@@ -878,7 +892,7 @@ export function renderBalaganHero(m, key, lang) {
 <div class="bz-pgrid">
 <div class="bz-pcol">
 ${step(++n, ru ? 'Сувениры под эту сборку' : 'Souvenirs for this build')}${souv}${sharedHtml}
-${takes ? `${step(++n, ru ? 'Если выпадут — бери' : 'If they come up, take')}${takes}` : more ? `${step(++n, ru ? 'Ещё сувениры к сборке' : 'More souvenirs for the build')}<p class="dim bz-tk">${esc(ru ? 'Забегов с этим сувениром пока мало — подходят по способностям:' : 'Few runs with this souvenir yet; these suit the abilities:')}</p><div class="bz-msouvs">${more}</div>` : ''}
+${takes ? `${step(++n, ru ? 'Если выпадут — бери' : 'If they come up, take')}${takes}` : more ? `${step(++n, ru ? 'Ещё сувениры к сборке' : 'More souvenirs for the build')}<p class="dim bz-tk">${esc(ru ? 'К этой сборке подходят по способностям:' : 'These suit the build\'s abilities:')}</p><div class="bz-msouvs">${more}</div>` : ''}
 ${ord || lvl ? `${step(++n, ru ? 'Прокачка способностей' : 'Skill order')}${ord}${lvl}` : ''}
 </div>
 <div class="bz-pcol">
@@ -890,7 +904,7 @@ ${step(++n, ru ? `Примочки на ${ab.name}` : `Augments for ${ab.name}`)
 </section>`;
   }).join('\n');
   const statLine = (a) => {
-    const B = st.builds[a];
+    const B = st.builds[a].rate;
     // a win rate on every build that has runs (paler under MIN_RUNS); counts only at the top of the page
     if (st.souvOnly && B.n < MIN_RUNS) {
       // the hero's own win rate (the last day's, else the sample's) and why the build has none
@@ -898,6 +912,8 @@ ${step(++n, ru ? `Примочки на ${ab.name}` : `Augments for ${ab.name}`)
       const wr = r ? r.wr : st.wins / st.runs;
       return `<span class="wr thin" title="${esc(ru ? 'общий процент побед героя' : "the hero's win rate")}">${esc(ru ? 'герой: побед' : 'hero wins')} <b>${esc(pct(wr))}</b></span><span class="pk">${esc(ru ? 'сборку видно только по сувениру' : 'build seen only by its souvenir')}</span>`;
     }
+    // a handful of runs is one or two players: no numbers at all, not a "0% won, 0% picked"
+    if (B.n < FEW_RUNS) return '';
     if (B.n) return `<span class="wr${B.n < MIN_RUNS ? ' thin' : ''}">${esc(ru ? 'побед' : 'wins')} <b>${esc(pct(B.wr))}</b></span><span class="pk">${esc(ru ? 'берут' : 'picked')} ${esc(pct(B.pick))}</span>`;
     return `<span class="pk">${esc(st.sampled ? (ru ? 'нет забегов' : 'no runs') : (ru ? 'нет статистики' : 'no stats yet'))}</span>`;
   };
@@ -942,7 +958,7 @@ ${step(++n, ru ? `Примочки на ${ab.name}` : `Augments for ${ab.name}`)
 ${miniPlan(m, h, lang)}
 <section id="build" class="bz-buildsec">
 <h2>${esc(ru ? 'Выбери сувенир — под него сборка' : 'Pick a souvenir — the build follows')}</h2>
-<p class="dim">${esc(st.souvOnly ? (ru ? `Сувенир усиливает одну способность. ${h.name} качает сферы, а не заклинания, поэтому сборку забега видно только по первому сувениру в реплее — таких забегов пока мало. Пока их меньше ${MIN_RUNS}, у сборки показан общий процент побед героя.` : `A souvenir boosts one ability. ${h.name} levels his orbs, not his spells, so a run's build shows only in its replay's first souvenir, and few runs have that yet. Under ${MIN_RUNS} of them a build shows the hero's own win rate.`) : st.sampled ? (ru ? `Сувенир усиливает одну способность — ту, что качают первой. TOP — сборка с самой большой долей побед.` : `A souvenir boosts one ability, the one maxed first. TOP is the build with the highest win rate.`) : (ru ? 'Сувенир усиливает одну способность — ту, что качают первой.' : 'A souvenir boosts one ability, the one maxed first.'))}</p>
+<p class="dim">${esc(st.souvOnly ? (ru ? `Сувенир усиливает одну способность. ${h.name} качает сферы, а не заклинания, поэтому у сборок показан общий процент побед героя.` : `A souvenir boosts one ability. ${h.name} levels his orbs, not his spells, so the builds show the hero's own win rate.`) : st.bySouv || st.sampled ? (ru ? `Сувенир усиливает одну способность — ту, что качают первой. TOP — сборка с самой большой долей побед.` : `A souvenir boosts one ability, the one maxed first. TOP is the build with the highest win rate.`) : (ru ? 'Сувенир усиливает одну способность — ту, что качают первой.' : 'A souvenir boosts one ability, the one maxed first.'))}</p>
 ${picker}
 ${panels}
 </section>
@@ -1078,7 +1094,7 @@ function styleNote(h, lang) {
   const W = ru ? { dmg: 'урон', tank: 'выживание', sup: 'саппорт' } : { dmg: 'damage', tank: 'survival', sup: 'support' };
   const missing = ['tank', 'sup'].filter((x) => !S.list.includes(x));
   if (!missing.length) return '';
-  const src = S.by === 'runs' ? '' : (ru ? ' — по ролям героя, забегов пока мало' : ' — by the hero\'s roles, few runs yet');
+  const src = S.by === 'runs' ? '' : (ru ? ' — по ролям героя' : ' — by the hero\'s roles');
   const has = S.list.map((x) => W[x]);
   return ru
     ? `На ${name} играют только ${has.length === 1 ? 'в урон' : `в ${has.join(' и ')}`}: ${missing.map((x) => W[x]).join(' и ')} на нём почти не собирают${src}.`
@@ -1134,7 +1150,7 @@ function miniPlan(m, h, lang) {
   const note = styleNote(h, lang);
   const from = S.by === 'runs'
     ? (ru ? `Заготовки — по предметам, с которыми ${h.name} заканчивает забеги: ${shareText(S, lang)}. Нажимай на узлы, чтобы собрать свой план.` : `The starting plans follow the items ${h.name} ends runs with: ${shareText(S, lang)}. Click the nodes to make it yours.`)
-    : (ru ? `Забегов на ${h.name} пока мало — заготовки по ролям героя. Нажимай на узлы, чтобы собрать свой план.` : `Few ${h.name} runs yet, so the starting plans follow the hero's roles. Click the nodes to make it yours.`);
+    : (ru ? `Заготовки — по ролям ${h.name}. Нажимай на узлы, чтобы собрать свой план.` : `The starting plans follow ${h.name}'s roles. Click the nodes to make it yours.`);
   return `<div class="bz-mini" data-total="${total}">
 <div class="bz-mini-side"><b class="ttl">${esc(ru ? 'Странный обмен' : 'Strange Exchange')}</b><small class="dim">${esc(ru ? `Прокачка перед матчем под ${h.name}` : `Upgrades before the match for ${h.name}`)}</small>
 <span class="lbl">${esc(ru ? 'Заготовка' : 'Start from')}</span>

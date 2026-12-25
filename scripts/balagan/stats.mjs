@@ -211,6 +211,30 @@ export function sumDays(days) {
   return out;
 }
 
+/**
+ * The souvenirs of every day ever sampled, per hero: { date: { hero: { sf, sc } } }. The days still in the window
+ * are copied over (today's grows); the older ones stay as they were, so the replays' few souvenirs add up.
+ */
+export function keepSouvenirs(kept, days) {
+  const out = { ...(kept ?? {}) };
+  for (const [d, v] of Object.entries(days)) {
+    const s = {};
+    for (const [hk, H] of Object.entries(v.heroes ?? {})) if (H.sf || H.sc) s[hk] = { sf: H.sf ?? {}, sc: H.sc ?? {} };
+    if (Object.keys(s).length) out[d] = s;
+  }
+  return out;
+}
+
+/** Sums the kept souvenirs of the given days: { hero: { sf, sc } }. */
+export function sumSouvenirs(souvDays, dates) {
+  const out = {};
+  for (const d of dates) for (const [hk, H] of Object.entries(souvDays[d] ?? {})) {
+    const O = (out[hk] ??= { sf: {}, sc: {} });
+    for (const f of ['sf', 'sc']) for (const [k, [n, w]] of Object.entries(H[f] ?? {})) { const y = (O[f][k] ??= [0, 0]); y[0] += n; y[1] += w; }
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------ */
 /* Every run since the mode's launch: per UTC day, per hero              */
 /* ------------------------------------------------------------------ */
@@ -478,12 +502,15 @@ async function main() {
     if (ok % 100 === 0) console.log(`${ok} runs`);
   }
   const days = { ...prev.days, [date]: day };
+  // the souvenirs a run took (from replays, now rare: OpenDota parses the mode's replays for keyed callers only)
+  // are kept for good, apart from the days the window drops
+  const souvDays = keepSouvenirs(prev.souvDays, days);
   for (const d of Object.keys(days).sort().slice(0, -DAYS)) delete days[d];
   // names, prices and pictures of the regular items seen, so the pages build offline
   const seen = new Set(Object.values(days).flatMap((d) => Object.values(d.heroes).flatMap((h) => Object.values(h.builds).flatMap((b) => Object.keys(b.items)))));
   const items = {};
   for (const k of [...seen].sort()) { const x = odItems[k.replace(/^item_/, '')]; if (x?.dname) items[k] = { name: x.dname, cost: x.cost ?? 0, icon: x.img ? `items/${x.img.split('/').pop().split('?')[0]}` : null }; }
-  const out = { updated: new Date().toISOString(), runsDay: Math.round(total[0] / 4), winPct: total[0] ? total[1] / total[0] : 0, heroes, items, days, totals };
+  const out = { updated: new Date().toISOString(), runsDay: Math.round(total[0] / 4), winPct: total[0] ? total[1] / total[0] : 0, heroes, items, days, souvDays, totals };
   writeFileSync(OUT, `${JSON.stringify(out)}\n`);
   console.log(`balagan stats: ${ok} runs sampled today (${souv} with souvenirs), ${Object.values(days).reduce((a, d) => a + d.runs, 0)} in ${Object.keys(days).length} days; ${Math.round(total[0] / 4)} runs in the last day`);
 }
