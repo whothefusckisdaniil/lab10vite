@@ -20,7 +20,7 @@ import { ScoreLegend } from './components/CandidateCard';
 import { HeroDetailsDrawer } from './components/HeroDetailsDrawer';
 import { HeroPool } from './components/HeroPool';
 import { TopSupports } from './components/TopSupports';
-import { Garland, Snow, SnowFooterToggle, SnowToggle, useNewYear, useSnowSetting } from './season/NewYear';
+import { Garland, Snow, SnowFooterToggle, useNewYear, useSnowSetting } from './season/NewYear';
 import { WinChance } from './components/WinChance';
 import { BuildPanel } from './components/BuildPanel';
 import { PickerSheet } from './components/PickerSheet';
@@ -422,7 +422,6 @@ export default function App() {
               <span className="hidden sm:inline-flex"><PoolChip profile={me.profile} on={me.poolOn} onToggle={() => setPoolOn(!me.poolWanted)} /></span>
             )}
             {ready && page !== 'match' && <RankChip value={d.rank} options={d.rankOptions} onChange={d.setRank} />}
-            {ny && <SnowToggle on={snow} onChange={setSnow} />}
             <LanguageSwitch />
           </div>
           {ny && <Garland />}

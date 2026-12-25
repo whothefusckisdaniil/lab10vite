@@ -107,25 +107,13 @@ export function Garland() {
   );
 }
 
-/** The footer's snow switch: on a phone the header has no room for the snowflake. */
+/** The snow switch, in the footer (the header stays for the sections). */
 export function SnowFooterToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   const { t } = useI18n();
   if (reducedMotion()) return null;
   return (
-    <button type="button" onClick={() => onChange(!on)} aria-pressed={on} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink sm:!hidden">
+    <button type="button" onClick={() => onChange(!on)} aria-pressed={on} className="btn btn-sm !min-h-[36px] !border-0 text-muted hover:text-ink">
       <SnowflakeIcon />{t(on ? 'ny.snowOff' : 'ny.snowOn')}
-    </button>
-  );
-}
-
-/** The header's snowflake: snow on or off. */
-export function SnowToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
-  const { t } = useI18n();
-  if (reducedMotion()) return null;
-  return (
-    <button type="button" onClick={() => onChange(!on)} aria-pressed={on} title={t(on ? 'ny.snowOff' : 'ny.snowOn')} aria-label={t(on ? 'ny.snowOff' : 'ny.snowOn')}
-      className={`chip chip-icon !hidden sm:!inline-flex ${on ? '!text-[#9FD0FF]' : '!text-muted'}`}>
-      <SnowflakeIcon />
     </button>
   );
 }
