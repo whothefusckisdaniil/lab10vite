@@ -9,6 +9,7 @@ import type { Award, Pos } from '../../match/analyze/players';
 import type { PurchaseReview, PurchaseRow } from '../../match/analyze/builds';
 import { fightScore, type FightSummary } from '../../match/analyze/fights';
 import type { Laning, LaneResult } from '../../match/analyze/lanes';
+import { pace, paceExtremes, PACE, PACE_METRICS, type PaceCell, type PaceMetric, type PaceRow } from '../../match/analyze/pace';
 import type { DeathCost, DeathsSummary } from '../../match/analyze/deaths';
 import { inPhase, lifetime, WARD_PHASES, type WardSummary } from '../../match/analyze/wards';
 import { MapBackdrop } from './map/MapBase';
@@ -742,6 +743,147 @@ export function economySlide(c: RecapCtx): Slide {
       })),
       ...c.card,
     }),
+  };
+}
+
+/* ---------- 6b. pace by minute ---------- */
+
+/** Every player's stretches against their norm (null while the norms load or without them). */
+function paceRows(c: RecapCtx, metric: PaceMetric): PaceRow[] | null {
+  if (c.norms.status !== 'ready') return null;
+  const normOf = c.norms.value;
+  return pace(c.m, metric, (p) => {
+    const n = normOf(p);
+    const pos = c.pos.get(p.slot);
+    return n && pos ? { file: n.file, pos } : null;
+  });
+}
+
+/** The ten in the order shown: the good side first, each by position. */
+function paceOrder(c: RecapCtx, rows: PaceRow[]): { radiant: boolean; rows: PaceRow[] }[] {
+  const posOf = (slot: number) => c.pos.get(slot) ?? 9;
+  return side(c).order.map((radiant) => ({
+    radiant,
+    rows: rows.filter((r) => c.m.players[r.slot].radiant === radiant).sort((a, b) => posOf(a.slot) - posOf(b.slot)),
+  }));
+}
+
+function paceHead(c: RecapCtx, rows: PaceRow[]): string {
+  const { t } = c.i18n;
+  const mine = c.me != null ? rows.filter((r) => r.slot === c.me) : [];
+  const pct = (d: number) => pctText(d);
+  if (mine.length) {
+    const { worst } = paceExtremes(mine);
+    const hero = heroName(c, c.m.players[c.me!]);
+    if (!worst) return t('pace.headNone');
+    if (worst.cell.diff! > -PACE.even) return t('pace.headFine', { hero });
+    return t('pace.headWorst', { hero, a: worst.cell.from, b: worst.cell.to, pct: pct(worst.cell.diff!) });
+  }
+  const { best } = paceExtremes(rows);
+  if (!best) return t('pace.headNone');
+  return t('pace.headBest', { hero: heroName(c, c.m.players[best.slot]), a: best.cell.from, b: best.cell.to, pct: pct(best.cell.diff!) });
+}
+
+/** A cell's colour: grey around the norm, then green above / red below, deeper up to ±60%. */
+function paceFill(cell: PaceCell): string {
+  if (cell.diff == null) return 'var(--color-surface)';
+  if (Math.abs(cell.diff) < PACE.even) return 'var(--color-surface-2)';
+  const k = Math.min(1, Math.abs(cell.diff) / 0.6);
+  return `color-mix(in srgb, var(${cell.diff > 0 ? '--color-pos' : '--color-neg'}) ${Math.round(18 + 62 * k)}%, var(--color-surface-2))`;
+}
+
+function PaceBody({ c }: { c: RecapCtx }) {
+  const { t, number } = c.i18n;
+  const [metric, setMetric] = useState<PaceMetric>('gold');
+  const [sel, setSel] = useState<{ slot: number; i: number } | null>(null);
+  const [pinned, setPinned] = useState(false);
+  const rows = useMemo(() => paceRows(c, metric), [c, metric]);
+  if (c.norms.status === 'loading') return <div className="mt-5"><DiamondLoader label={t('norm.loading')} /></div>;
+  if (!rows || !rows.length) return <p className="notice mt-4">{t('pace.none')}</p>;
+  const cols = rows[0].cells;
+  const groups = paceOrder(c, rows);
+  const selRow = sel && rows.find((r) => r.slot === sel.slot);
+  const selCell = selRow?.cells[sel!.i];
+  const unit = (v: number) => t(`pace.u.${metric}` as StringKey, { v: number(Math.round(v)) });
+  const readout = selCell && selRow ? (() => {
+    const hero = heroName(c, c.m.players[selRow.slot]);
+    return selCell.norm != null && selCell.diff != null
+      ? t('pace.cell', { hero, a: selCell.from, b: selCell.to, v: unit(selCell.value), n: unit(selCell.norm), pct: Math.abs(selCell.diff) < PACE.even ? t('norm.even') : pctText(selCell.diff) })
+      : t('pace.cellNoNorm', { hero, a: selCell.from, b: selCell.to, v: unit(selCell.value) });
+  })() : null;
+  const grid = { gridTemplateColumns: `fit-content(9.5rem) repeat(${cols.length}, minmax(0, 1fr))` };
+  return (
+    <>
+      <Headline>{paceHead(c, rows)}</Headline>
+      <p className="mt-1 text-[12px] leading-[16px] text-muted">{t('pace.sub')}</p>
+      <div className="seg seg-sm mt-3 w-fit" role="tablist">
+        {PACE_METRICS.map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={metric === k} onClick={() => setMetric(k)} className={`seg-btn ${metric === k ? 'is-active' : ''}`}>{t(`pace.m.${k}` as StringKey)}</button>
+        ))}
+      </div>
+      <div className="mt-3 grid gap-[3px]" style={grid} onPointerLeave={() => { if (!pinned) setSel(null); }}>
+        <span />
+        {cols.map((x) => <span key={x.to} className="tnum pb-0.5 text-center text-[10px] leading-3 text-muted">{x.to}′</span>)}
+        {groups.map((g) => [
+          <span key={`h${g.radiant}`} className={`label col-span-full mt-1.5 ${textTone(c, g.radiant)}`}>{teamName(c, g.radiant)}</span>,
+          ...g.rows.map((r) => {
+            const p = c.m.players[r.slot];
+            return [
+              <span key={`n${r.slot}`} className="flex min-w-0 items-center gap-1.5 pr-1">
+                <Portrait c={c} p={p} size={22} ring={c.me === r.slot} />
+                <span className={`hidden truncate text-[12px] sm:inline ${c.me === r.slot ? 'font-semibold text-accent' : 'text-ink'}`}>{heroName(c, p)}</span>
+              </span>,
+              ...r.cells.map((cell, i) => {
+                const on = sel?.slot === r.slot && sel.i === i;
+                return (
+                  <button key={`${r.slot}-${i}`} type="button" aria-label={`${heroName(c, p)} ${cell.from}–${cell.to}`} aria-pressed={on}
+                    onPointerEnter={(e) => { if (e.pointerType === 'mouse' && !pinned) setSel({ slot: r.slot, i }); }}
+                    onClick={() => { if (on && pinned) { setPinned(false); setSel(null); } else { setPinned(true); setSel({ slot: r.slot, i }); } }}
+                    className={`h-6 rounded-[4px] transition-[outline-color] ${on ? 'outline outline-2 outline-offset-1 outline-ink' : 'outline-transparent'} ${cell.diff == null ? 'border border-dashed border-line' : ''}`}
+                    style={{ background: paceFill(cell) }} />
+                );
+              }),
+            ];
+          }),
+        ])}
+      </div>
+      <div className={`mt-2 min-h-[18px] text-[12px] leading-[18px] ${readout ? 'text-ink' : 'text-muted'}`} aria-live="polite">{readout ?? t('pace.hint')}</div>
+      <div className="mt-2 flex items-center gap-2 text-[11px] text-muted" aria-hidden="true">
+        <span>{t('pace.low')}</span>
+        <i className="block h-1.5 w-28 rounded-full" style={{ background: 'linear-gradient(90deg, color-mix(in srgb, var(--color-neg) 80%, var(--color-surface-2)), var(--color-surface-2) 50%, color-mix(in srgb, var(--color-pos) 80%, var(--color-surface-2)))' }} />
+        <span>{t('pace.high')}</span>
+      </div>
+      <Note>{t('pace.note')}</Note>
+    </>
+  );
+}
+
+export function paceSlide(c: RecapCtx): Slide {
+  const { t } = c.i18n;
+  return {
+    id: 'pace',
+    title: t('slide.pace'),
+    node: <div><Kicker>{t('slide.pace')}</Kicker><PaceBody c={c} /></div>,
+    card: () => {
+      const rows = paceRows(c, 'gold') ?? [];
+      const avg = (r: PaceRow) => { const d = r.cells.flatMap((x) => (x.diff == null ? [] : [x.diff])); return d.length ? d.reduce((a, b) => a + b, 0) / d.length : null; };
+      return {
+        kicker: t('slide.pace'),
+        title: rows.length ? paceHead(c, rows) : t('pace.none'),
+        subtitle: t('pace.sub'),
+        rows: rows.flatMap((r) => { const a = avg(r); return a == null ? [] : [{ r, a }]; }).sort((x, y) => y.a - x.a).slice(0, 6).map(({ r, a }) => {
+          const { best, worst } = paceExtremes([r]);
+          return {
+            hero: c.heroOf(c.m.players[r.slot]),
+            title: heroName(c, c.m.players[r.slot]),
+            sub: best && worst ? t('pace.cardSub', { a: best.cell.from, b: best.cell.to, c: worst.cell.from, d: worst.cell.to }) : '',
+            value: Math.abs(a) < PACE.even ? '≈' : pctText(a),
+            tone: (Math.abs(a) < PACE.even ? 'muted' : a > 0 ? 'pos' : 'neg') as 'muted' | 'pos' | 'neg',
+          };
+        }),
+        ...c.card,
+      };
+    },
   };
 }
 
@@ -1776,7 +1918,9 @@ export function useSlides(c: RecapCtx | null): Slide[] {
     if (c.m.parsed) list.push(fightsSlide(c));
     if (c.wards) list.push(wardsSlide(c, c.wards));
     list.push(economySlide(c));
-    if (!c.turbo) list.push(normSlide(c)); // norms are of normal games
+    // norms are of normal games
+    if (!c.turbo && c.m.parsed) list.push(paceSlide(c));
+    if (!c.turbo) list.push(normSlide(c));
     if (c.deaths) list.push(deathsSlide(c, c.deaths));
     list.push(buildSlide(c), awardsSlide(c), playersSlide(c));
     if (c.m.objectives.some((o) => o.kind !== 'firstblood')) list.push(objectivesSlide(c));

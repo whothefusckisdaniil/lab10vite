@@ -11,7 +11,7 @@ export const SECTION_BLOCKS: Record<SectionId, string[]> = {
   players: ['players', 'awards', 'norm'],
   draft: ['draft'],
   lanes: ['lanes'],
-  economy: ['flow', 'economy'],
+  economy: ['flow', 'economy', 'pace'],
   fights: ['fights'],
   deaths: ['deaths'],
   items: ['build'],
