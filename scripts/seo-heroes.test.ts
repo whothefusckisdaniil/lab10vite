@@ -170,7 +170,7 @@ describe('matchup pages', () => {
         expect(page.match(/<tbody>[\s\S]*?<\/tbody>/)![0].match(/<tr>/g)).toHaveLength(5);
         expect(page).not.toMatch(/NaN|undefined|Infinity/);
       }
-    });
+    }, 60_000); // every published page (~2 000 pairs, more over time: pairs are never dropped) — slow on CI
   }
   it('a hero page links its counters to their matchup pages', () => {
     const pudge = model.heroes.find((h: { slug: string }) => h.slug === 'pudge');
